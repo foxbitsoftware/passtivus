@@ -21,7 +21,8 @@
     "guard": "node tools/guards/guard.ts --all",
     "check": "npm run lint && npm run typecheck && npm test && npm run guard",
     "setup:hooks": "node tools/hooks/install.ts",
-    "clean": "tsc -b tsconfig.build.json --clean"
+    "clean": "node tools/clean.ts",
+    "package": "npm run clean && npm run build && npm pack --workspaces --pack-destination ."
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

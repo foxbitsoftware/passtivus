@@ -5,7 +5,11 @@ import { SUBTITLE, TAGLINE } from "@passtivus/core";
 export const EXIT = { ok: 0, usage: 1, refused: 2 } as const;
 export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
 
-/** Where output goes. Passphrases go to stdout; everything else goes to stderr. */
+/**
+ * Where output goes. Generated passphrases go to stdout; strength, credits,
+ * banners and jokes go to stderr. --help and --version print to stdout, as
+ * CLIs usually do, so `passtivus --help | less` works.
+ */
 export interface Io {
   stdout(text: string): void;
   stderr(text: string): void;
