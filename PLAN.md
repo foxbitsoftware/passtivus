@@ -1,0 +1,599 @@
+# Passtivus: Project Plan
+
+> **Passphrases for the rest of us!**
+> *A passphrase generator about nothing.*
+
+## 1. Concept
+
+Passtivus generates memorable passphrases from Seinfeld. It has two styles:
+
+- **Phrases (the headline feature).** A real line from the show, word for word, with random digits and symbols mixed in. A credit line shows who said it and in which episode, so it sticks. One line by default, two on request.
+- **Words.** Diceware-style random words drawn from Seinfeld vocabulary. This style gives the most strength per word, for passwords that guard everything else.
+
+It starts as a CLI and grows into a web app. Both use the same core library. The repo is private for now, and built so that going public later is easy (§11).
+
+**The rule we don't break:** the jokes are decoration, and the numbers are honest. Every random choice comes from a cryptographically secure RNG. Every result shows the strength we can guarantee: how it holds up against someone who knows it came from Seinfeld (§5).
+
+---
+
+## 2. Decisions so far
+
+| Topic | Decision |
+|---|---|
+| Name | **Passtivus** |
+| Taglines | "Passphrases for the rest of us!" · "A passphrase generator about nothing." |
+| Stack | Node.js + TypeScript, npm workspaces monorepo |
+| Styles | **Phrases**: real lines, verbatim, plus random digits/symbols and a credit line. **Words**: random words. |
+| Phrase default | One 5-word line, plus 2 digits and 1 symbol at the end; `--lines 2` for two lines |
+| Word swaps | Backlog (§12) |
+| Strength display | The guaranteed (targeted) number, a tier and a "good for" line. No untargeted number: the spike showed that off-the-shelf estimators badly overrate real sentences (§5). |
+| Line filters | Famous lines and generic lines (every word among the 1,000 most common English words) are left out of the default pool |
+| Words default | ≥ 70 bits |
+| Transcript source | **The Seinfeld Chronicles** (§7), downloaded and measured; see [docs/corpus-spike.md](docs/corpus-spike.md) |
+| Copyright | Not a blocker for now. Revisit before going public (§11). |
+| Repo | Private and public-ready. Commits use the GitHub no-reply address (already set for this repo). |
+| License | MIT |
+| First release | Words style with the hand-curated canon list, so it doesn't wait on transcripts |
+
+---
+
+## 3. Name & taglines
+
+### Name: keep **Passtivus**
+
+- It reads instantly as *Festivus* + *pass*, so the joke lands in one word.
+- It's unique, so people can search for it, and the npm name is probably free (recheck before going public).
+- It leaves the "Seinfeld" trademark out of the product name.
+
+Alternatives considered:
+
+| Name | Why it's fun | Better used as… |
+|---|---|---|
+| **Bosco** | George's ATM PIN in *The Secret Code*, the show's own password episode | The `check` easter egg |
+| **Regift** | Passing off someone else's line as your own | Alias for phrase mode |
+| **Spongeworthy** | "Is this passphrase spongeworthy?" | A strength tier |
+| **Vandelay** | Importer/exporter | The import/export command |
+| **Yada Yada** | Iconic | The masked-display flag |
+
+### Taglines
+
+- **Primary:** "Passphrases for the rest of us!"
+- **Subtitle (npm/README description):** "A passphrase generator about nothing."
+- **Rotating banner lines:**
+  - "Serenity now, breaches never."
+  - "Not that there's anything wrong with your old password. (There is.)"
+  - "Yada yada yada… you're secure."
+  - "Strong enough for the Feats of Strength."
+  - "Giddy-up."
+- **Reserved for refusals:** "No passphrase for you!"
+
+---
+
+## 4. Tech stack
+
+**Recommendation: Node.js + TypeScript.** Node 26 LTS is already installed.
+
+- **The web app comes almost free.** Web Crypto (`globalThis.crypto.getRandomValues`) works the same in Node and in browsers. The core generator can therefore be isomorphic: the CLI and the website run the same code.
+- **Easy distribution.** Once public, `npx passtivus` needs no install.
+- **A binary is still possible later.** Node SEA (single executable apps) or `bun build --compile` can produce one for Homebrew.
+
+| Concern | Choice | Notes |
+|---|---|---|
+| Language | TypeScript (strict) | |
+| Runtime | Node ≥ 24 LTS | `engines` field |
+| Repo layout | npm workspaces | `core` / `cli` / `web` (later) |
+| Arg parsing | `node:util` `parseArgs` | built-in |
+| Terminal color | `node:util` `styleText` | built-in, respects `NO_COLOR` |
+| Tests | Vitest | the web app can reuse it |
+| Lint + format | Biome | one tool instead of ESLint + Prettier |
+| Build | `tsc` (or tsdown) | |
+| CI | GitHub Actions | lint, typecheck, test, pool integrity, browser bundle check, secret scan |
+| Web (Phase 6) | Vite + Svelte or React, static hosting | decide later |
+
+**Dependency budget.** This is a security tool, so dependencies are kept to a minimum:
+- `core` has **zero** runtime dependencies.
+- `cli` may add one dependency for the clipboard, or shell out to `pbcopy`/`xclip`/`clip`.
+- A strength estimator (zxcvbn-ts) powers `check` only. It lives outside `core` and is loaded only when needed.
+
+---
+
+## 5. Security model
+
+This section comes before the features because every feature has to respect it.
+
+### Two kinds of attacker
+
+**Untargeted: the common case.** A site you use gets breached, and someone cracks the whole password database offline. They don't know you, or that Seinfeld is involved. They don't need to: they run every big list they have.
+- Public cracking lists already include famous quotes, movie lines, meme names, song lyrics and Wikipedia titles. For example, [passphrase-wordlist](https://github.com/initstring/passphrase-wordlist) has over 20 million phrases.
+- Those lists come with rules that add capitals, separators and trailing numbers or symbols (`taketheredpill2020!`).
+- So **famous Seinfeld lines are effectively already in those lists**, and so are the tweaks people usually make by hand.
+- An obscure line probably isn't in those lists. Still, a real sentence is much more predictable than random words, because cracking tools model how English is normally written.
+
+**Targeted: someone who knows Seinfeld is involved.**
+- They know you're a fan (or that you built a Seinfeld password app).
+- Or Passtivus is public, so "it's a line from the show" is a known pattern.
+- Either way, the whole show is only ~55,000 lines. Trying every line with every digit and symbol combination is quick.
+
+The principle behind this (Kerckhoffs's): security mustn't depend on the method staying secret, because once a tool is public, it isn't.
+
+### What we show
+
+- **One number: targeted (guaranteed).** It is computed exactly from pool sizes, assuming the attacker knows Passtivus and has the transcripts. Tiers are based on it.
+- **No untargeted number.** The spike ([docs/corpus-spike.md](docs/corpus-spike.md)) tried zxcvbn-ts, and it rated a famous meme line plus "47!" at 103 bits.
+  - Estimators treat words as independent and can't see sentences, so their numbers for real lines are badly inflated.
+  - Instead, phrase output says in words that generic attackers face more work than the number shows, by an amount nobody can measure reliably.
+  - A real estimate, from a language model of general English, is in the backlog.
+
+**What the numbers mean** (average time to crack, rough):
+
+| Bits | Fast hash, 10¹² guesses/s (GPU rig vs. MD5) | Slow hash, 10⁵ guesses/s (GPU rig vs. bcrypt) |
+|---|---|---|
+| 20 | instant | ~5 seconds |
+| 30 | instant | ~1.5 hours |
+| 40 | under a second | ~2 months |
+| 50 | ~10 minutes | ~180 years |
+| 60 | ~1 week | ~180,000 years |
+| 70 | ~19 years | ~190 million years |
+| 80 | ~19,000 years | ~190 billion years |
+
+Online guessing against a live login (with lockouts and rate limits) is far slower than all of these.
+
+### Which passwords phrases are good for
+
+| Good for | Not enough for (use `--lines 2`, `--place random`, or `passtivus words`) |
+|---|---|
+| Everyday site logins, unique per site | A password manager's master password |
+| Accounts with lockouts or 2FA | Disk encryption, encrypted backups and archives |
+| Wi-Fi, shared low-stakes accounts, things you type often | Anything an attacker can test offline at full speed |
+
+Phrase-mode output says this in one line, so nobody has to read the docs to find out.
+
+### Rules
+
+1. **CSPRNG only.** Randomness comes from `crypto.getRandomValues`, with rejection sampling so every index is equally likely. No `Math.random`, no modulo bias.
+2. **Uniform picks only.** Every pick is uniform over its pool: each distinct line is equally likely, and so is each digit and symbol. Modes change *which* pool is used, never the odds inside a pool.
+3. **Never filter or reroll output at generation time.** Unwanted lines (offensive, famous, too generic) are removed when the pools are built. Easter eggs may *react* to an output but never change it.
+   - The one exception is `--no-double-dip` in words mode. It is a defined rule (drawing without replacement) with its own exact math.
+4. **Word boundaries must survive.** Without separators, "pen" + "dant" and "pendant" produce the same string.
+   - Output without a separator always capitalizes each word.
+   - All lowercase *and* no separator is refused unless `--force` is given.
+5. **Secrets never go on the command line.** `check` and `rehearse` read from a hidden TTY prompt or stdin, never from arguments, which end up in shell history and in `ps`.
+6. **No network, no telemetry, no logs** of generated output.
+7. **A bare line is a quote, not a password.** Phrase output always includes at least one random digit or symbol; a bare line needs `--force`.
+8. **Only generated changes count.** Digits, symbols and capitals add strength only when Passtivus picks them at random. Adding "1!" yourself adds about nothing, because cracking rules try that first.
+
+### How phrase strength is counted (targeted)
+
+| Part | ≈ Bits | Notes |
+|---|---|---|
+| A 5-word line from the default pool | 12.8 | 6,937 distinct lines once famous and generic ones are removed (measured) |
+| A famous line (`--famous`, ~250 lines) | 8 | Also in public quote lists, so it is just as weak against a generic attacker |
+| Each random digit | +3.3 | 1 of 10 |
+| Each random symbol | +3.3 | 1 of ~10 easy-to-type symbols (`--symbol-set` changes the set) |
+| `--place random` instead of at the end | about +2.6 per digit or symbol | 6 possible spots in a 5-word line |
+| Each random capitalized word (`--caps`) | about +2.3 for one word | 1 of 5 words |
+| A second line (`--lines 2`) | +12.8 | |
+| A wider length range (`--length 4-6`) | about +1.5 | 20,190 lines |
+
+Longer lines are *not* stronger: the show has fewer of them, so a 10-word line comes from a smaller pool (11.4 bits) than a 5-word line.
+
+**Worked examples** (5-word lines, measured in the spike):
+
+| Recipe | Bits | Tier |
+|---|---|---|
+| Bare line, no extras | 12.8 | Refused |
+| **Default:** one line + 2 digits + 1 symbol at the end | ~23 | Shrinkage |
+| One line, extras at random spots | ~30 | Shrinkage |
+| Two lines, extras at the end | ~36 | Shrinkage |
+| Two lines, extras at random spots | ~46 | Yada yada |
+| Famous line + extras | ~18 | Refused (`--force` to allow) |
+| Words mode, 6 words | ~73 | Spongeworthy |
+
+**Rules that keep the counting exact**
+- **Duplicates count once.** A line said many times ("what are you doing here") counts once, so the pool isn't inflated.
+- **The floor, not the average.** When settings allow several lengths, the reported number is the worst case.
+- **Picking your favorite costs bits.** Choosing the best of N results costs up to log₂ N bits; `--explain` and the interactive mode say so.
+
+### Tiers
+
+Tiers are based on the targeted number. The number is always shown next to the tier.
+
+| Bits | Tier |
+|---|---|
+| < 20 | Refused: *"No passphrase for you!"* (exit code 2; `--force` overrides with a warning) |
+| 20–39 | **Shrinkage** |
+| 40–59 | **Yada yada** |
+| 60–79 | **Spongeworthy** |
+| ≥ 80 | **Master of your domain** |
+
+`--bits <n>` works in both modes. Phrase mode reaches the target by moving extras to random spots, then adding digits and symbols, then adding a line.
+
+### `check` is an estimate, not a measurement
+
+We can't know how someone else's password was made, so we can't compute its true entropy. `check` therefore:
+- runs zxcvbn-ts instead of homemade scoring, and labels the result as an *estimate*
+- caps that score for anything that looks like a sentence, because the spike showed zxcvbn badly overrates real lines
+- **detects Seinfeld lines** (famous lines and the whole line pool), and scores those parts at their real, small pool size
+- lists concrete "grievances": the password is too short, it's on a common-password list, it contains a famous line, it repeats patterns, or it's Bosco
+
+### Other safeguards
+
+- **Clipboard:** `--copy` clears the clipboard after 30 s if its contents haven't changed. Clipboard managers may still keep a history; the docs will say so.
+- **Web app:**
+  - Generation runs entirely in the browser.
+  - Strict CSP, no third-party scripts, no analytics on the generator.
+  - Passphrases never go into URLs.
+
+---
+
+## 6. Architecture
+
+```
+passtivus/
+├── packages/
+│   ├── core/                  # isomorphic, zero-dependency library
+│   │   ├── src/
+│   │   │   ├── random.ts      # unbiased CSPRNG index selection
+│   │   │   ├── words.ts       # words mode
+│   │   │   ├── phrase.ts      # phrase mode: lines + extras + credits
+│   │   │   ├── entropy.ts     # targeted math, floors, explanations
+│   │   │   ├── pools.ts       # loads bundled pools
+│   │   │   └── eggs/          # easter-egg registry (pure functions)
+│   │   └── data/
+│   │       ├── words/         # committed: canon + script wordlists
+│   │       ├── famous/        # committed: hand-curated famous lines
+│   │       └── lines/         # gitignored: generated line pools (built from corpus/)
+│   ├── estimate/              # check: zxcvbn-ts plus Seinfeld-line detection, lazy-loaded
+│   ├── cli/                   # args, output, clipboard, check, rehearse, TUI
+│   └── web/                   # Phase 6: static site built on core
+├── tools/
+│   └── corpus-builder/        # fetch + build: corpus → pools
+├── corpus/                    # gitignored: raw transcripts
+└── PLAN.md
+```
+
+**Boundaries**
+- `core` never imports `node:*`. A lint rule enforces this, and a CI step bundles `core` for the browser, which fails if anything slips through.
+- The RNG and the clock are injected:
+  - Tests can be deterministic, and date-based eggs can be tested.
+  - The CLI and the web app **never** expose a seed.
+- **CLI output:**
+  - When stdout isn't a TTY (piped), it prints only passphrases.
+  - Strength, credits, banners and jokes go to stderr, and `--no-tinsel` or `NO_COLOR` turns the decoration off.
+  - Exit codes are meaningful: `0` OK, `1` usage error, `2` refused.
+
+**Why line pools stay out of git:**
+- Generated line pools are bundled into the package at build time but never committed. A later decision about shipping lines publicly then needs no history rewrite (§11).
+- A fresh clone gets them with `npm run corpus:fetch && npm run corpus:build`.
+- CI runs everything against a small synthetic fixture corpus.
+
+### How lines are stored and loaded
+
+**Processed once, not on every run**
+- `npm run corpus:build` reads the transcripts and writes the pools.
+- It reruns only when the source or the cleaning rules change.
+- The raw CSVs are never read at runtime.
+
+**Format**
+- Plain JSON, one file per line length (`lines/5.json`, `lines/6.json`, …).
+- Small lookup tables for episodes and characters.
+- Each entry holds the normalized line, an episode index, a character index and a "said N times" count.
+- Measured in the spike: 3.05 MB raw (1.06 MB gzip) in total, built in about half a second.
+
+**Runtime**
+- The CLI loads only the files the settings need.
+- The 5-word file holds 8,718 lines (315 KB raw, 101 KB gzip) and parses in milliseconds.
+- `--character` narrows the loaded lines before the pick. That is a pool choice, so Rule 3 still holds.
+- `check` loads every file into a set for exact-match lookups.
+
+**No database**
+- Picking a uniformly random line needs only "how many lines of length N?" and "give me line i", which a plain array answers instantly.
+- JSON works unchanged in the browser. The web app fetches the same files and caches them for offline use, whereas SQLite there would need a WASM build for no gain.
+- Revisit if a feature ever needs real querying, such as full-text search across lines.
+
+---
+
+## 7. Sources & pools
+
+### Recommended source: The Seinfeld Chronicles
+
+[github.com/4m4n5/the-seinfeld-chronicles](https://github.com/4m4n5/the-seinfeld-chronicles) (also mirrored on Kaggle):
+- `scripts.csv` (~4.5 MB): ~54,600 lines of dialogue, each tagged with character, episode and season. That's exactly what credit lines and character mode need.
+- `episode_info.csv` (~14 KB): season, episode number, title, air date, writers and director, for the "who said it, which episode" credit.
+- Covers every episode, scraped from the fan site seinology.com.
+- Small, plain CSV, widely used, and easy to parse from Node.
+
+**Quirks found by the spike** (details in [docs/corpus-spike.md](docs/corpus-spike.md)):
+- S01E01 merges the pilot and "The Stakeout".
+- 510 setting rows are split across columns.
+- 16% of rows contain inline stage directions.
+- Speaker names come in variants ("JERRY (TO GEORGE)").
+- Ellipses leave fragments behind.
+
+The builder fixes each one. All 173 episode IDs have dialogue.
+
+**Alternatives** (not needed now):
+
+| Source | When it would help |
+|---|---|
+| [yregelman/seinfeld-dialogue](https://huggingface.co/datasets/yregelman/seinfeld-dialogue) (Hugging Face) | Per-line scene and who is speaking to whom; useful later for richer credits |
+| [Adam173/seinfeld-scripts](https://huggingface.co/datasets/Adam173/seinfeld-scripts) (Hugging Face) | 176 full episode scripts as raw text; needs more parsing |
+| [PJMixers-Dev/IMSDb](https://huggingface.co/datasets/PJMixers-Dev/IMSDb/blob/main/Seinfeld.json) (Hugging Face) | A `Seinfeld.json` from IMSDb; a cross-check for wording |
+
+### Pools
+
+| Pool | Built from | In git? |
+|---|---|---|
+| **Canon words** (~300–600, hand-curated) | Hand-written | Yes |
+| **Script wordlist** (≥ 4,096 words) | Corpus | Yes (single words and counts) |
+| **Famous lines** (~250, each with speaker and episode) | Hand-curated, checked against the corpus | Yes |
+| **Line pools**, by length, each line with its credit | Corpus | No: generated locally, bundled at build time |
+
+### Canon words (no transcripts needed)
+
+About 300–600 iconic terms:
+- **Names:** Newman, Puddy, Bania, Peterman, Steinbrenner, Vandelay, Kramerica
+- **Things:** pretzels, pez, bosco, muffin, pendant, sponge
+- **Coinages:** spongeworthy, festivus, giddyup, shrinkage, regifter, yada, manssiere, moops
+
+This list alone powers the first release: about 8–9 bits per word, so 8–9 words reach 70 bits.
+
+### Corpus builder pipeline
+
+1. **Fetch** (`npm run corpus:fetch`): download the two CSVs into `corpus/` and record their hashes.
+2. **Clean:**
+   - split S01E01 into the pilot and "The Stakeout"
+   - drop setting rows (`[Setting, …]`)
+   - normalize character names
+   - strip stage directions in parentheses or brackets, including unclosed ones
+3. **Split into sentences.** Lines never cross a sentence boundary, so they read naturally.
+   - Ellipses count as pauses, not sentence ends.
+   - Fragments that end on a dangling word ("i", "the", "and") are dropped.
+4. **Normalize.** Lowercase, strip punctuation, remove apostrophes ("don't" → "dont"), so you never have to remember punctuation. `--caps` adds capitals on purpose.
+5. **Bucket by word count** (2–12).
+6. **Deduplicate** exact repeats. Each distinct line keeps its first credit and a "said N times" count.
+7. **Filter lines:**
+   - Remove famous lines (they have their own pool) and offensive content. Famous lines are matched as substrings, since some appear only inside longer sentences.
+   - Remove generic lines: every word among the 1,000 most common English words, such as "what are you talking about". That's 20% of 5-word lines, and it costs 0.3 bits.
+8. **Build the script wordlist** for words mode:
+   - Frequency floor and real words only (dictionary or canon allowlist).
+   - 3–9 letters, ASCII.
+   - No stopwords, homophones or near-duplicates.
+   - Blocklist and manual review.
+9. **Emit** versioned JSON with content hashes. CI checks the committed pools (uniqueness, character set, sizes, blocklist, hash).
+
+**Reproducibility.** The builder is deterministic: the same corpus and config always produce the same pools and hashes. All manual curation (allowlist, blocklist, famous lines, name fixes) lives in committed text files.
+
+**Spike: done.** See [docs/corpus-spike.md](docs/corpus-spike.md). Its measurements replaced the estimates in §5, and its code (`tools/corpus-builder/spike.mjs`) is the starting point for the builder.
+
+---
+
+## 8. Generation modes
+
+### 1. Phrase (`passtivus phrase`, alias `regift`): the default
+
+```
+$ passtivus
+  theyre a crazy religious cult 49@
+  ≈ 23 bits · Shrinkage · good for everyday logins (generic attackers face more work)
+  For a password manager or disk encryption, use `passtivus words`.
+  — Kramer, "The Checks" (S08E07)
+
+$ passtivus --famous --force
+  these pretzels are making me thirsty 47!
+  ≈ 18 bits · famous lines are in public quote lists · Refused without --force
+  — Kramer, "The Alternate Side"
+```
+
+- **The credit line is a memory hook.** It names who said the line and in which episode, and goes to stderr, so it never appears in piped output.
+- **One line by default; `--lines 2` for two.** Each line gets its own credit.
+- **Extras:** `--digits <n>` (default 2), `--symbols <n>` (default 1), `--caps <n>` (default 0), and `--place end|random` (default `end`, which is easier to remember; `random` is stronger).
+- **Length:** `--length 5` (default) or a range such as `--length 4-6` for a bigger pool.
+- **Famous lines** need `--famous` and are flagged as weak.
+
+### 2. Words (`passtivus words`)
+
+N random words, for example `giddyup-pendant-velvet-bania-pretzel-sponge`. Default ≥ 70 bits.
+- `--canon <n>`: n slots come from the canon list. Words are added to make up for the smaller pool.
+
+### 3. Character (`--character kramer`)
+
+Works in both modes: Kramer's vocabulary in words mode, lines Kramer actually said in phrase mode. Draws are uniform, and the reported bits reflect the smaller pool.
+
+### 4. Episode (later)
+
+`--episode "The Contest"`: lines from one episode. The pools are small, so the strength shown drops to match.
+
+---
+
+## 9. CLI
+
+```
+passtivus                          # phrase mode (words mode until phrases ship)
+passtivus phrase [options]         # alias: regift
+passtivus words [options]          # alias: gen
+passtivus check                    # hidden prompt, or: pbpaste | passtivus check
+passtivus rehearse                 # practice typing a passphrase from memory
+passtivus pools --stats            # pool sizes, bits per pick, versions
+passtivus festivus                 # the pole
+
+Phrase options
+      --lines <n>        lines to chain                           (default 1)
+      --length <n|a-b>   words per line                           (default 5)
+      --famous           draw from famous lines (weak; flagged)
+
+Words options
+  -w, --words <n>        exact word count (overrides --bits)
+      --canon <n>        force n canon-list slots
+
+Extras (both modes)
+      --digits <n>       random digits                 (default: 2 phrases, 0 words)
+      --symbols <n>      random symbols                (default: 1 phrases, 0 words)
+      --symbol-set <s>   which symbols to use          (default: !@#$%&*?-+)
+      --caps <n>         capitalize n random words     (default 0)
+      --place <where>    end | random                  (default end)
+
+Shared options
+  -n, --count <n>        how many results                         (default 1)
+  -b, --bits <n>         minimum targeted strength
+  -s, --sep <str>        separator          (default: space for phrases, "-" for words)
+      --character <c>    one character's words or lines
+      --copy             copy instead of printing; auto-clears after 30 s
+      --json             machine-readable output, including credits and bits
+      --explain          per-part strength breakdown
+      --no-tinsel        plain output: no color, banner or jokes
+      --force            allow results below the floor (with a warning)
+```
+
+**`rehearse`** helps you memorize a passphrase:
+- It asks you to type the phrase from memory, with hidden input.
+- It tells you whether you got it right.
+- It repeats a few times over a couple of minutes.
+- Nothing is stored; the phrase lives only in the running process.
+
+**Principle:** every easter egg is an *alias* for a plainly named, discoverable feature. Eggs never hide functionality.
+
+---
+
+## 10. Easter eggs
+
+**Guidelines for every egg**
+- It delights without getting in the way.
+- It never appears in piped output, and `--no-tinsel` turns it off.
+- It reacts to output but never shapes it (Rule 3).
+- It never weakens security.
+- It lives in one tested registry (`core/src/eggs`).
+
+**MVP** marks the eggs that ship in the first CLI release; the rest come with phrase mode (Phase 4) or later (Phase 5).
+
+| Egg | Trigger | Behavior | MVP |
+|---|---|---|---|
+| **`--no-tinsel`** | flag | Plain output. *"I find tinsel distracting."* | ✓ |
+| **Strength tiers** | every result | Shrinkage · Yada yada · Spongeworthy · Master of your domain | ✓ |
+| **Soup Nazi** | below the floor; a bare line; lowercase with no separator | *"NO PASSPHRASE FOR YOU! Come back, one year."* | ✓ |
+| **Feats of Strength** | `--feats-of-strength` (alias of `--explain`) | Per-part strength breakdown | ✓ |
+| **Giddy-up!** | `--copy` succeeds | Kramer-style confirmation | ✓ |
+| **Festivus pole** | `passtivus festivus` | ASCII aluminum pole | ✓ |
+| **Festivus day** | run on Dec 23 (local time) | Holiday banner and pole | ✓ |
+| **Moops** | mistyped command | *"Did you mean `words`? It's Moors, not Moops."* | ✓ |
+| **What's the deal…** | `--help` header | *"What's the deal with passphrases?"* | ✓ |
+| **Regift** | `passtivus regift` (alias of `phrase`) | The credit line reads "Regifted from…" (plain "Said by…" with `--no-tinsel`) | |
+| **Everybody knows that one** | `--famous`, or `check` finds a famous line | *"That's a famous line. Attackers know it too."* | |
+| **Airing of Grievances** | `passtivus airing` (alias of `check`) | Lists everything wrong with your password | |
+| **Bosco** | entering `bosco` in `check` | *"Everyone knows your code is Bosco, George."* | |
+| **Yada yada** | `--yada` | Masks the middle words on screen, a real shoulder-surfing guard | |
+| **Talkers** | `--close-talker` / `--low-talker` | Aliases for no separator / all lowercase. Both at once is refused, since word boundaries would be lost. | |
+| **No double-dipping** | `--no-double-dip` | No repeated words in words mode, with exact math | |
+| **Vandelay Industries** | `import` / `export` | Custom wordlists and config. *"Importer/exporter."* | |
+| **Festivus miracle** | the line's credit falls on Festivus ("The Strike") by chance | *"It's a Festivus miracle!"* | |
+| **That's gold!** | requesting ≥ 100 bits | Kenny Bania cameo. The trigger is the request, because strength belongs to the settings, not the string. | |
+| **Serenity now!** | 10+ rerolls in interactive mode | Frank's reminder to relax, plus the reminder that picking your favorite costs bits | |
+| **Get out!** | Ctrl+C in interactive mode or a hidden prompt | Elaine-style shove | |
+| *(later)* **Peterman** | `--peterman` | Describes your passphrase in catalog prose | |
+
+---
+
+## 11. Private now, public-ready
+
+Making a repo public exposes its **entire history**, so hygiene starts with the first commit.
+
+**Done**
+- ✓ This repo's commits use the GitHub no-reply address.
+
+**Your side (GitHub settings → Emails)**
+- Turn on "Keep my email addresses private".
+- Turn on "Block command line pushes that expose my email".
+
+**From Phase 0**
+- **Files written for strangers:**
+  - `LICENSE` (MIT)
+  - a README
+  - `SECURITY.md` (how to report a vulnerability privately)
+  - a non-affiliation disclaimer
+- **Guards against leaks:**
+  - The `.gitignore` excludes `corpus/` and the generated line pools.
+  - A pre-commit hook and a CI check reject transcript-like files.
+  - gitleaks secret scanning runs in pre-commit and CI.
+  - A `files` allowlist in `package.json` controls exactly what gets packaged.
+
+**While private**
+- Install and test with `npm pack` plus a global install of the tarball, or with `npm link`. `npx passtivus` arrives when the project goes public.
+- GitHub Actions has a monthly minutes quota on private repos; that's plenty for a project this size.
+- The npm name can't be reserved without publishing, so recheck availability before going public.
+
+**Going-public checklist** (Phase 6)
+- **Decide how lines ship.** Choose between bundling the line pools (as now) and having users point Passtivus at their own copy of the transcripts (backlog). This is the deferred copyright decision. *Not legal advice*: consider a real review then.
+- Flip the repo's visibility.
+- Enable GitHub secret scanning, Dependabot alerts and branch protection on `main`.
+- Set up npm trusted publishing with provenance, and make the first publish.
+- Deploy the web app.
+
+---
+
+## 12. Roadmap
+
+The first release uses the hand-made canon list, so it doesn't wait on transcripts. The corpus spike is done; the rest of Phase 3 can run in parallel with Phases 1–2.
+
+| Phase | Scope | Exit criteria |
+|---|---|---|
+| **0 · Foundations** | Workspaces, strict TS, Biome, Vitest, GitHub Actions, public-ready files, hooks, leak guards | CI green on an empty skeleton |
+| **1 · Core + canon** | `random`, `entropy`, words mode, extras, egg registry; hand-curated canon list | Core tests pass; browser bundle check passes |
+| **2 · CLI 0.1** | `words`, extras, shared options, MVP eggs, TTY vs. piped output, exit codes | Tarball from `npm pack` installs and prints a ≥ 70-bit passphrase |
+| **3 · Corpus** *(parallel)* | Spike ✓. Next: `corpus:fetch`, the cleaning fixes from the spike, line pools with filters, script wordlist, famous lines | Pools build reproducibly from a pinned source |
+| **4 · Phrase mode** | `phrase`/`regift`, `--lines`, `--length`, extras, credit lines, "good for" guidance, `check`; phrase becomes the default | Default phrases read naturally and show the guaranteed number |
+| **5 · Depth & fun** | Character mode, `rehearse`, remaining eggs, interactive TUI (space rerolls, `c` copies, `q` quits), clipboard auto-clear | CLI 1.0 |
+| **6 · Go public + web** | Going-public checklist, npm publish, static client-side web app on `core`, CSP, offline PWA | Public CLI and site with the same guarantees |
+
+### Backlog
+
+- **Word swaps.** Replace a few words in a real line with random words of the same part of speech ("these *pendants* are *hiding* me *sleepy*"). Each swap adds about 10–11 bits while keeping the line's rhythm.
+  - Needs part-of-speech tagging and verb forms in the builder.
+  - Lines that differ only in swappable words must count once.
+- **Untargeted estimate.** A language model of general English (with no Seinfeld knowledge) could estimate how hard a line is for a generic attacker. zxcvbn can't; see the spike.
+- **Breach check (research).** Check suggested passphrases against Have I Been Pwned's Pwned Passwords and flag risky ones. To settle:
+  - **Privacy.** The range API uses k-anonymity:
+    - Only the first 5 characters of the password's SHA-1 hash leave the machine, and the match happens locally.
+    - Optional response padding hides how many matches came back.
+    - The passphrase and its full hash are never sent.
+  - **Network.** This breaks Rule 6 (no network), so it must be opt-in (`--breach-check`) and clearly labeled. In the web app, the CSP allows that one host only when the check is on.
+  - **Flag or reroll?** Rerolling known-breached outputs would be a defined exception to Rule 3, like `--no-double-dip`. Its entropy cost is negligible, since so few outputs are affected. Pick one and document the math.
+  - **Where it helps most:** `check` (passwords people bring), `--famous`, and bare lines. Random digits and symbols make a generated phrase very unlikely to appear in a breach.
+  - **Offline option.** The full dataset is tens of GB, but a compact filter (for example, a Bloom filter of the most common entries) might allow a check with no network.
+  - **Prior art:** zxcvbn-ts has a pwned matcher (`@zxcvbn-ts/matcher-pwned`).
+- **Bring your own corpus.** `--corpus <path>` (CLI) and a local file picker (web), if the going-public decision is to stop bundling lines.
+- **Line templates.** Real sentence shapes with every content word blanked; a middle ground for the public build.
+- **Episode mode**, **Peterman**, a **standalone binary** for Homebrew.
+
+### Testing strategy
+
+- **Rejection sampling:** tested deterministically with an injected RNG, by feeding edge values that must be rejected.
+- **Statistical smoke test:** a chi-squared test over many draws. It can't *prove* uniformity, but it catches gross bias bugs.
+- **Entropy math:** unit tests for every mode, including:
+  - duplicate lines counted once
+  - the worst-case floor across length ranges
+  - extras at the end vs. at random spots
+  - `--lines 2`, `--canon` and `--no-double-dip`
+- **Corpus builder:** runs on a synthetic fixture corpus checked into the repo.
+- **CLI golden tests:** TTY vs. piped output, `--json` schema, exit codes, `--no-tinsel`.
+- **Pool integrity:** uniqueness, character set, sizes, blocklist, hash.
+
+---
+
+## 13. Risks & open questions
+
+### Risks
+
+| Risk | Mitigation |
+|---|---|
+| **Real lines are weak against a targeted attacker** | Guaranteed number shown; "good for" guidance; `--lines 2`, `--place random`, words mode; bare lines refused |
+| **People assume a phrase is stronger than it is** | Only the guaranteed number is shown, because the spike showed estimators overrate sentences |
+| **Generic lines** ("what are you talking about") are weak even untargeted | Dropped by default (20% of 5-word lines, costing 0.3 bits) |
+| **Transcript quality** (scraped fan transcripts) | Quirks catalogued in the spike, each with a builder fix; famous lines checked against a second source |
+| **Copyright & trademark** | Deferred by choice. Line pools stay out of git; decide before going public. Keep "Seinfeld" out of the name and logo, and add a non-affiliation disclaimer. |
+| **Offensive content in the corpus** | Blocklist, filter and manual review |
+| **Easter-egg scope creep** | The MVP egg list is fixed; everything else is tied to a later phase |
+| **`check` false confidence** | Proven estimator plus Seinfeld-line detection, always labeled as an estimate |
+
+### Needs your input
+
+1. **Web framework:** can wait until Phase 6.
