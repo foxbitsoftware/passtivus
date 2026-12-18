@@ -1,0 +1,95 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+Passtivus is a Seinfeld-themed passphrase generator: a CLI now, with a static web app planned later. [PLAN.md](PLAN.md) is the source of truth for the following, so read the relevant section before building a feature:
+- decisions (§2)
+- the security model (§5)
+- architecture (§6)
+- corpus pipeline (§7)
+- CLI surface (§9)
+- easter eggs (§10)
+- public-readiness rules (§11)
+- roadmap and backlog (§12)
+
+[docs/corpus-spike.md](docs/corpus-spike.md) holds the measured pool sizes and bit counts that the strength math relies on.
+
+Roadmap status: Phase 0 (foundations) is built. Phase 1 (core randomness, entropy math, words mode, the egg registry) is next.
+
+## Commands
+
+```bash
+npm ci && npm run setup:hooks   # setup:hooks is needed once per clone (install scripts are off, see below)
+npm run check                   # everything CI runs: lint, typecheck, test, guard
+npm run build                   # tsc -b tsconfig.build.json → packages/*/dist
+npm run typecheck               # build, then type-check tests/tools via root tsconfig.json
+npm test                        # vitest run (no build needed)
+npx vitest run tools/guards/leaks.test.ts   # one file
+npx vitest run -t "masks addresses"         # one test by name
+npm run lint                    # biome check; `npm run format` applies fixes
+npm run guard                   # leak guard over all tracked files and commit emails
+node packages/cli/dist/bin.js --help        # run the built CLI
+node tools/corpus-builder/spike.mjs corpus/scripts.csv corpus/episode_info.csv <outDir>
+```
+
+## Architecture
+
+npm workspaces: `packages/core` (`@passtivus/core`) and `packages/cli` (`passtivus`). PLAN.md §6 also lists `packages/estimate` and `packages/web`; they don't exist yet.
+
+**`core` must run unchanged in Node and browsers.** Two independent checks enforce this:
+- `packages/core/tsconfig.json` sets `lib: ["es2024"]` and `types: []`, so Node and DOM globals don't type-check.
+- A Biome override bans `node:*` imports, `process` and `console` in `packages/core/src` (test files excepted).
+
+Core has zero runtime dependencies. Inject anything host-specific (the RNG, the clock) as a parameter. Never expose a seed from the CLI or web app.
+
+**Two TypeScript configs, on purpose:**
+- `tsconfig.build.json` is a solution file. Its project references emit `dist/` for each package, with test files excluded.
+- Root `tsconfig.json` is `noEmit`. It type-checks tests, `tools/**/*.ts` and `vitest.config.ts`.
+- Both the root tsconfig `paths` and the vitest `resolve.alias` map `@passtivus/core` to `packages/core/src/index.ts`. Tests therefore run against sources without a build, while the CLI's real build resolves core through the workspace symlink to `dist/`.
+- If you add a package, update all three places: the build references, `paths`, and the vitest alias.
+
+**TypeScript style that the config enforces:**
+- Relative imports use `.ts` extensions; `rewriteRelativeImportExtensions` rewrites them to `.js` on emit, and Biome's `useImportExtensions` requires them.
+- `erasableSyntaxOnly` means no enums, namespaces or parameter properties.
+- `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess` and `noPropertyAccessFromIndexSignature` are on.
+
+**CLI shape:**
+- `packages/cli/src/cli.ts` exports a pure `run(argv, io, version)` that returns an exit code, and `bin.ts` is the thin process wrapper. Tests call `run` with captured `io`.
+- Exit codes: `0` OK, `1` usage error, `2` refused.
+- Only passphrases go to stdout. Strength, credits, banners and jokes go to stderr, and piped output and `--no-tinsel` drop the decoration.
+- Arguments are parsed with `node:util` `parseArgs`.
+
+**Tools** (`tools/**/*.ts`) are run directly by Node's type stripping, so they have no build step. `tools/corpus-builder/spike.mjs` is the plain-JS corpus spike, a reference for the Phase 3 builder.
+
+## Security invariants (PLAN.md §5; don't break these)
+
+- **Randomness:** only `crypto.getRandomValues`, with rejection sampling. No `Math.random` and no modulo bias.
+- **Uniform picks:** every pick is uniform over its pool, and each distinct line counts once. Modes choose *which* pool, never the odds within it.
+- **No filtering or rerolling at generation time.** Unwanted lines are removed when the pools are built. Easter eggs may react to output but never change it. The only defined exception is `--no-double-dip`.
+- **Shown strength is the targeted (guaranteed) number only**, computed as Σ log₂(pool size). Use the worst case when lengths vary. Never show a zxcvbn-style number for generated phrases: the spike showed those estimators badly overrate real sentences.
+- **Output rules:**
+  - No network, telemetry or logging of generated output.
+  - Secrets are never read from argv.
+  - Output with no separator must be TitleCase.
+  - A bare line, with no random digit or symbol, is refused without `--force`.
+
+## Repo hygiene (private now, built to go public)
+
+- **Never commit transcripts.**
+  - `corpus/` (raw CSVs, local only) and `packages/core/data/lines/` (generated pools) are git-ignored.
+  - Don't paste transcript excerpts into code, tests or docs. Test fixtures must be synthetic and go in `tools/corpus-builder/fixtures/` (32 KiB cap).
+- **The leak guard** (`tools/guards/`) runs in the pre-commit hook on staged files and in CI on every tracked file. It rejects:
+  - transcript paths and file names, and line pools
+  - files over 256 KiB
+  - script-like text
+  - any author or committer email that isn't a GitHub no-reply address
+
+  When adding a rule, change `leaks.ts` and its test together.
+- **Commits** use the repo-level `user.email`, a `@users.noreply.github.com` address. Keep personal emails out of commits and files.
+- **`.npmrc` sets `ignore-scripts=true`.** Lifecycle and pre/post scripts never run, so don't rely on them; use an explicit `npm run` step instead. Versions are saved exact.
+- **Dependency budget:** core has none. The CLI may add at most a clipboard dependency. zxcvbn-ts, when added for `check`, lives outside core and is lazy-loaded.
+- **Packages:** every package is `"private": true`, and its `files` ships only `dist/`. Leave both until the going-public checklist (PLAN.md §11).
+- **Biome Markdown formatting is off on purpose,** so it doesn't reformat PLAN.md and the docs.
+- **CI** (`.github/workflows/ci.yml`) pins actions by commit SHA, and pins gitleaks by version and SHA-256. Keep both pinned when updating.

@@ -86,7 +86,8 @@ Alternatives considered:
 | Terminal color | `node:util` `styleText` | built-in, respects `NO_COLOR` |
 | Tests | Vitest | the web app can reuse it |
 | Lint + format | Biome | one tool instead of ESLint + Prettier |
-| Build | `tsc` (or tsdown) | |
+| Build | `tsc` (TypeScript 7) | project references; tests import sources directly |
+| Install safety | `.npmrc` | dependency install scripts off, exact versions; CI runs `npm audit signatures`; Dependabot waits 7 days before proposing a new release |
 | CI | GitHub Actions | lint, typecheck, test, pool integrity, browser bundle check, secret scan |
 | Web (Phase 6) | Vite + Svelte or React, static hosting | decide later |
 
@@ -499,22 +500,27 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
 
 **Done**
 - ✓ This repo's commits use the GitHub no-reply address.
+- ✓ The GitHub repo exists and is private: `foxbitsoftware/passtivus`. Work happens on a branch per milestone and lands through a reviewed PR.
 
 **Your side (GitHub settings → Emails)**
 - Turn on "Keep my email addresses private".
 - Turn on "Block command line pushes that expose my email".
 
-**From Phase 0**
-- **Files written for strangers:**
+**From Phase 0** (built)
+- ✓ **Files written for strangers:**
   - `LICENSE` (MIT)
-  - a README
+  - a README, with the non-affiliation disclaimer
   - `SECURITY.md` (how to report a vulnerability privately)
-  - a non-affiliation disclaimer
-- **Guards against leaks:**
+- ✓ **Guards against leaks:**
   - The `.gitignore` excludes `corpus/` and the generated line pools.
-  - A pre-commit hook and a CI check reject transcript-like files.
-  - gitleaks secret scanning runs in pre-commit and CI.
-  - A `files` allowlist in `package.json` controls exactly what gets packaged.
+  - The leak guard (`tools/guards/`) runs in the pre-commit hook on staged files and in CI on every tracked file. It rejects:
+    - transcript paths and file names, and generated line pools
+    - files over 256 KiB (the lockfile is exempt; fixtures are capped at 32 KiB)
+    - script-like text: 25 or more `NAME: words` lines, or a table with Character and Dialogue columns
+    - an author or committer email that isn't a GitHub no-reply address (masked in the output)
+  - gitleaks scans for secrets in CI (whole history) and in the pre-commit hook when gitleaks is installed locally.
+  - Each package's `files` allowlist ships only `dist/`, and every package is marked `"private": true` so nothing can be published by accident.
+  - The hook needs `npm run setup:hooks` once per clone, because install scripts are off.
 
 **While private**
 - Install and test with `npm pack` plus a global install of the tarball, or with `npm link`. `npx passtivus` arrives when the project goes public.
@@ -525,6 +531,9 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
 - **Decide how lines ship.** Choose between bundling the line pools (as now) and having users point Passtivus at their own copy of the transcripts (backlog). This is the deferred copyright decision. *Not legal advice*: consider a real review then.
 - Flip the repo's visibility.
 - Enable GitHub secret scanning, Dependabot alerts and branch protection on `main`.
+- Turn on private vulnerability reporting (`SECURITY.md` points to it).
+- Remove `"private": true` from the packages being published, and give each its own README and LICENSE (npm takes them from the package's folder).
+- Decide on source maps: ship `src/` alongside `dist/`, or stop emitting maps.
 - Set up npm trusted publishing with provenance, and make the first publish.
 - Deploy the web app.
 
@@ -536,7 +545,7 @@ The first release uses the hand-made canon list, so it doesn't wait on transcrip
 
 | Phase | Scope | Exit criteria |
 |---|---|---|
-| **0 · Foundations** | Workspaces, strict TS, Biome, Vitest, GitHub Actions, public-ready files, hooks, leak guards | CI green on an empty skeleton |
+| **0 · Foundations** | Workspaces, strict TS, Biome, Vitest, GitHub Actions, public-ready files, hooks, leak guards | CI green on an empty skeleton. Built ✓; all checks pass locally; in review as the Phase 0 PR. |
 | **1 · Core + canon** | `random`, `entropy`, words mode, extras, egg registry; hand-curated canon list | Core tests pass; browser bundle check passes |
 | **2 · CLI 0.1** | `words`, extras, shared options, MVP eggs, TTY vs. piped output, exit codes | Tarball from `npm pack` installs and prints a ≥ 70-bit passphrase |
 | **3 · Corpus** *(parallel)* | Spike ✓. Next: `corpus:fetch`, the cleaning fixes from the spike, line pools with filters, script wordlist, famous lines | Pools build reproducibly from a pinned source |
