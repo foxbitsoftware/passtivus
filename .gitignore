@@ -40,7 +40,8 @@ pnpm-debug.log*
 corpus/
 *.corpus.*
 # Line pools generated from the corpus are bundled at build time, never committed.
-packages/core/data/lines/
+packages/*/data/lines/
+**/lines/[0-9]*.json
 
 # --- Caches ---
 .cache/

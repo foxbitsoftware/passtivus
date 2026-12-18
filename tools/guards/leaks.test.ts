@@ -3,6 +3,7 @@ import {
   checkEmail,
   checkFile,
   DIALOGUE_LINE_LIMIT,
+  decodeText,
   FIXTURE_DIR,
   MAX_FILE_BYTES,
   MAX_FIXTURE_BYTES,
@@ -25,6 +26,8 @@ describe("checkFile: paths", () => {
     "corpus/notes.txt",
     "packages/core/data/lines/5.json",
     "packages/web/data/lines/meta.json",
+    "lines/5.json",
+    "tools/corpus-builder/out/lines/12.json",
     "data/seinfeld.corpus.json",
     "somewhere/else/scripts.csv",
     "Episode_Info.CSV",
@@ -37,6 +40,7 @@ describe("checkFile: paths", () => {
     "corpus-notes.md",
     "packages/core/data/famous/lines.json",
     "packages/core/src/lines.ts",
+    "docs/lines/notes.json",
     "docs/corpus-spike.md",
   ])("allows %s", (path) => {
     expect(reasons(path, text("hello"))).toEqual([]);
@@ -64,7 +68,7 @@ describe("checkFile: size", () => {
 describe("checkFile: contents", () => {
   it("blocks script-like text", () => {
     expect(reasons("notes.txt", text(script(DIALOGUE_LINE_LIMIT)))).toEqual([
-      `reads like a script (${DIALOGUE_LINE_LIMIT} "NAME: words" lines)`,
+      `reads like a script (${DIALOGUE_LINE_LIMIT} dialogue lines)`,
     ]);
   });
 
@@ -79,6 +83,44 @@ describe("checkFile: contents", () => {
     ]);
   });
 
+  it("blocks transcript CSV rows without a header", () => {
+    const rows = Array.from(
+      { length: DIALOGUE_LINE_LIMIT },
+      (_, i) => `${i},ALICE,"made-up line ${i}",1.0,S01E01,1`,
+    ).join("\n");
+    expect(reasons("rows.csv", text(rows))).toEqual([
+      `reads like a script (${DIALOGUE_LINE_LIMIT} dialogue lines)`,
+    ]);
+  });
+
+  it("allows ordinary CSV data", () => {
+    const rows = Array.from({ length: 100 }, (_, i) => `${i},Alice,Smith,${i * 2}`).join("\n");
+    expect(reasons("people.csv", text(rows))).toEqual([]);
+  });
+
+  it("blocks generated line pools wherever they are", () => {
+    const pool = JSON.stringify([
+      ["made up words here", 3, 1, 2],
+      ["more made up words", 7, 0, 1],
+    ]);
+    expect(reasons("out/pool.json", text(pool))).toEqual([
+      "looks like a generated line pool ([text, episode, ...] entries)",
+    ]);
+    expect(reasons("data.json", text(JSON.stringify([[1, 2, 3, 4]])))).toEqual([]);
+  });
+
+  it("checks UTF-16 text instead of treating it as binary", () => {
+    const utf16le = (s: string, bom: boolean) => {
+      const bytes = new Uint8Array((bom ? 2 : 0) + s.length * 2);
+      if (bom) bytes.set([0xff, 0xfe]);
+      for (let i = 0; i < s.length; i++) bytes[(bom ? 2 : 0) + i * 2] = s.charCodeAt(i);
+      return bytes;
+    };
+    const expected = [`reads like a script (${DIALOGUE_LINE_LIMIT} dialogue lines)`];
+    expect(reasons("bom.txt", utf16le(script(DIALOGUE_LINE_LIMIT), true))).toEqual(expected);
+    expect(reasons("nobom.txt", utf16le(script(DIALOGUE_LINE_LIMIT), false))).toEqual(expected);
+  });
+
   it("allows synthetic scripts in the fixtures folder", () => {
     expect(reasons(`${FIXTURE_DIR}mini.txt`, text(script(100)))).toEqual([]);
   });
@@ -86,6 +128,20 @@ describe("checkFile: contents", () => {
   it("skips content checks for binary files", () => {
     const binary = new Uint8Array([0, ...text(script(100))]);
     expect(reasons("image.png", binary)).toEqual([]);
+  });
+});
+
+describe("decodeText", () => {
+  it("decodes UTF-8 and both UTF-16 byte orders", () => {
+    expect(decodeText(text("hi there"))).toBe("hi there");
+    expect(decodeText(new Uint8Array([0xff, 0xfe, 0x68, 0, 0x69, 0]))).toBe("hi");
+    expect(decodeText(new Uint8Array([0xfe, 0xff, 0, 0x68, 0, 0x69]))).toBe("hi");
+    expect(decodeText(new Uint8Array([0, 0x68, 0, 0x65, 0, 0x6c, 0, 0x6c, 0, 0x6f]))).toBe("hello");
+  });
+
+  it("returns undefined for binary data", () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
+    expect(decodeText(png)).toBeUndefined();
   });
 });
 

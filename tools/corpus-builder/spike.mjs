@@ -10,12 +10,21 @@
 
 import { randomInt } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
 const [scriptsPath, episodesPath, outDir] = process.argv.slice(2);
 if (!scriptsPath || !episodesPath || !outDir) {
   console.error("usage: spike.mjs <scripts.csv> <episode_info.csv> <outDir>");
+  process.exit(1);
+}
+
+// The pools are real transcript lines, so they must never land where git can pick them up.
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const outFromRoot = relative(repoRoot, resolve(outDir));
+if (!outFromRoot.startsWith("..") && !isAbsolute(outFromRoot)) {
+  console.error(`spike.mjs: ${outDir} is inside the repository. Write the pools outside it.`);
   process.exit(1);
 }
 
