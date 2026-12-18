@@ -20,7 +20,7 @@ You need Node.js 24 or later.
 
 ```bash
 npm ci                 # install (dependency install scripts are disabled in .npmrc)
-npm run setup:hooks    # once per clone: turn on the pre-commit checks
+npm run setup:hooks    # once per clone: turn on the git hooks (leak guard, secret scan, lint)
 npm run check          # lint, type-check, test, leak guard: what CI runs
 ```
 
@@ -31,6 +31,7 @@ npm run check          # lint, type-check, test, leak guard: what CI runs
 | `npm run lint` | Lint and format-check with Biome (`npm run format` fixes what it can) |
 | `npm run typecheck` | Build, then type-check the tests and tools |
 | `npm run guard` | Make sure no transcripts, line pools, oversized files or personal emails are tracked |
+| `npm run package` | Clean, build and pack every package into a `.tgz` |
 
 ### Layout
 

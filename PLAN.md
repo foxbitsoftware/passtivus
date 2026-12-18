@@ -503,7 +503,7 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
 - ✓ The GitHub repo exists and is private: `foxbitsoftware/passtivus`. Work happens on a branch per milestone and lands through a reviewed PR.
 
 **Your side (GitHub settings → Emails)**
-- Turn on "Keep my email addresses private".
+- Turn on "Keep my email addresses private". Until it's on, PRs are merged locally rather than on GitHub, because a merge made on GitHub is authored with the account's commit email.
 - Turn on "Block command line pushes that expose my email".
 
 **From Phase 0** (built)
@@ -513,14 +513,17 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
   - `SECURITY.md` (how to report a vulnerability privately)
 - ✓ **Guards against leaks:**
   - The `.gitignore` excludes `corpus/` and the generated line pools.
-  - The leak guard (`tools/guards/`) runs in the pre-commit hook on staged files and in CI on every tracked file. It rejects:
-    - transcript paths and file names, and generated line pools
+  - The leak guard (`tools/guards/`) checks staged files in the pre-commit hook, the commit's real author and committer in the commit-msg hook, and every tracked file and commit in CI. It rejects:
+    - transcript paths and file names
+    - generated line pools, by path (`lines/<n>.json` anywhere) or by their JSON shape
     - files over 256 KiB (the lockfile is exempt; fixtures are capped at 32 KiB)
-    - script-like text: 25 or more `NAME: words` lines, or a table with Character and Dialogue columns
+    - script-like text in UTF-8 or UTF-16: 25 or more `NAME: words` lines or transcript CSV rows, or a table with Character and Dialogue columns
     - an author or committer email that isn't a GitHub no-reply address (masked in the output)
+  - The corpus spike refuses to write line pools inside the repository.
   - gitleaks scans for secrets in CI (whole history) and in the pre-commit hook when gitleaks is installed locally.
   - Each package's `files` allowlist ships only `dist/`, and every package is marked `"private": true` so nothing can be published by accident.
-  - The hook needs `npm run setup:hooks` once per clone, because install scripts are off.
+  - The hooks need `npm run setup:hooks` once per clone, because install scripts are off. It won't replace an existing `core.hooksPath` without `--force`.
+  - `npm run package` cleans before packing, so stale build output never ships.
 
 **While private**
 - Install and test with `npm pack` plus a global install of the tarball, or with `npm link`. `npx passtivus` arrives when the project goes public.
@@ -545,7 +548,7 @@ The first release uses the hand-made canon list, so it doesn't wait on transcrip
 
 | Phase | Scope | Exit criteria |
 |---|---|---|
-| **0 · Foundations** | Workspaces, strict TS, Biome, Vitest, GitHub Actions, public-ready files, hooks, leak guards | CI green on an empty skeleton. Built ✓; all checks pass locally; in review as the Phase 0 PR. |
+| **0 · Foundations** | Workspaces, strict TS, Biome, Vitest, GitHub Actions, public-ready files, hooks, leak guards | CI green on an empty skeleton. Built ✓; all checks pass locally; in review as the Phase 0 PR, with the first code review's fixes applied. |
 | **1 · Core + canon** | `random`, `entropy`, words mode, extras, egg registry; hand-curated canon list | Core tests pass; browser bundle check passes |
 | **2 · CLI 0.1** | `words`, extras, shared options, MVP eggs, TTY vs. piped output, exit codes | Tarball from `npm pack` installs and prints a ≥ 70-bit passphrase |
 | **3 · Corpus** *(parallel)* | Spike ✓. Next: `corpus:fetch`, the cleaning fixes from the spike, line pools with filters, script wordlist, famous lines | Pools build reproducibly from a pinned source |

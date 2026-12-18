@@ -24,6 +24,8 @@ Roadmap status: Phase 0 (foundations) is built. Phase 1 (core randomness, entrop
 npm ci && npm run setup:hooks   # setup:hooks is needed once per clone (install scripts are off, see below)
 npm run check                   # everything CI runs: lint, typecheck, test, guard
 npm run build                   # tsc -b tsconfig.build.json → packages/*/dist
+npm run clean                   # delete dist/ and build info (tsc -b --clean leaves stale outputs)
+npm run package                 # clean, build, then npm pack every workspace into ./*.tgz
 npm run typecheck               # build, then type-check tests/tools via root tsconfig.json
 npm test                        # vitest run (no build needed)
 npx vitest run tools/guards/leaks.test.ts   # one file
@@ -31,7 +33,7 @@ npx vitest run -t "masks addresses"         # one test by name
 npm run lint                    # biome check; `npm run format` applies fixes
 npm run guard                   # leak guard over all tracked files and commit emails
 node packages/cli/dist/bin.js --help        # run the built CLI
-node tools/corpus-builder/spike.mjs corpus/scripts.csv corpus/episode_info.csv <outDir>
+node tools/corpus-builder/spike.mjs corpus/scripts.csv corpus/episode_info.csv <outDir outside the repo>
 ```
 
 ## Architecture
@@ -58,7 +60,8 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 **CLI shape:**
 - `packages/cli/src/cli.ts` exports a pure `run(argv, io, version)` that returns an exit code, and `bin.ts` is the thin process wrapper. Tests call `run` with captured `io`.
 - Exit codes: `0` OK, `1` usage error, `2` refused.
-- Only passphrases go to stdout. Strength, credits, banners and jokes go to stderr, and piped output and `--no-tinsel` drop the decoration.
+- When generating, only passphrases go to stdout. Strength, credits, banners and jokes go to stderr, and piped output and `--no-tinsel` drop the decoration. `--help` and `--version` print to stdout, as usual.
+- `bin.ts` exits quietly on EPIPE (`passtivus | head -1`).
 - Arguments are parsed with `node:util` `parseArgs`.
 
 **Tools** (`tools/**/*.ts`) are run directly by Node's type stripping, so they have no build step. `tools/corpus-builder/spike.mjs` is the plain-JS corpus spike, a reference for the Phase 3 builder.
@@ -80,14 +83,17 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - **Never commit transcripts.**
   - `corpus/` (raw CSVs, local only) and `packages/core/data/lines/` (generated pools) are git-ignored.
   - Don't paste transcript excerpts into code, tests or docs. Test fixtures must be synthetic and go in `tools/corpus-builder/fixtures/` (32 KiB cap).
-- **The leak guard** (`tools/guards/`) runs in the pre-commit hook on staged files and in CI on every tracked file. It rejects:
-  - transcript paths and file names, and line pools
+- **The leak guard** (`tools/guards/`) runs from the git hooks in `.githooks/` and in CI. The pre-commit hook checks staged files, commit-msg checks the commit's real identity (`git var`), and CI checks every tracked file and commit. It rejects:
+  - transcript paths and file names
+  - line pools, by path (`lines/<n>.json` anywhere) or by shape (`[text, episode, character, count]` JSON)
   - files over 256 KiB
-  - script-like text
+  - script-like text (UTF-8 or UTF-16): `NAME: words` lines, transcript CSV rows, or a Character/Dialogue header
   - any author or committer email that isn't a GitHub no-reply address
 
   When adding a rule, change `leaks.ts` and its test together.
 - **Commits** use the repo-level `user.email`, a `@users.noreply.github.com` address. Keep personal emails out of commits and files.
+- **Merge PRs locally** (`git merge --no-ff <branch>` on an up-to-date `main`, then push), until the owner confirms GitHub's "Keep my email addresses private" is on. A merge made on GitHub is authored with the account's commit email. GitHub marks the PR merged once its commits reach `main`.
+- **Pre-commit lint** (`tools/hooks/lint-staged.ts`) checks the staged versions of files, not the working-tree copies. A partly staged file is judged by what will actually be committed.
 - **`.npmrc` sets `ignore-scripts=true`.** Lifecycle and pre/post scripts never run, so don't rely on them; use an explicit `npm run` step instead. Versions are saved exact.
 - **Dependency budget:** core has none. The CLI may add at most a clipboard dependency. zxcvbn-ts, when added for `check`, lives outside core and is lazy-loaded.
 - **Packages:** every package is `"private": true`, and its `files` ships only `dist/`. Leave both until the going-public checklist (PLAN.md §11).
