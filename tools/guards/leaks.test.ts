@@ -5,6 +5,7 @@ import {
   DIALOGUE_LINE_LIMIT,
   decodeText,
   FIXTURE_DIR,
+  identEmail,
   MAX_FILE_BYTES,
   MAX_FIXTURE_BYTES,
   mask,
@@ -163,5 +164,17 @@ describe("checkEmail", () => {
     expect(mask("someone@example.com")).toBe("s***@example.com");
     expect(checkEmail("someone@example.com")).not.toContain("someone");
     expect(mask("")).toBe("(no address)");
+  });
+});
+
+describe("identEmail", () => {
+  it("reads the email from a git ident line", () => {
+    expect(identEmail("Some One <someone@example.com> 1766000000 -0500")).toBe(
+      "someone@example.com",
+    );
+    expect(identEmail("A <b> Weird <x@users.noreply.github.com> 1 +0000")).toBe(
+      "x@users.noreply.github.com",
+    );
+    expect(identEmail("no address here")).toBe("");
   });
 });

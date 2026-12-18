@@ -136,6 +136,12 @@ export function checkEmail(email: string): string | undefined {
   return `${mask(address)} is not a GitHub no-reply address`;
 }
 
+/** The email in a `git var GIT_AUTHOR_IDENT` line: `Name <email> 1700000000 +0000`. */
+export function identEmail(ident: string): string {
+  const matches = [...ident.matchAll(/<([^<>]*)>/g)];
+  return matches.at(-1)?.[1] ?? "";
+}
+
 /** Shows enough of an address to recognize it, without printing it whole in logs. */
 export function mask(address: string): string {
   const at = address.lastIndexOf("@");
