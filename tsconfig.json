@@ -1,0 +1,13 @@
+{
+  "//": "Type-checks tests, tools and config files. Package sources are built by tsconfig.build.json.",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": ["node"],
+    "paths": {
+      "@passtivus/core": ["./packages/core/src/index.ts"]
+    }
+  },
+  "include": ["packages/*/src/**/*.test.ts", "tools/**/*.ts", "vitest.config.ts"]
+}

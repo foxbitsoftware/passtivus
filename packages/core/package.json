@@ -1,0 +1,22 @@
+{
+  "name": "@passtivus/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Passphrase generation and strength math for Passtivus. Runs in Node and in browsers.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*"
+  ],
+  "engines": {
+    "node": ">=24"
+  }
+}

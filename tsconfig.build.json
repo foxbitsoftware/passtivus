@@ -1,0 +1,5 @@
+{
+  "//": "Builds every package in dependency order: npm run build.",
+  "files": [],
+  "references": [{ "path": "./packages/core" }, { "path": "./packages/cli" }]
+}
