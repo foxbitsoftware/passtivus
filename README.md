@@ -26,6 +26,8 @@ passtivus
 
 Install both files in one command. With only the second, npm would look for the first in its public registry, where it isn't published. To remove them: `npm uninstall --global passtivus @passtivus/core`.
 
+**While it's installed, don't run a bare `npm update --global`.** These names aren't claimed on npm yet, so npm would replace Passtivus with whatever anyone has published under them. Update your other tools by name instead: `npm update --global <name>`.
+
 ```
 $ passtivus
 Serenity now, breaches never.
@@ -42,7 +44,7 @@ shirt-florida-coaster-beefareeno-paris-mickey-negative-newman
 | `passtivus` | 8 random words: 72 bits |
 | `passtivus --bits 80` | As few words as reach 80 bits |
 | `passtivus --words 6 --digits 2 --symbols 1` | 6 words, then 2 random digits and a symbol |
-| `passtivus --place random --digits 2` | The digits go between the words, which adds strength |
+| `passtivus --words 6 --digits 2 --place random` | The digits land at random spots: 65 bits, instead of 60 with both at the end |
 | `passtivus --sep ""` | `EveryWordCapitalized`, with nothing in between |
 | `passtivus --explain` | What each part adds to the strength |
 | `passtivus --copy` | Copied to the clipboard instead of printed |

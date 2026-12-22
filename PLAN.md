@@ -534,7 +534,7 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
 **While private**
 - Install and test with `npm run package` plus a global install of **both** tarballs in one command (see the README). With the CLI's tarball alone, npm would look for `@passtivus/core` in the public registry, where nobody has claimed that name yet. `npm run check:package` tests this install in CI. `npx passtivus` arrives when the project goes public.
 - GitHub Actions has a monthly minutes quota on private repos; that's plenty for a project this size.
-- The npm names can't be reserved without publishing, so recheck `passtivus` and the `@passtivus` scope before going public.
+- **Claim the npm names before anyone else installs the tarballs.** `npm update --global` looks installed packages up by name, so whoever publishes `passtivus` or `@passtivus/core` first could replace them. Creating a free npm organization claims the `@passtivus` scope without publishing anything; `passtivus` itself can only be claimed by publishing. The README warns about this until then.
 
 **Going-public checklist** (Phase 6)
 - **Decide how lines ship.** Choose between bundling the line pools (as now) and having users point Passtivus at their own copy of the transcripts (backlog). This is the deferred copyright decision. *Not legal advice*: consider a real review then.
