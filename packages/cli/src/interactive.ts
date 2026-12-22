@@ -16,6 +16,7 @@ import {
   layOut,
   paintPassphrase,
   poster,
+  rowsOf,
   type Section,
   wordmark,
 } from "./look.ts";
@@ -84,18 +85,18 @@ async function choose(
       ["r", "rehearse"],
       ["q", "quit"],
     ] as const;
-    host.stdout(
-      [
-        `${CLEAR}\n`,
-        headerFor(tinsel, host),
-        hidden
-          ? maskedText(plan, [made], tinsel, host)
-          : `${paintPassphrase(made.passphrase, plan.separator, host)}\n`,
-        hidden ? "" : layOut([creditLines(plan, made, tinsel, host)], host),
-        "\n",
-        layOut([...about(plan, options, choice, tinsel, host), news, [keyHints(keys, host)]], host),
-      ].join(""),
+    const shown = hidden
+      ? maskedText(plan, [made], tinsel, host)
+      : `${paintPassphrase(made.passphrase, plan.separator, host)}\n`;
+    const credits = hidden ? [] : creditLines(plan, made, tinsel, host);
+    const details = about(plan, options, choice, tinsel, host);
+    const hints = keyHints(keys, host);
+    const body = `${shown}${layOut([credits], host)}\n${layOut([...details, news, [hints]], host)}`;
+    const fitting = [`\n${headerFor(tinsel, host)}${body}`, body].find(
+      (text) => rowsOf(text, host) <= host.rows,
     );
+    const lines = [...credits, ...details.flat()];
+    host.stdout(CLEAR + (fitting ?? squeeze(shown, lines, [...news, hints], host)));
     news = [];
     switch ((await host.readKey()).toLowerCase()) {
       case " ":
@@ -124,7 +125,20 @@ async function choose(
   }
 }
 
-/** Below this many rows, the wordmark would push the passphrase off the screen. */
+/**
+ * For when it doesn't all fit: no blank lines, and only as many of `lines` as there's room for.
+ * Otherwise the passphrase would scroll off the top, and this screen can't scroll back.
+ */
+function squeeze(shown: string, lines: Section, last: Section, host: Host): string {
+  const end = layOut([last], host);
+  const room = Math.max(host.rows - rowsOf(shown + end, host), 0);
+  const kept = layOut([lines], host)
+    .split(/(?<=\n)/)
+    .slice(0, room);
+  return shown + kept.join("") + end;
+}
+
+/** Below this many rows, the wordmark would leave too little room for the rest. */
 const TALL = 32;
 
 function headerFor(tinsel: boolean, host: Host): string {

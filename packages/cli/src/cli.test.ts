@@ -21,6 +21,7 @@ import { EXIT, run } from "./cli.ts";
 import { ClipboardError } from "./clipboard.ts";
 import type { Host } from "./host.ts";
 import { NoLinesError } from "./lines.ts";
+import { hasRoomToDraw, rowsOf } from "./look.ts";
 import { OPTIONS } from "./options.ts";
 import { CancelledError } from "./password.ts";
 
@@ -681,6 +682,25 @@ describe("rehearse", () => {
     expect(lines.at(-1)).toBe("");
   });
 
+  it("shows only the time once the terminal gets too narrow for the rest", async () => {
+    const lines: string[] = [];
+    let columns = 80;
+    const { host } = fakeHost({
+      ...person(SECRET, SECRET).host,
+      redraw: (line) => {
+        lines.push(line);
+      },
+      pause: async (_ms, tick) => {
+        tick?.(5);
+        columns = 40;
+        tick?.(4);
+      },
+    });
+    Object.defineProperty(host, "columns", { get: () => columns });
+    await run(["rehearse"], host);
+    expect(lines).toEqual([expect.stringContaining("Think of something else"), "   4 s", ""]);
+  });
+
   it("says it once instead where a line can't be redrawn, or tinsel is off", async () => {
     const redraw = () => {
       throw new Error("shouldn't redraw");
@@ -1112,6 +1132,49 @@ describe("--interactive", () => {
     expect(screens[0]).toContain("  Warning: ");
   });
 
+  it.each([
+    [[], 24],
+    [["--explain"], 24],
+    [["--explain", "--lines", "2", "--length", "4-6"], 24],
+    [["--explain", "--lines", "8", "--famous", "--mask"], 24],
+    [["--explain", "--lines", "8", "--no-tinsel"], 24],
+    [["--explain"], 10],
+  ])("keeps the passphrase on the screen with %j in %i rows", async (argv, rows) => {
+    const columns = 80;
+    const keys = [...Array<string>(10).fill(" "), "c", "q"];
+    for (const now of [new Date(2026, 5, 1), new Date(2026, 11, 23)]) {
+      const { screens } = await press(argv, keys, { rows, columns, now });
+      for (const screen of screens) {
+        expect(rowsOf(screen, { ...fakeHost().host, columns })).toBeLessThanOrEqual(rows);
+        expect(screen).toMatch(/^(someone|nobody|[a-z]+ zz|yada|\*\*\*) /m);
+        expect(screen).toContain("space: another");
+      }
+      expect(screens.at(-1)).toContain("Copied it to the clipboard.");
+    }
+  });
+
+  it("goes by the size that the terminal has now", async () => {
+    for (const argv of [["-i"], ["-i", "--no-tinsel"]]) {
+      let columns = 100;
+      const widths: number[] = [];
+      const { host } = fakeHost({
+        stdout: (text) => {
+          widths.push(Math.max(...text.split("\n").map(({ length }) => length)));
+        },
+        readKey: async () => {
+          if (columns < 100) return "q";
+          columns = 50;
+          return " ";
+        },
+      });
+      Object.defineProperty(host, "columns", { get: () => columns });
+      await run(argv, host);
+      const [before = 0, after = 0] = widths.filter((width) => width > 10);
+      expect(before).toBeGreaterThan(50);
+      expect(after).toBeLessThanOrEqual(50);
+    }
+  });
+
   it("is cancelled by Ctrl+C", async () => {
     expect(await press([], [])).toMatchObject({
       code: EXIT.error,
@@ -1256,6 +1319,42 @@ describe("color", () => {
         line.match(/<\/(bold |bold|cyan|dim)+>/g)?.length ?? 0,
       );
     }
+  });
+});
+
+describe("a terminal just wide enough to draw in", () => {
+  /** The narrowest one that has a meter. */
+  const columns = Array.from({ length: 200 }, (_, i) => i + 1).find((width) =>
+    hasRoomToDraw(true, { ...fakeHost().host, columns: width }),
+  ) as number;
+
+  it("fits the countdown on one line", async () => {
+    const lines: string[] = [];
+    const countdown = async (width: number) => {
+      lines.length = 0;
+      await capture(["rehearse"], {
+        columns: width,
+        readPassword: async () => "wetsuit-gnome-iron",
+        redraw: (line) => {
+          lines.push(line);
+        },
+        pause: async (_ms, tick) => tick?.(10),
+      });
+    };
+    await countdown(columns);
+    expect(lines).not.toEqual([]);
+    for (const line of lines) expect(line.length).toBeLessThanOrEqual(columns);
+    await countdown(columns - 1);
+    expect(lines).toEqual([]);
+  });
+
+  it("keeps every bar next to its text", async () => {
+    const { stdout } = await capture(["pools"], { columns });
+    const { stderr } = await capture(["--explain", "--lines", "2", "--length", "4-6"], { columns });
+    const rows = `${stdout}${stderr}`.split("\n").filter((line) => line.includes("█"));
+    expect(rows.length).toBeGreaterThan(20);
+    for (const row of rows) expect(row).toMatch(/\d bits/);
+    expect(stderr).toMatch(/█ +up to 3 sets of lines can read the same$/m);
   });
 });
 
@@ -1482,6 +1581,8 @@ describe("tinsel", () => {
     ["import", "x"],
     ["export"],
     ["wrods"],
+    ["--nope"],
+    ["check", "--nope"],
     ["--help"],
   ];
 
@@ -1507,6 +1608,19 @@ describe("tinsel", () => {
       }
     },
   );
+
+  it("is gone with a saved setting, unless --defaults leaves that out", async () => {
+    const settingsFile = { path: "x", read: () => '{ "no-tinsel": true }', write: () => {} };
+    for (const argv of [["words"], ["--nope"]]) {
+      const saved = await capture(argv, { settingsFile, style: marked });
+      expect(saved.stdout + saved.stderr).not.toMatch(DECORATED);
+      const { stdout, stderr } = await capture([...argv, "--defaults"], {
+        settingsFile,
+        style: marked,
+      });
+      expect(stdout + stderr).toMatch(DECORATED);
+    }
+  });
 
   it("is gone when piped, with the color and the graphics", async () => {
     for (const argv of commands) {

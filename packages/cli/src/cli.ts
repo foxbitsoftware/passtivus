@@ -67,21 +67,21 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
   try {
     ({ values: options, positionals } = parseOptions(argv));
   } catch (error) {
+    // Nothing got parsed, so this goes by what was typed.
+    const typed = {
+      "no-tinsel": argv.includes("--no-tinsel"),
+      defaults: argv.includes("--defaults"),
+    };
+    const { host } = dress(typed, outside);
     const asking = argv.find((arg) => ASKS.has(COMMANDS.get(arg)));
-    if (asking !== undefined) return passwordTyped(asking, outside);
+    if (asking !== undefined) return passwordTyped(asking, host);
     // Node's advice after an unknown option is about arguments we don't take. Some of
     // its other messages end in a period already.
     const [message = ""] = (error as Error).message.split(/\. To specify a positional|\.$/);
-    return fail(`${message}. Try --help.`, outside);
+    return fail(`${message}. Try --help.`, host);
   }
 
-  // Tinsel is for people: piped output never has any (PLAN.md §10).
-  const saved = savedSettings(options, outside);
-  const plain = options["no-tinsel"] || (!(saved instanceof Error) && saved["no-tinsel"]);
-  const tinsel = outside.interactive && !plain;
-  const host: Host = tinsel
-    ? outside
-    : { ...outside, style: (_style, text) => text, redraw: undefined };
+  const { saved, tinsel, host } = dress(options, outside);
   if (options.version) {
     host.stdout(`${host.version}\n`);
     return EXIT.ok;
@@ -173,6 +173,29 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
     blameSettings(blamed, host);
     return code;
   }
+}
+
+/** Tinsel is for people: piped output never has any (PLAN.md §10). Without it, nothing has color. */
+function dress(options: Options, outside: Host) {
+  const saved = savedSettings(options, outside);
+  const plain = options["no-tinsel"] || (!(saved instanceof Error) && saved["no-tinsel"]);
+  const tinsel = outside.interactive && !plain;
+  return { saved, tinsel, host: tinsel ? outside : undecorated(outside) };
+}
+
+function undecorated(outside: Host): Host {
+  return {
+    ...outside,
+    // Not copied, because the size can change.
+    get columns() {
+      return outside.columns;
+    },
+    get rows() {
+      return outside.rows;
+    },
+    style: (_style, text) => text,
+    redraw: undefined,
+  };
 }
 
 /** Broken settings shouldn't get in the way of --help, or of importing better ones. */

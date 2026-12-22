@@ -12,7 +12,7 @@ export interface Host {
    * passphrases and nothing else, except warnings, errors and what was asked for.
    */
   readonly interactive: boolean;
-  /** The size of the terminal. */
+  /** The size of the terminal right now: it can change while a command runs. */
   readonly columns: number;
   readonly rows: number;
   readonly now: Date;

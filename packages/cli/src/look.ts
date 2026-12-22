@@ -14,8 +14,8 @@ import type { Host, Style } from "./host.ts";
 export const MARGIN = "  ";
 /** Longer lines are hard to read, however wide the terminal is. */
 const WIDEST = 80;
-/** In a terminal narrower than this, bars would leave too little room for the text. */
-const ROOMY = 72;
+/** In a terminal narrower than this, not every line with a bar in it would fit. */
+const ROOMY = 80;
 
 export const TITLE: readonly Style[] = ["bold", "cyan"];
 export const TIER_STYLES: Record<Tier, Style> = {
@@ -87,6 +87,13 @@ export function paintPassphrase(passphrase: string, separator: string, host: Hos
       return part.slice(0, start) + extras + part.slice(end);
     })
     .join("");
+}
+
+/** How many rows text takes at a terminal, with the one that the cursor ends up on. */
+export function rowsOf(text: string, { columns }: Host): number {
+  return stripVTControlCharacters(text)
+    .split("\n")
+    .reduce((rows, line) => rows + Math.max(Math.ceil(line.length / columns), 1), 0);
 }
 
 /** Whether to draw: only with tinsel, and where it fits. */

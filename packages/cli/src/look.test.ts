@@ -13,6 +13,7 @@ import {
   page,
   paintPassphrase,
   poster,
+  rowsOf,
   withCommand,
   wordmark,
   wrap,
@@ -159,6 +160,14 @@ describe("the layout", () => {
 });
 
 describe("the small things", () => {
+  it("counts the rows that text takes, the cursor's included", () => {
+    const at = (columns: number, text: string) => rowsOf(text, { ...host, columns });
+    expect(at(10, "")).toBe(1);
+    expect(at(10, "one\n\ntwo\n")).toBe(4);
+    expect(at(10, `${"x".repeat(10)}\n${"x".repeat(11)}`)).toBe(3);
+    expect(at(10, marked(["bold", "red"], "wetsuit"))).toBe(1);
+  });
+
   it("fills half a cell at a time, rounded down", () => {
     expect([0, 0.4, 0.5, 1, 2.9, -3].map(fill)).toEqual(["", "", "▌", "█", "██▌", ""]);
   });

@@ -24,8 +24,12 @@ process.exitCode = await run(process.argv.slice(2), {
   version: pkg.version,
   interactive: process.stdout.isTTY === true,
   // Some terminals inside of others say 0, when nobody told them their size.
-  columns: process.stdout.columns || 80,
-  rows: process.stdout.rows || 24,
+  get columns() {
+    return process.stdout.columns || 80;
+  },
+  get rows() {
+    return process.stdout.rows || 24;
+  },
   keyboard: process.stdin.isTTY === true,
   now: new Date(),
   random: globalThis.crypto,

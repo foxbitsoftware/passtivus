@@ -44,9 +44,11 @@ async function wait(seconds: number, host: Host): Promise<void> {
   }
   try {
     await host.pause(seconds * 1000, (left) => {
+      const time = `${String(left).padStart(2)} s`;
+      // The terminal can get narrower meanwhile, and a line that wraps would leave a trail.
+      if (!hasRoomToDraw(true, host)) return redraw(`${MARGIN}${time}`);
       const gone = bar((seconds - left) / seconds, 20, "cyan", host);
-      const text = `${String(left).padStart(2)} s · Think of something else. (Enter: right now)`;
-      redraw(`${MARGIN}${gone}  ${text}`);
+      redraw(`${MARGIN}${gone}  ${time} · Think of something else. (Enter: right now)`);
     });
   } finally {
     redraw("");
