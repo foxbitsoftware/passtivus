@@ -1,21 +1,46 @@
-import { planWords } from "@passtivus/core";
+import { CANON, CHARACTER_WORDS, planWords, SCRIPT, type WordPool } from "@passtivus/core";
+import { findCharacter } from "./characters.ts";
 import type { Plan } from "./generate.ts";
+import { maskEnds } from "./mask.ts";
 import { extrasFrom, type Options, toNumber } from "./options.ts";
 
 /** The words command: random words from the show. */
 export function wordsPlan(options: Options): Plan {
-  const recipe = planWords({
+  const pool = poolFor(options);
+  const canon = toNumber(options.canon) ?? 0;
+  const { words, strength, belowFloor, together, generate } = planWords({
     ...extrasFrom(options, { digits: 0, symbols: 0 }),
     words: toNumber(options.words),
     bits: toNumber(options.bits),
-    canon: toNumber(options.canon),
+    canon,
+    pool,
     separator: options.sep,
+    noRepeats: options["no-repeats"],
     force: options.force,
   });
+  // The first and last word can stay readable, if there are enough others. What anyone
+  // watching learns from them is one pick from each one's list.
+  const ends = [0, words - 1].map((i) => Math.log2(i < canon ? CANON.size : pool.size));
+  const showsEnds = words >= 4 && !together;
   return {
     mode: "words",
-    strength: recipe.strength,
-    belowFloor: recipe.belowFloor,
-    make: (random) => ({ passphrase: recipe.generate(random) }),
+    strength,
+    belowFloor,
+    together,
+    masked: {
+      hide: (passphrase, word) => maskEnds(passphrase, word, showsEnds),
+      bitsLeft: strength.bits - (showsEnds ? ends.reduce((sum, bits) => sum + bits, 0) : 0),
+    },
+    make: (random) => ({ passphrase: generate(random) }),
   };
+}
+
+function poolFor({ character }: Options): WordPool {
+  if (character === undefined) return SCRIPT;
+  const names = [...CHARACTER_WORDS.keys()];
+  const name = findCharacter(character, names, {
+    problem: "There's no word list for",
+    advice: `There is one for ${names.slice(0, -1).join(", ")} and ${names.at(-1)}`,
+  });
+  return CHARACTER_WORDS.get(name) as WordPool;
 }

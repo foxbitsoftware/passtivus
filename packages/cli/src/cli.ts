@@ -1,13 +1,20 @@
-import { hatch, RefusedError, SettingsError } from "@passtivus/core";
+import { hatch, type RefusalReason, RefusedError, SettingsError } from "@passtivus/core";
 import { check } from "./check.ts";
 import { ClipboardError } from "./clipboard.ts";
 import { generate } from "./generate.ts";
 import { helpText } from "./help.ts";
 import type { Host } from "./host.ts";
 import { NoLinesError } from "./lines.ts";
-import { type Command, checkOptionsFor, type Options, parseOptions } from "./options.ts";
+import {
+  type Command,
+  checkOptionsFor,
+  type Options,
+  parseOptions,
+  withAliases,
+} from "./options.ts";
 import { CancelledError } from "./password.ts";
 import { phrasePlan } from "./phrase.ts";
+import { pools } from "./pools.ts";
 import { suggest } from "./suggest.ts";
 import { wordsPlan } from "./words.ts";
 
@@ -23,6 +30,7 @@ const COMMANDS: ReadonlyMap<string, Command> = new Map([
   ["gen", "words"],
   ["check", "check"],
   ["airing", "check"],
+  ["pools", "pools"],
   ["festivus", "festivus"],
 ]);
 
@@ -33,6 +41,12 @@ const EXPECTED = [SettingsError, ClipboardError, NoLinesError, CancelledError];
 const STRONGER: Partial<Record<Command, string>> = {
   phrase: "more digits or symbols, --place random or --lines 2",
   words: "more words, digits or symbols",
+};
+
+/** The same, where only one thing helps. More lines don't make a bare one any less bare. */
+const INSTEAD: Partial<Record<RefusalReason, string>> = {
+  bare: "at least one digit or symbol",
+  "run together": 'capitals, or a separator such as --sep "-"',
 };
 
 /** Runs one command line and returns the exit code. */
@@ -73,6 +87,7 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
   }
   try {
     checkOptionsFor(command, options);
+    options = withAliases(options);
     switch (command) {
       case "phrase": {
         const plan = phrasePlan(options, { regifted: typed === "regift", tinsel }, host);
@@ -84,6 +99,9 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
         break;
       case "check":
         await check(options, tinsel, host);
+        break;
+      case "pools":
+        pools(options, host);
         break;
       case "festivus":
         // Asked for by name, so it shows even with --no-tinsel. The pole has none anyway.
@@ -116,8 +134,7 @@ function refuse(error: RefusedError, command: Command, tinsel: boolean, host: Ho
   for (const line of hatch({ type: "refused" }, { tinsel })) {
     host.stderr(`${host.style("red", line)}\n`);
   }
-  // More lines don't help a bare one, and there's nothing yet to put at random spots.
-  const instead = error.reason === "bare" ? "at least one digit or symbol" : STRONGER[command];
+  const instead = INSTEAD[error.reason] ?? STRONGER[command];
   host.stderr(`passtivus: ${error.message}. Use ${instead}, or --force to get it anyway.\n`);
   return EXIT.refused;
 }

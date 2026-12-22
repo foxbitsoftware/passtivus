@@ -5,11 +5,12 @@ import {
   type RandomSource,
   SettingsError,
   type Strength,
+  wholeBits,
   wholeNumber,
 } from "@passtivus/core";
 import type { Host } from "./host.ts";
 import { type Options, toNumber } from "./options.ts";
-import { breakdown, strengthLine, toJson } from "./report.ts";
+import { describePlan, toJson } from "./report.ts";
 
 const MAX_COUNT = 1000;
 
@@ -24,12 +25,21 @@ export interface Plan {
   readonly mode: "phrase" | "words";
   readonly strength: Strength;
   readonly belowFloor: boolean;
-  /** Something else that --force let through. */
-  readonly warning?: string | undefined;
+  /** --force let through a line with nothing random added. */
+  readonly bare?: boolean;
+  /** --force let through lowercase words with no separator. */
+  readonly together: boolean;
   /** What this strength is enough for. */
   readonly goodFor?: string | undefined;
   /** Shown under the strength. */
   readonly notes?: readonly string[] | undefined;
+  /** For --mask. */
+  readonly masked: {
+    /** What to show instead of a passphrase, with `word` for what's hidden. */
+    hide(passphrase: string, word: string): string;
+    /** The strength left against someone who sees that. */
+    readonly bitsLeft: number;
+  };
   creditLine?(credit: Credit): string;
   make(random: RandomSource): Made;
 }
@@ -39,6 +49,9 @@ export function generate(plan: Plan, options: Options, tinsel: boolean, host: Ho
   if (options.json && options.copy) {
     throw new SettingsError("--json prints the passphrase and --copy doesn't, so pick one");
   }
+  if (options.mask && !options.copy) {
+    throw new SettingsError("--mask hides most of the passphrase, so it needs --copy");
+  }
   const count = wholeNumber("Count", toNumber(options.count) ?? 1, 1, MAX_COUNT);
   const made = Array.from({ length: count }, () => plan.make(host.random));
 
@@ -46,13 +59,17 @@ export function generate(plan: Plan, options: Options, tinsel: boolean, host: Ho
   else show(plan, made, options, tinsel, host);
 
   // Even when piped: whoever used --force should know what it let through.
-  const warnings = [
-    plan.belowFloor ? `below the ${FLOOR_BITS}-bit minimum, so this is easy to guess` : undefined,
-    plan.warning,
-  ];
-  for (const warning of warnings) {
-    if (warning !== undefined) host.stderr(`${host.style("yellow", `Warning: ${warning}.`)}\n`);
+  for (const warning of warnings(plan)) {
+    host.stderr(`${host.style("yellow", `Warning: ${warning}.`)}\n`);
   }
+}
+
+function warnings({ belowFloor, bare, together }: Plan): string[] {
+  return [
+    belowFloor ? `below the ${FLOOR_BITS}-bit minimum, so this is easy to guess` : [],
+    bare ? "nothing random was added, so this is a quote, not a password" : [],
+    together ? "nothing shows where one word ends and the next begins" : [],
+  ].flat();
 }
 
 function show(
@@ -62,30 +79,49 @@ function show(
   tinsel: boolean,
   host: Host,
 ): void {
-  const count = made.length;
   // Copy first: if that fails, nothing should look as if it had worked.
   if (options.copy) host.copy(made.map(({ passphrase }) => passphrase).join("\n"));
   const banner = hatch({ type: "start", now: host.now }, { tinsel }).join("\n");
   if (banner !== "") host.stderr(`${host.style("dim", banner)}\n\n`);
-  if (options.copy) {
-    // No credits: who says it and where gives most of a line away to anyone watching.
-    if (host.interactive) host.stderr(copiedLine(count, tinsel));
-  } else {
-    for (const { passphrase, credits = [] } of made) {
-      host.stdout(`${passphrase}\n`);
-      if (!host.interactive || !plan.creditLine) continue;
-      for (const credit of credits) {
-        host.stderr(`${host.style("dim", `  ${plan.creditLine(credit)}`)}\n`);
-      }
+  if (!options.copy) {
+    for (const each of made) {
+      host.stdout(`${each.passphrase}\n`);
+      if (host.interactive) host.stderr(creditLines(plan, each, tinsel, host));
     }
+  } else if (host.interactive) {
+    // No credits: who says it and where gives most of a line away to anyone watching.
+    if (options.mask) host.stderr(`${maskedLines(plan, made, tinsel).join("\n")}\n\n`);
+    host.stderr(copiedLine(made.length, tinsel));
   }
 
-  const explain = options.explain || options["feats-of-strength"];
-  const report = { tinsel, count };
   if (host.interactive) host.stderr("\n");
-  if (host.interactive || explain) host.stderr(strengthLine(plan, report, host));
-  if (host.interactive) for (const note of plan.notes ?? []) host.stderr(`${note}\n`);
-  if (explain) host.stderr(`\n${breakdown(plan.strength, report, host)}`);
+  const report = describePlan(plan, options, { tinsel, count: made.length }, host);
+  if (report !== "") host.stderr(report);
+}
+
+/** Who said each line. Never show these for a passphrase that isn't on screen itself. */
+function creditLines(
+  { creditLine }: Plan,
+  { credits = [] }: Made,
+  tinsel: boolean,
+  host: Host,
+): string {
+  if (creditLine === undefined) return "";
+  const jokes = credits.flatMap(({ episode }) => hatch({ type: "credit", episode }, { tinsel }));
+  return [
+    ...credits.map((credit) => host.style("dim", `  ${creditLine(credit)}`)),
+    ...new Set(jokes.map((joke) => `  ${joke}`)), // once is enough for two lines
+  ]
+    .map((line) => `${line}\n`)
+    .join("");
+}
+
+function maskedLines({ masked, strength }: Plan, made: readonly Made[], tinsel: boolean): string[] {
+  const [word = "***"] = hatch({ type: "mask" }, { tinsel });
+  const lines = made.map(({ passphrase }) => masked.hide(passphrase, word));
+  if (masked.bitsLeft === strength.bits) return lines;
+  const left = `${wholeBits(masked.bitsLeft)} bits${made.length > 1 ? " each" : ""}`;
+  return [...lines, `Anyone who sees that still has ${left} to guess.`];
 }
 
 function copiedLine(count: number, tinsel: boolean): string {

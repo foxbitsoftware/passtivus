@@ -17,6 +17,12 @@ const EVENTS: EggEvent[] = [
   { type: "refused" },
   { type: "explain" },
   { type: "copied" },
+  { type: "asked", bits: 100 },
+  { type: "credit", episode: "S09E10" },
+  { type: "mask" },
+  { type: "close-talker" },
+  { type: "low-talker" },
+  { type: "no-double-dip" },
   { type: "regift" },
   { type: "famous" },
   { type: "grievances" },
@@ -31,17 +37,23 @@ describe("egg registry", () => {
       "airing-of-grievances",
       "banner",
       "bosco",
+      "close-talker",
       "everybody-knows",
       "feats-of-strength",
       "festivus-day",
+      "festivus-miracle",
       "festivus-pole",
       "giddy-up",
+      "low-talker",
       "moops",
+      "no-double-dipping",
       "no-tinsel",
       "regift",
       "soup-nazi",
       "strength-tiers",
+      "thats-gold",
       "whats-the-deal",
+      "yada-yada",
     ]);
   });
 
@@ -88,6 +100,17 @@ describe("banner", () => {
   it("changes daily, not during the day", () => {
     expect(hatch(start(7, 1, 0), tinsel)).toEqual(hatch(start(7, 1, 23), tinsel));
     expect(hatch(start(7, 1), tinsel)).not.toEqual(hatch(start(7, 2), tinsel));
+  });
+});
+
+describe("eggs that wait for the right moment", () => {
+  it.each<[EggEvent, number]>([
+    [{ type: "asked", bits: 99.9 }, 0],
+    [{ type: "asked", bits: 144 }, 1],
+    [{ type: "credit", episode: "S09E09" }, 0],
+    [{ type: "credit", episode: "S09E10" }, 1],
+  ])("answer %j with %i lines", (event, count) => {
+    expect(hatch(event, tinsel)).toHaveLength(count);
   });
 });
 

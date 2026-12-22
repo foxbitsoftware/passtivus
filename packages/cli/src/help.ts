@@ -11,6 +11,7 @@ import {
   SUBTITLE,
   TAGLINE,
 } from "@passtivus/core";
+import { CHARACTER_LENGTH } from "./lines.ts";
 
 export function helpText(tinsel: boolean): string {
   const header = hatch({ type: "help" }, { tinsel }).map((line) => `${line}\n\n`);
@@ -27,6 +28,7 @@ Usage
   passtivus check               estimate how strong a password is; asks for one
                                 without showing it, or reads it from a pipe
                                 (alias: airing)
+  passtivus pools               what there is to pick from, and who
   passtivus festivus            the pole
 
   "passtivus regift" is "passtivus phrase" with another credit line.
@@ -37,10 +39,15 @@ Phrases
                           (default ${DEFAULT_LINE_WORDS})
       --famous            use the famous lines, which attackers know too
 
+Phrases and words
+      --character <name>  only what one character says: lines of ${CHARACTER_LENGTH} words, or
+                          favorite words. "passtivus pools" lists who there is
+
 Words
   -w, --words <n>         exactly this many words; overrides --bits
       --canon <n>         take this many words from the hand-picked show words;
                           they go first, and add a little less strength each
+      --no-repeats        never use the same word twice (alias: --no-double-dip)
 
 Strength
   -b, --bits <n>          reach at least this strength. Words: with as few words
@@ -59,10 +66,16 @@ Output
   -n, --count <n>         how many passphrases to make (default 1)
   -s, --sep <text>        what goes between words (default: a space in phrases,
                           "${DEFAULT_WORDS_SEPARATOR}" in words); with "", every word is capitalized
+                          (alias for --sep "": --close-talker)
+      --lowercase         no capitals at all; refused with --sep "", since
+                          nothing would show where a word ends
+                          (alias: --low-talker)
       --copy              copy to the clipboard instead of printing; leaves out
                           the credit too, since it gives most of a line away
-      --json              print JSON, with the strength and credits; check has
-                          it too
+      --mask              with --copy: show a masked version, in case someone
+                          is watching (alias: --yada)
+      --json              print JSON, with the strength and credits; check and
+                          pools have it too
       --explain           show what each part adds to the strength
                           (alias: --feats-of-strength)
       --no-tinsel         no color, banner or jokes${aside.join("")}

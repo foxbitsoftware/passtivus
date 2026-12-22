@@ -26,6 +26,8 @@ export type LineFile = readonly (readonly [
 
 /** What the generated `credits.json` holds: the tables that line files point into. */
 export interface CreditsFile {
+  /** Which transcripts the lines are from, down to the version. */
+  readonly source?: string;
   readonly episodes: readonly (readonly [id: string, title: string])[];
   readonly characters: readonly string[];
 }
