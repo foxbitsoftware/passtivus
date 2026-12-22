@@ -20,7 +20,8 @@
     "test:watch": "vitest",
     "guard": "node tools/guards/guard.ts --all",
     "check:browser": "node tools/checks/check-browser.ts",
-    "check": "npm run lint && npm run typecheck && npm test && npm run check:browser && npm run guard",
+    "check:package": "node tools/checks/check-package.ts",
+    "check": "npm run lint && npm run typecheck && npm test && npm run check:browser && npm run check:package && npm run guard",
     "setup:hooks": "node tools/hooks/install.ts",
     "clean": "node tools/clean.ts",
     "package": "npm run clean && npm run build && npm pack --workspaces --pack-destination ."
