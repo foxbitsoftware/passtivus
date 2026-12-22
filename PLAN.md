@@ -84,7 +84,7 @@ Alternatives considered:
 | Runtime | Node ≥ 24 LTS | `engines` field |
 | Repo layout | npm workspaces | `core` / `cli` / `web` (later) |
 | Arg parsing | `node:util` `parseArgs` | built-in |
-| Terminal color | `node:util` `styleText` | built-in, respects `NO_COLOR` |
+| Terminal color | `node:util` `styleText` | built-in, respects `NO_COLOR`; the graphics are our own (§9) |
 | Tests | Vitest | the web app can reuse it |
 | Lint + format | Biome | one tool instead of ESLint + Prettier |
 | Build | `tsc` (TypeScript 7) | project references; tests import sources directly |
@@ -281,7 +281,7 @@ passtivus/
   - The CLI and the web app **never** expose a seed.
 - **CLI output:**
   - When stdout isn't a TTY (piped), it prints only passphrases. Errors, the `--force` warning and a requested `--explain` still go to stderr.
-  - Strength, credits, banners and jokes go to stderr. `--no-tinsel` turns off color, banner and jokes; `NO_COLOR` turns off only color, as is usual.
+  - Strength, credits, banners and jokes go to stderr. `--no-tinsel` turns off color, graphics, banner and jokes; `NO_COLOR` turns off only color, as is usual.
   - Exit codes are meaningful: `0` OK, `1` error (bad options, or no clipboard to copy to), `2` refused.
 
 **Why line pools stay out of git:**
@@ -485,7 +485,7 @@ Shared options
       --defaults         leave out the saved settings
       --json             machine-readable output, including credits and bits
       --explain          per-part strength breakdown          (always part of --json)
-      --no-tinsel        plain output: no color, banner or jokes
+      --no-tinsel        plain output: no color, graphics, banner or jokes
       --force            allow results below the floor (with a warning)
 ```
 
@@ -507,6 +507,17 @@ An option that belongs to another command is an error, not ignored: `passtivus -
 - Options that are typed win. A typed option also drops a saved one that it rules out: `--words 5` drops a saved `bits`.
 - Import tries the settings out first, and saves nothing if they can't work. If saving fails half way, the old settings stay. `--force` and one-off options such as `--copy` can't be saved.
 - When saved settings are part of an error, the message says so.
+
+**How it looks** (`look.ts`), at a terminal:
+- **The passphrase is alone on its line and starts at the very left**, so selecting that line copies nothing else. That rules out a box around it. Everything else has a margin, and a blank line between its parts.
+- **Color never says anything by itself**, because not everybody sees it, and `NO_COLOR` turns it off. It uses the terminal's own 16 colors, so it fits light and dark themes.
+- **Magenta means added at random:** the digits and symbols in a passphrase, and the bars in `--explain` for whatever is added to the words.
+- **The strength meter** has five groups worth 20 bits each, so each tier starts a new group. It's rounded down, like the number next to it.
+- **Bars** show what each part adds (`--explain`) and how large each pool is (`pools`).
+- **The wordmark** has the Festivus pole for an "I". It's on top of `--help`, and of `--interactive` if there are at least 32 rows.
+- **`rehearse` counts down** on a single line. Where a line can't be rewritten, it says once how long it takes.
+- Text wraps between words, at 80 columns or less. Under 72 columns, the graphics give way to the text.
+- Nothing of this is in piped output. Reports such as `check` have the same parts there, without the margin.
 
 **Principle:** every easter egg is an *alias* for a plainly named, discoverable feature. Eggs never hide functionality.
 
@@ -613,7 +624,7 @@ The first release is words mode, so it doesn't wait on phrases.
 | **3 · Corpus** | Spike, `corpus:fetch`, `corpus:build`, line pools with filters, script wordlist (now the words default) and `--canon`, famous lines | Pools build reproducibly from a pinned source ✓ (`pools.lock.json`); code review's fixes applied ✓; merged (PR #5) ✓. |
 | **4 · Phrase mode** | `phrase`/`regift`, `--lines`, `--length`, extras, credit lines, "good for" guidance, `check`; phrase becomes the default | Default phrases read naturally ✓ and show the guaranteed number ✓; code review's fixes applied ✓; merged (PR #6) ✓. |
 | **5 · Depth & fun** | Character mode, `rehearse`, remaining eggs, interactive mode (space rerolls, `c` copies, `q` quits), clipboard auto-clear, `pools`, `import`/`export` | CLI 1.0: built ✓; code review's fixes applied ✓; merged (PR #7) ✓. |
-| **5.5 · CLI styling** | Room between the parts of the output, color with a meaning, and terminal graphics: a strength meter, bars, a wordmark, key hints, a live countdown (§9) | Every command is easy to scan on light and dark terminals; piped passphrases, settings and errors don't change by a byte; no new dependencies. |
+| **5.5 · CLI styling** | Room between the parts of the output, color with a meaning, and terminal graphics: a strength meter, bars, a wordmark, key hints, a live countdown (§9) | Every command is easy to scan on light and dark terminals; piped passphrases, settings and errors don't change by a byte; no new dependencies. Built ✓; awaiting code review. |
 | **6 · Go public + web** | Going-public checklist, npm publish, static client-side web app on `core`, CSP, offline PWA | Public CLI and site with the same guarantees |
 
 ### Backlog
