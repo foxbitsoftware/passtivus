@@ -1,0 +1,129 @@
+/**
+ * Every easter egg, in one place (PLAN.md §10). Eggs react to events and return
+ * text to show next to the output. No event carries a passphrase, so an egg can't
+ * change one, weaken one or leak one.
+ */
+
+import type { Tier } from "../entropy.ts";
+import { TAGLINE } from "../taglines.ts";
+import { FESTIVUS_POLE } from "./pole.ts";
+
+export type EggEvent =
+  /** The app starts. `now` is injected so holidays can be tested. */
+  | { readonly type: "start"; readonly now: Date }
+  | { readonly type: "help" }
+  /** The help text describes the switch that turns all of this off. */
+  | { readonly type: "tinsel-help" }
+  | { readonly type: "result"; readonly tier: Tier }
+  | { readonly type: "refused" }
+  | { readonly type: "explain" }
+  | { readonly type: "copied" }
+  | { readonly type: "festivus" }
+  /** A mistyped command, close enough to a real one to suggest it. */
+  | { readonly type: "mistyped" };
+
+export interface Egg {
+  readonly id: string;
+  /** When it appears, in plain words. */
+  readonly trigger: string;
+  react(event: EggEvent): string | undefined;
+}
+
+const BANNERS = [
+  TAGLINE,
+  "Serenity now, breaches never.",
+  "Not that there's anything wrong with your old password. (There is.)",
+  "Yada yada yada… you're secure.",
+  "Strong enough for the Feats of Strength.",
+  "Giddy-up.",
+] as const;
+
+const TIER_NAMES: Record<Tier, string | undefined> = {
+  refused: undefined, // the Soup Nazi handles it
+  weak: "Shrinkage",
+  fair: "Yada yada",
+  strong: "Spongeworthy",
+  "very strong": "Master of your domain",
+};
+
+export const EGGS: readonly Egg[] = [
+  {
+    id: "banner",
+    trigger: "every start, one line per day",
+    react: (event) =>
+      event.type === "start" && !isFestivus(event.now)
+        ? BANNERS[dayNumber(event.now) % BANNERS.length]
+        : undefined,
+  },
+  {
+    id: "festivus-day",
+    trigger: "starting on December 23, local time",
+    react: (event) =>
+      event.type === "start" && isFestivus(event.now)
+        ? `${FESTIVUS_POLE}\n\nHappy Festivus! It's a passphrase for the rest of us.`
+        : undefined,
+  },
+  {
+    id: "festivus-pole",
+    trigger: "the festivus command",
+    react: on("festivus", `${FESTIVUS_POLE}\n\nAluminum. Very high strength-to-weight ratio.`),
+  },
+  {
+    id: "whats-the-deal",
+    trigger: "the top of the help text",
+    react: on("help", "What's the deal with passphrases?"),
+  },
+  {
+    id: "no-tinsel",
+    trigger: "the help text for --no-tinsel",
+    react: on("tinsel-help", "I find tinsel distracting."),
+  },
+  {
+    id: "strength-tiers",
+    trigger: "every result",
+    react: (event) => (event.type === "result" ? TIER_NAMES[event.tier] : undefined),
+  },
+  {
+    id: "soup-nazi",
+    trigger: "a refused passphrase",
+    react: on("refused", "NO PASSPHRASE FOR YOU! Come back, one year."),
+  },
+  {
+    id: "feats-of-strength",
+    trigger: "the strength breakdown",
+    react: on("explain", "The Feats of Strength"),
+  },
+  {
+    id: "giddy-up",
+    trigger: "a passphrase copied to the clipboard",
+    react: on("copied", "Giddy-up!"),
+  },
+  {
+    id: "moops",
+    trigger: "a mistyped command",
+    react: on("mistyped", "It's Moors, not Moops."),
+  },
+];
+
+/**
+ * What the eggs say about an event, in registry order. Always empty without
+ * tinsel, so callers need a plain wording for anything people must know.
+ */
+export function hatch(event: EggEvent, options: { readonly tinsel: boolean }): string[] {
+  if (!options.tinsel) return [];
+  return EGGS.flatMap((egg) => egg.react(event) ?? []);
+}
+
+/** An egg that says the same thing every time. */
+function on(type: EggEvent["type"], line: string): Egg["react"] {
+  return (event) => (event.type === type ? line : undefined);
+}
+
+function isFestivus(now: Date): boolean {
+  return now.getMonth() === 11 && now.getDate() === 23;
+}
+
+/** Counts local calendar days, so the banner changes at midnight local time. */
+function dayNumber(now: Date): number {
+  return Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000);
+}
