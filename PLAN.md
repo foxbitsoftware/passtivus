@@ -88,7 +88,7 @@ Alternatives considered:
 | Lint + format | Biome | one tool instead of ESLint + Prettier |
 | Build | `tsc` (TypeScript 7) | project references; tests import sources directly |
 | Install safety | `.npmrc` | dependency install scripts off, exact versions; CI runs `npm audit signatures`; Dependabot waits 7 days before proposing a new release |
-| CI | GitHub Actions | lint, typecheck, test, pool integrity, browser bundle check, secret scan |
+| CI | GitHub Actions | lint, typecheck, test, pool integrity, browser bundle check, tarball install check, secret scan |
 | Web (Phase 6) | Vite + Svelte or React, static hosting | decide later |
 
 **Dependency budget.** This is a security tool, so dependencies are kept to a minimum:
@@ -200,7 +200,7 @@ Longer lines are *not* stronger: the show has fewer of them, so a 10-word line c
 
 ### Tiers
 
-Tiers are based on the targeted number. The number is always shown next to the tier, rounded down. With `--no-tinsel` the tiers get plain names: weak, fair, strong and very strong.
+Tiers are based on the targeted number. The number is always shown next to the tier, rounded down. The plain name follows the show name, as in "Spongeworthy (strong)", so nobody has to know the show to read it. With `--no-tinsel` only the plain name is left: weak, fair, strong or very strong.
 
 | Bits | Tier |
 |---|---|
@@ -222,7 +222,7 @@ We can't know how someone else's password was made, so we can't compute its true
 
 ### Other safeguards
 
-- **Clipboard:** `--copy` clears the clipboard after 30 s if its contents haven't changed. Clipboard managers may still keep a history; the docs will say so.
+- **Clipboard:** the passphrase reaches the system's clipboard tool through stdin, never as an argument. For now it stays on the clipboard until something else is copied, and `--copy` says so. From Phase 5, it's cleared after 30 s if it hasn't changed. Clipboard managers may still keep a history.
 - **Web app:**
   - Generation runs entirely in the browser.
   - Strict CSP, no third-party scripts, no analytics on the generator.
@@ -252,7 +252,7 @@ passtivus/
 │   ├── cli/                   # args, output, clipboard, check, rehearse, TUI
 │   └── web/                   # Phase 6: static site built on core
 ├── tools/
-│   ├── checks/                # browser bundle check
+│   ├── checks/                # browser bundle check, tarball install check
 │   ├── guards/, hooks/        # leak guard and git hooks
 │   └── corpus-builder/        # fetch + build: corpus → pools
 ├── corpus/                    # gitignored: raw transcripts
@@ -265,9 +265,9 @@ passtivus/
   - Tests can be deterministic, and date-based eggs can be tested.
   - The CLI and the web app **never** expose a seed.
 - **CLI output:**
-  - When stdout isn't a TTY (piped), it prints only passphrases.
-  - Strength, credits, banners and jokes go to stderr, and `--no-tinsel` or `NO_COLOR` turns the decoration off.
-  - Exit codes are meaningful: `0` OK, `1` usage error, `2` refused.
+  - When stdout isn't a TTY (piped), it prints only passphrases. Errors, the `--force` warning and a requested `--explain` still go to stderr.
+  - Strength, credits, banners and jokes go to stderr. `--no-tinsel` turns off color, banner and jokes; `NO_COLOR` turns off only color, as is usual.
+  - Exit codes are meaningful: `0` OK, `1` error (bad options, or no clipboard to copy to), `2` refused.
 
 **Why line pools stay out of git:**
 - Generated line pools are bundled into the package at build time but never committed. A later decision about shipping lines publicly then needs no history rewrite (§11).
@@ -445,9 +445,9 @@ Shared options
   -b, --bits <n>         minimum targeted strength
   -s, --sep <str>        separator          (default: space for phrases, "-" for words)
       --character <c>    one character's words or lines
-      --copy             copy instead of printing; auto-clears after 30 s
+      --copy             copy instead of printing             (auto-clears from Phase 5)
       --json             machine-readable output, including credits and bits
-      --explain          per-part strength breakdown
+      --explain          per-part strength breakdown          (always part of --json)
       --no-tinsel        plain output: no color, banner or jokes
       --force            allow results below the floor (with a warning)
 ```
@@ -466,7 +466,7 @@ Shared options
 
 **Guidelines for every egg**
 - It delights without getting in the way.
-- It never appears in piped output, and `--no-tinsel` turns it off.
+- It never appears in piped output, and `--no-tinsel` turns it off. The one exception is `passtivus festivus`, which always prints the pole: it was asked for by name, and the pole has no tinsel anyway.
 - It reacts to output but never shapes it (Rule 3).
 - It never weakens security.
 - It lives in one tested registry (`core/src/eggs`).
@@ -482,7 +482,7 @@ Shared options
 | **Giddy-up!** | `--copy` succeeds | Kramer-style confirmation | ✓ |
 | **Festivus pole** | `passtivus festivus` | ASCII aluminum pole | ✓ |
 | **Festivus day** | run on Dec 23 (local time) | Holiday banner and pole | ✓ |
-| **Moops** | mistyped command | *"Did you mean `words`? It's Moors, not Moops."* | ✓ |
+| **Moops** | mistyped command | *"Did you mean "words"? It's Moors, not Moops."* | ✓ |
 | **What's the deal…** | `--help` header | *"What's the deal with passphrases?"* | ✓ |
 | **Regift** | `passtivus regift` (alias of `phrase`) | The credit line reads "Regifted from…" (plain "Said by…" with `--no-tinsel`) | |
 | **Everybody knows that one** | `--famous`, or `check` finds a famous line | *"That's a famous line. Attackers know it too."* | |
@@ -532,9 +532,9 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
   - `npm run package` cleans before packing, so stale build output never ships.
 
 **While private**
-- Install and test with `npm pack` plus a global install of the tarball, or with `npm link`. `npx passtivus` arrives when the project goes public.
+- Install and test with `npm run package` plus a global install of **both** tarballs in one command (see the README). With the CLI's tarball alone, npm would look for `@passtivus/core` in the public registry, where nobody has claimed that name yet. `npm run check:package` tests this install in CI. `npx passtivus` arrives when the project goes public.
 - GitHub Actions has a monthly minutes quota on private repos; that's plenty for a project this size.
-- The npm name can't be reserved without publishing, so recheck availability before going public.
+- The npm names can't be reserved without publishing, so recheck `passtivus` and the `@passtivus` scope before going public.
 
 **Going-public checklist** (Phase 6)
 - **Decide how lines ship.** Choose between bundling the line pools (as now) and having users point Passtivus at their own copy of the transcripts (backlog). This is the deferred copyright decision. *Not legal advice*: consider a real review then.
@@ -556,7 +556,7 @@ The first release uses the hand-made canon list, so it doesn't wait on transcrip
 |---|---|---|
 | **0 · Foundations** | Workspaces, strict TS, Biome, Vitest, GitHub Actions, public-ready files, hooks, leak guards | CI green on an empty skeleton. Built ✓; CI green on Node 24 and 26 plus the secret scan ✓; first code review's fixes applied ✓; merged (PR #1) ✓. |
 | **1 · Core + canon** | `random`, `entropy`, words mode, extras, egg registry; hand-curated canon list | Core tests pass ✓; browser bundle check passes ✓; code review's fixes applied ✓; merged (PR #3) ✓. |
-| **2 · CLI 0.1** | `words`, extras, shared options, MVP eggs, TTY vs. piped output, exit codes | Tarball from `npm pack` installs and prints a ≥ 70-bit passphrase |
+| **2 · CLI 0.1** | `words`, extras, shared options, MVP eggs, TTY vs. piped output, exit codes | Tarball from `npm pack` installs and prints a ≥ 70-bit passphrase ✓ (`npm run check:package`, in CI). Built; awaiting review. |
 | **3 · Corpus** *(parallel)* | Spike ✓. Next: `corpus:fetch`, the cleaning fixes from the spike, line pools with filters, script wordlist, famous lines | Pools build reproducibly from a pinned source |
 | **4 · Phrase mode** | `phrase`/`regift`, `--lines`, `--length`, extras, credit lines, "good for" guidance, `check`; phrase becomes the default | Default phrases read naturally and show the guaranteed number |
 | **5 · Depth & fun** | Character mode, `rehearse`, remaining eggs, interactive TUI (space rerolls, `c` copies, `q` quits), clipboard auto-clear | CLI 1.0 |

@@ -12,7 +12,48 @@ The jokes are decoration; the numbers are honest. Every random choice comes from
 
 ## Status
 
-Early development, and not released yet. The generator for words mode works as a library (`packages/core`); the command line comes next. The plan, the security model and the roadmap are in [PLAN.md](PLAN.md).
+Early development, and not on npm yet. The `passtivus` command makes words passphrases; phrases come next, along with the transcripts they need. The plan, the security model and the roadmap are in [PLAN.md](PLAN.md).
+
+## Try it
+
+You need Node.js 24 or later. From a clone of this repository:
+
+```bash
+npm ci && npm run package
+npm install --global ./passtivus-core-0.1.0.tgz ./passtivus-0.1.0.tgz
+passtivus
+```
+
+Install both files in one command. With only the second, npm would look for the first in its public registry, where it isn't published. To remove them: `npm uninstall --global passtivus @passtivus/core`.
+
+```
+$ passtivus
+Serenity now, breaches never.
+
+shirt-florida-coaster-beefareeno-paris-mickey-negative-newman
+
+72 bits · Spongeworthy (strong)
+```
+
+(Don't use that one. It's in a README.)
+
+| Command | What you get |
+|---|---|
+| `passtivus` | 8 random words: 72 bits |
+| `passtivus --bits 80` | As few words as reach 80 bits |
+| `passtivus --words 6 --digits 2 --symbols 1` | 6 words, then 2 random digits and a symbol |
+| `passtivus --place random --digits 2` | The digits go between the words, which adds strength |
+| `passtivus --sep ""` | `EveryWordCapitalized`, with nothing in between |
+| `passtivus --explain` | What each part adds to the strength |
+| `passtivus --copy` | Copied to the clipboard instead of printed |
+| `passtivus --count 5 --json` | Five of them, as JSON |
+
+`passtivus --help` lists every option. Good to know:
+
+- **Piped output is passphrases only,** one per line. The strength, the banner and the jokes are for people at a terminal.
+- **Below 20 bits, Passtivus refuses** (exit code 2), unless you add `--force`.
+- **`--copy` leaves the passphrase on the clipboard** until you copy something else. On Linux it needs `xclip`, `xsel` or `wl-clipboard`.
+- **`--no-tinsel`** turns off the color, the banner and the jokes.
 
 ## Development
 
@@ -21,7 +62,7 @@ You need Node.js 24 or later.
 ```bash
 npm ci                 # install (dependency install scripts are disabled in .npmrc)
 npm run setup:hooks    # once per clone: turn on the git hooks (leak guard, secret scan, lint)
-npm run check          # lint, type-check, test, browser check, leak guard: what CI runs
+npm run check          # lint, type-check, test, browser and install checks, leak guard: what CI runs
 ```
 
 | Script | What it does |
@@ -31,6 +72,7 @@ npm run check          # lint, type-check, test, browser check, leak guard: what
 | `npm run lint` | Lint and format-check with Biome (`npm run format` fixes what it can) |
 | `npm run typecheck` | Build, then type-check the tests and tools |
 | `npm run check:browser` | Bundle the built core for browsers and run it without Node (needs a build) |
+| `npm run check:package` | Pack the packages, install them into an empty folder and run the command (needs a build) |
 | `npm run guard` | Make sure no transcripts, line pools, oversized files or personal emails are tracked |
 | `npm run package` | Clean, build and pack every package into a `.tgz` |
 
@@ -39,7 +81,7 @@ npm run check          # lint, type-check, test, browser check, leak guard: what
 ```
 packages/core   the generator: no dependencies, no Node APIs, runs in browsers too
 packages/cli    the passtivus command
-tools/          the corpus builder, browser check, leak guard and git hooks
+tools/          the corpus builder, browser and install checks, leak guard and git hooks
 ```
 
 ### Transcripts are not included
