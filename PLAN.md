@@ -548,7 +548,7 @@ The first release uses the hand-made canon list, so it doesn't wait on transcrip
 
 | Phase | Scope | Exit criteria |
 |---|---|---|
-| **0 · Foundations** | Workspaces, strict TS, Biome, Vitest, GitHub Actions, public-ready files, hooks, leak guards | CI green on an empty skeleton. Built ✓; CI green on Node 24 and 26 plus the secret scan ✓; first code review's fixes applied ✓; awaiting merge (PR #1). |
+| **0 · Foundations** | Workspaces, strict TS, Biome, Vitest, GitHub Actions, public-ready files, hooks, leak guards | CI green on an empty skeleton. Built ✓; CI green on Node 24 and 26 plus the secret scan ✓; first code review's fixes applied ✓; merged (PR #1) ✓. |
 | **1 · Core + canon** | `random`, `entropy`, words mode, extras, egg registry; hand-curated canon list | Core tests pass; browser bundle check passes |
 | **2 · CLI 0.1** | `words`, extras, shared options, MVP eggs, TTY vs. piped output, exit codes | Tarball from `npm pack` installs and prints a ≥ 70-bit passphrase |
 | **3 · Corpus** *(parallel)* | Spike ✓. Next: `corpus:fetch`, the cleaning fixes from the spike, line pools with filters, script wordlist, famous lines | Pools build reproducibly from a pinned source |
