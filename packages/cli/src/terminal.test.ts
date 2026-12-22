@@ -29,6 +29,29 @@ describe("readKey", () => {
   });
 
   it.each([
+    ["an arrow", ["\x1b", "[A"], "\x1b[A"],
+    ["an arrow in three parts", ["\x1b", "[", "A"], "\x1b[A"],
+    ["Page Up", ["\x1b[5", "~"], "\x1b[5~"],
+    ["F1", ["\x1bO", "P"], "\x1bOP"],
+  ])("puts %s back together when it arrives in pieces", async (_, pieces, key) => {
+    const { input } = keyboard();
+    const pressed = readKey(input);
+    for (const piece of pieces) {
+      input.write(piece);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    expect(await pressed).toBe(key);
+  });
+
+  it("still cancels right after Escape", async () => {
+    const { input } = keyboard();
+    const pressed = readKey(input);
+    input.write("\x1b");
+    setImmediate(() => input.write("\x03"));
+    await expect(pressed).rejects.toThrow(CancelledError);
+  });
+
+  it.each([
     ["Ctrl+C", "\x03"],
     ["Ctrl+D", "\x04"],
   ])("throws on %s, and leaves the terminal as it was", async (_, sent) => {

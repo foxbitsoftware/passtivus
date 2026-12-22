@@ -9,6 +9,11 @@ type Keyboard = NodeJS.ReadableStream & {
 export const ENTER = "\r";
 const CTRL_C = "\x03";
 const CTRL_D = "\x04";
+const ESCAPE = "\x1b";
+/** How long the rest of an arrow key can take to arrive. After that, it was Escape itself. */
+const ESCAPE_GAP = 100;
+/** What comes after the escape character: "[A" for an arrow, "OP" for F1, "q" for Alt+Q. */
+const WHOLE_KEY = /^(?:\[[0-?]*[ -/]*[@-~]|O.|[^[O])/;
 
 /** Waits for one key, without showing it. Ctrl+C and Ctrl+D throw a `CancelledError`. */
 export async function readKey(input: Keyboard): Promise<string> {
@@ -40,8 +45,12 @@ async function quietly<T>(input: Keyboard, body: () => Promise<T>): Promise<T> {
 /** The next key, or undefined if there's none within `ms`. */
 function nextKey(input: Keyboard, ms?: number): Promise<string | undefined> {
   return new Promise((resolve, reject) => {
+    /** A key that started with the escape character, as far as it has arrived. */
+    let long = "";
+    let rest: NodeJS.Timeout | undefined;
     const settle = (key: string | undefined) => {
       clearTimeout(timer);
+      clearTimeout(rest);
       input.off("data", onData);
       input.off("end", onEnd);
       if (key === CTRL_C || key === CTRL_D) reject(new CancelledError());
@@ -49,8 +58,14 @@ function nextKey(input: Keyboard, ms?: number): Promise<string | undefined> {
     };
     const onData = (chunk: string | Buffer) => {
       const keys = chunk.toString();
-      // Arrows and the like come as several characters. Of keys typed fast, the first will do.
-      settle(keys.length > 1 && keys.startsWith("\x1b") ? keys : [...keys][0]);
+      const cancels = keys === CTRL_C || keys === CTRL_D;
+      // Of keys typed fast, the first will do.
+      if (cancels || (long === "" && !keys.startsWith(ESCAPE))) return settle([...keys][0]);
+      // Arrows and the like are several characters, and a slow connection can split them.
+      long += keys;
+      clearTimeout(rest);
+      if (WHOLE_KEY.test(long.slice(1))) settle(long);
+      else rest = setTimeout(() => settle(long), ESCAPE_GAP);
     };
     const onEnd = () => settle(CTRL_D);
     const timer = ms === undefined ? undefined : setTimeout(() => settle(undefined), ms);
