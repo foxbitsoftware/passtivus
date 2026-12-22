@@ -81,7 +81,7 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 ## Repo hygiene (private now, built to go public)
 
 - **Never commit transcripts.**
-  - `corpus/` (raw CSVs, local only) and `packages/core/data/lines/` (generated pools) are git-ignored.
+  - `corpus/` (raw CSVs, local only) and generated line pools (`packages/*/data/lines/`, and `lines/<n>.json` anywhere) are git-ignored.
   - Don't paste transcript excerpts into code, tests or docs. Test fixtures must be synthetic and go in `tools/corpus-builder/fixtures/` (32 KiB cap).
 - **The leak guard** (`tools/guards/`) runs from the git hooks in `.githooks/` and in CI. The pre-commit hook checks staged files, commit-msg checks the commit's real identity (`git var`), and CI checks every tracked file and commit. It rejects:
   - transcript paths and file names
