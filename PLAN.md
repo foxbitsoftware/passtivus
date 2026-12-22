@@ -557,6 +557,7 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
 **Done**
 - ✓ This repo's commits use the GitHub no-reply address.
 - ✓ The GitHub repo exists and is private: `foxbitsoftware/passtivus`. Work happens on a branch per milestone and lands through a reviewed PR.
+- ✓ The npm organization `passtivus` exists, so only its members can publish under `@passtivus`. That covers `@passtivus/core` and `@passtivus/estimate`, but not the CLI's own name, `passtivus` (see "While private").
 
 **Your side (GitHub settings → Emails)**
 - Turn on "Keep my email addresses private". Until it's on, PRs are merged locally rather than on GitHub, because a merge made on GitHub is authored with the account's commit email.
@@ -582,11 +583,11 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
   - `npm run package` cleans before packing, so stale build output never ships.
 
 **While private**
-- Install and test with `npm run package` plus a global install of **all three** tarballs in one command (see the README). With the CLI's tarball alone, npm would look for `@passtivus/core` and `@passtivus/estimate` in the public registry, where nobody has claimed those names yet.
+- Install and test with `npm run package` plus a global install of **all three** tarballs in one command (see the README). With the CLI's tarball alone, npm would look for `@passtivus/core` and `@passtivus/estimate` in the public registry, where they aren't published yet.
 - **Don't pass the tarballs on.** Once the line pools are built, core's tarball has them in it. Git ignores `*.tgz`.
 - `npm run check:package` tests this install in CI. `npx passtivus` arrives when the project goes public.
 - GitHub Actions has a monthly minutes quota on private repos; that's plenty for a project this size.
-- **Claim the npm names before anyone else installs the tarballs.** `npm update --global` looks installed packages up by name, so whoever publishes `passtivus`, `@passtivus/core` or `@passtivus/estimate` first could replace them. Creating a free npm organization claims the `@passtivus` scope without publishing anything; `passtivus` itself can only be claimed by publishing. The README warns about this until then.
+- **One npm name is still open: `passtivus`, the CLI itself.** `npm update --global` looks installed packages up by name, so whoever publishes `passtivus` first could replace the installed CLI. The organization doesn't cover a name without a scope; only publishing claims it. The README warns about this until then.
 
 **Going-public checklist** (Phase 6)
 - **Decide how lines ship.** Choose between bundling the line pools (as now) and having users point Passtivus at their own copy of the transcripts (backlog). This is the deferred copyright decision. *Not legal advice*: consider a real review then.

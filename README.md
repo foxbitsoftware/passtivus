@@ -32,7 +32,7 @@ Install all three files in one command. With only the last one, npm would look f
 
 **Keep the `.tgz` files to yourself:** the core one contains the lines.
 
-**While it's installed, don't run a bare `npm update --global`.** These names aren't claimed on npm yet, so npm would replace Passtivus with whatever anyone has published under them. Update your other tools by name instead: `npm update --global <name>`.
+**While it's installed, don't run a bare `npm update --global`.** The name `passtivus` isn't claimed on npm yet, so npm would replace the command with whatever anyone has published under it. Update your other tools by name instead: `npm update --global <name>`.
 
 ### Phrases
 
