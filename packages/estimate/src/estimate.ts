@@ -53,6 +53,9 @@ const GRIEVANCES: Record<GrievanceKind, string> = {
   date: "It has a date in it, and there aren't many of those.",
 };
 
+/** What people said, rather than what a generator picked. */
+const QUOTES: ReadonlySet<GrievanceKind> = new Set(["famous-line", "line", "sentence"]);
+
 /** Longer than any password, short enough to stay quick. */
 const MAX_LENGTH = 256;
 const SHORT = 12;
@@ -87,7 +90,10 @@ export function createEstimator(known?: KnownLines): (password: string) => Estim
   return (password) => {
     const text = password.slice(0, MAX_LENGTH);
     // "s0up" is "soup" to an attacker, so it is here too.
-    const readings = [...new Set([text, undisguise(text)])].map((each) => read(each, finder));
+    const isList = hasSeparator(text);
+    const readings = [...new Set([text, undisguise(text, "i"), undisguise(text, "l")])].map(
+      (each) => read(each, finder, isList && each !== text),
+    );
     const weakest = readings.reduce((a, b) => (b.bits < a.bits ? b : a));
     const kinds = new Set(weakest.kinds);
     if (text.length < SHORT) kinds.add("short");
@@ -103,10 +109,12 @@ export function createEstimator(known?: KnownLines): (password: string) => Estim
   };
 }
 
-function read(text: string, finder: LineFinder | undefined) {
+/** With `isList`, it can't be a sentence: any little words in it are separators, undisguised. */
+function read(text: string, finder: LineFinder | undefined, isList: boolean) {
   const { guessesLog10, sequence } = zxcvbn.check(text);
   const words = wordsOf(text);
-  const rest = restBits(text);
+  const found = finder?.find(words, CHARACTER_BITS);
+  const rest = restBits(text, found !== undefined || words.every(isWord));
   const kinds = patternsIn(sequence, text);
 
   // What the letters are worth, going by the reading that makes them weakest. Whatever is
@@ -118,11 +126,11 @@ function read(text: string, finder: LineFinder | undefined) {
     kinds.push(kind);
     return true;
   };
-  const found = finder?.find(words, CHARACTER_BITS);
   const isLine = found && lower(found.bits, found.famous ? "famous-line" : "line");
-  if (!(isLine && found.lettersLeft === 0) && readsLikeSentence(words)) {
+  if (!isList && !(isLine && found.lettersLeft === 0) && readsLikeSentence(words)) {
     lower(SENTENCE_BITS * Math.ceil(words.length / SENTENCE_WORDS), "sentence");
   }
+  const isQuote = kinds.some((kind) => QUOTES.has(kind));
   if (words.length === 1 && isWord(words[0] as string) && rest < WORD_BITS) kinds.push("one-word");
 
   const unexplained = sequence.filter((match) => match.pattern === "bruteforce");
@@ -130,7 +138,8 @@ function read(text: string, finder: LineFinder | undefined) {
   return {
     bits: Math.min(toBits(guessesLog10), letters + rest),
     kinds,
-    looksRandom: random >= text.length * 0.75,
+    // zxcvbn can't explain most lines and sentences, but that doesn't make them random.
+    looksRandom: !isQuote && random >= text.length * 0.75,
   };
 }
 
@@ -154,22 +163,75 @@ function wordBits(word: string): number {
 }
 
 /** What's left without the letters and whatever separates the words. */
-function restBits(text: string): number {
-  const rest = text.replace(/[\p{L}\s'’]/gu, "");
-  const separator = separatorOf(text);
-  const extras = separator === undefined ? rest : rest.replaceAll(separator, "");
-  return extras === "" ? 0 : toBits(zxcvbn.check(extras).guessesLog10);
+function restBits(text: string, areWords: boolean): number {
+  const pieces = piecesOf(text);
+  const separator = separatorOf(pieces, areWords);
+  const extras = pieces.map((piece, i) => {
+    const [before, after] = sides(pieces, i);
+    if (before && after && piece === separator) return "";
+    const start = before && piece.startsWith(separator) ? separator.length : 0;
+    const end = after && piece.endsWith(separator) ? separator.length : 0;
+    return piece.slice(start, piece.length - end);
+  });
+  const rest = extras.join("");
+  return rest === "" ? 0 : toBits(zxcvbn.check(rest).guessesLog10);
 }
 
-/** The symbol there's most of between the first letter and the last, if it's there twice. */
-function separatorOf(text: string): string | undefined {
-  const [inside = ""] = /\p{L}.*\p{L}/su.exec(text) ?? [];
-  const counts = new Map<string, number>();
-  for (const symbol of inside.match(/[^\p{L}\p{N}\s'’]/gu) ?? []) {
-    counts.set(symbol, (counts.get(symbol) ?? 0) + 1);
+/** Whatever is around the letters: before the first, between them, and after the last. */
+function piecesOf(text: string): string[] {
+  return text
+    .replace(/['’]/g, "")
+    .split(/\p{L}+/u)
+    .map((piece) => piece.replace(/\s/g, ""));
+}
+
+/** Whether there are letters before a piece, and after it. */
+function sides(pieces: readonly string[], i: number): [before: boolean, after: boolean] {
+  return [i > 0, i < pieces.length - 1];
+}
+
+/**
+ * What separates the words: whatever most of the pieces around them have in common. Between
+ * two words that's either only the separator, or some extras with one on each side. Seen
+ * once it proves nothing, except between two words. If there's none, it's an empty string.
+ */
+function separatorOf(pieces: readonly string[], areWords: boolean): string {
+  const gaps = pieces.slice(1, -1);
+  let best = { separator: "", count: 0 };
+  for (const gap of new Set(gaps)) {
+    for (let length = 1; length <= gap.length; length++) {
+      const separator = gap.slice(0, length);
+      const count = pieces.filter((_, i) => isSeparated(pieces, i, separator)).length;
+      // The longest, if there are several: wherever "--" fits, "-" does too.
+      if (count > best.count || (count === best.count && length > best.separator.length)) {
+        best = { separator, count };
+      }
+    }
   }
-  const [[symbol, count] = ["", 0]] = [...counts].sort(([, a], [, b]) => b - a);
-  return count >= 2 ? symbol : undefined;
+  if (best.count >= 2 || (gaps.length === 1 && areWords)) return best.separator;
+  if (gaps.length > 0 || !areWords) return "";
+  // A single word: a symbol right next to it, if there's more behind that.
+  const [before = "", after = ""] = pieces;
+  return (/^[^\p{N}](?=.)/u.exec(after) ?? /(?<=.)[^\p{N}]$/u.exec(before))?.[0] ?? "";
+}
+
+/** True of "soup!pez!marble": words with a separator, which isn't an "i" in disguise. */
+function hasSeparator(text: string): boolean {
+  const pieces = piecesOf(text);
+  const separator = separatorOf(pieces, false);
+  const isEverywhere = pieces.slice(1, -1).every((_, i) => isSeparated(pieces, i + 1, separator));
+  return separator !== "" && isEverywhere && wordsOf(text).every(isWord);
+}
+
+function isSeparated(pieces: readonly string[], i: number, separator: string): boolean {
+  const piece = pieces[i] as string;
+  const [before, after] = sides(pieces, i);
+  if (before && after && piece === separator) return true;
+  return (
+    piece.length > separator.length * (before && after ? 2 : 1) &&
+    (!before || piece.startsWith(separator)) &&
+    (!after || piece.endsWith(separator))
+  );
 }
 
 function toBits(guessesLog10: number): number {
@@ -200,19 +262,28 @@ function patternsIn(sequence: readonly MatchExtended[], text: string): Grievance
 
 const DISGUISES: Readonly<Record<string, string>> = {
   "0": "o",
-  "1": "i",
   "3": "e",
   "4": "a",
   "5": "s",
   "7": "t",
+  "8": "b",
+  "9": "g",
   "@": "a",
   $: "s",
+  "!": "i",
+  "+": "t",
 };
 
-/** Undoes the usual swaps, such as 0 for o, wherever they look like part of a word. */
-function undisguise(text: string): string {
-  return text.replace(
-    /(?<=\p{L})[013457@$]+(?=\p{L}|\s|$)|(?<=^|\s)[013457@$]+(?=\p{L})/gu,
-    (chars) => [...chars].map((char) => DISGUISES[char]).join(""),
-  );
+/**
+ * Undoes the usual swaps, such as 0 for o, wherever they look like part of a word, or like
+ * "a" or "i" on its own. A "1" can stand for two letters, so say which.
+ */
+function undisguise(text: string, one: "i" | "l"): string {
+  return text
+    .replace(/(?<=^|\s)[4@](?=\s|$)/g, "a")
+    .replace(/(?<=^|\s)[1!](?=\s|$)/g, "i")
+    .replace(
+      /(?<=\p{L})[01345789@$!+]+(?=\p{L}|\s|$)|(?<=^|\s)[01345789@$!+]+(?=\p{L})/gu,
+      (chars) => [...chars].map((char) => (char === "1" ? one : DISGUISES[char])).join(""),
+    );
 }

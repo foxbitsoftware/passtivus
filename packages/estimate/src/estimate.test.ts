@@ -44,6 +44,17 @@ describe("ordinary passwords", () => {
     }
   });
 
+  it("doesn't say that of a line or a sentence, however little zxcvbn makes of them", () => {
+    for (const password of [
+      "to be or not to be",
+      "abca zz zz zz zz 47!",
+      "nobody irons a wetsuit twice 49@",
+      "xxnobodyironsawetsuittwicexx",
+    ]) {
+      expect(estimate(password).bitsIfRandom).toBeUndefined();
+    }
+  });
+
   it("copes with anything", () => {
     expect(estimate("").bits).toBe(0);
     expect(estimate("   ").bits).toBeLessThan(10);
@@ -61,6 +72,31 @@ describe("words and sentences", () => {
       expect(estimate(password).bits).toBeGreaterThan(35);
       expect(kinds(password)).toEqual([]);
     }
+  });
+
+  it("splits words that only the show has, short ones too", () => {
+    for (const password of ["souppezmarble", "soup'pez'marble", "SoupPezMarble"]) {
+      expect(estimate(password).bits).toBeLessThanOrEqual(3 * 12);
+      expect(estimate(password).bits).toBeCloseTo(estimate("soup pez marble").bits, 5);
+    }
+  });
+
+  it.each([
+    ["hello-world", "hello world"],
+    ["hello_*world", "hello world"],
+    ["festivus-473#", "festivus 473#"],
+    ["473-festivus", "473 festivus"],
+    ["soup1pez1marble149@", "soup pez marble 49@"],
+    ["soup_*4_*pez_*marble_*#", "soup 4 pez marble #"],
+    ["4--soup--pez--9#--marble", "4 soup pez 9# marble"],
+  ])("counts the separator in %j for nothing", (password, spaced) => {
+    expect(estimate(password).bits).toBeCloseTo(estimate(spaced).bits, 5);
+  });
+
+  it("counts symbols and digits that aren't separators", () => {
+    const plain = estimate("soup pez marble").bits;
+    expect(estimate("soup pez-marble").bits).toBeGreaterThan(plain + 3);
+    expect(estimate("soup2pez#marble").bits).toBeGreaterThan(plain + 6);
   });
 
   it.each([
@@ -92,9 +128,23 @@ describe("lines from the show", () => {
     "NobodyIronsAWetsuitTwice",
     "nobody-irons-a-wetsuit-twice",
     "nobody ir0ns a wetsu1t twice",
+    "nobody !rons 4 wetsu!t tw!ce",
+    "no8ody irons @ we+suit +wice",
   ])("are worth one pick from the pool, even as %j", (password) => {
     expect(estimate(password).bits).toBe(12); // 4,096 lines
     expect(kinds(password)).toEqual(["line"]);
+  });
+
+  it("are recognized with a 1 for an l, an i, or both", () => {
+    for (const password of [
+      "my parrot on1y whist1es opera",
+      "my parrot only wh1stles opera",
+      "my parrot on1y wh1st1es opera",
+      "someone a1phabetized the 9arden 9nomes",
+    ]) {
+      expect(kinds(password)).toEqual(["line"]);
+      expect(estimate(password).bits).toBe(12);
+    }
   });
 
   it("are worth even less when famous", () => {
@@ -121,6 +171,10 @@ describe("lines from the show", () => {
 });
 
 describe("what Passtivus makes", () => {
+  /** zxcvbn counts two digits as 101 guesses, not 100. */
+  const MARGIN = 0.05;
+  const PAIRS = new LinePool("line", madeUpLines(...numberedLines(4096, 2)));
+
   // The generator knows the real strength. An estimate can fall short of it, but never pass it.
   it.each([
     [{}],
@@ -130,12 +184,19 @@ describe("what Passtivus makes", () => {
     [{ separator: "-", caps: 2 }],
     [{ separator: "-", place: "random", digits: 3 }],
     [{ lines: 2 }],
-  ] as const)("is never overrated: phrases with %j", (options) => {
+    [{ separator: "1" }],
+    [{ separator: "47", place: "random" }],
+    [{ separator: "_*", place: "random" }],
+    [{ pool: PAIRS, separator: "-" }],
+    [{ pool: PAIRS, separator: "1" }],
+    [{ pool: PAIRS, separator: "_*", place: "random" }],
+  ])("is never overrated: phrases with %j", (options) => {
     const recipe = planPhrase({ pool: LINES, ...options });
+    const by = createEstimator({ famous: FAMOUS, pools: [LINES, PAIRS] });
     const random = seeded(47);
     for (let i = 0; i < 100; i++) {
-      const { bits, grievances } = estimate(recipe.generate(random).passphrase);
-      expect(bits).toBeLessThanOrEqual(recipe.strength.bits + 0.01);
+      const { bits, grievances } = by(recipe.generate(random).passphrase);
+      expect(bits).toBeLessThanOrEqual(recipe.strength.bits + MARGIN);
       expect(grievances.map(({ kind }) => kind)).toContain("line");
     }
   });
@@ -145,11 +206,18 @@ describe("what Passtivus makes", () => {
     [{ separator: "" }],
     [{ digits: 2, symbols: 1, place: "random" }],
     [{ canon: 3 }],
+    [{ words: 2 }],
+    [{ words: 2, digits: 2 }],
+    [{ words: 1, digits: 3, symbols: 1 }],
+    [{ separator: "1" }],
+    [{ separator: "!" }],
+    [{ separator: "_*" }],
+    [{ separator: "'" }],
   ] as const)("is never overrated: words with %j", (options) => {
     const recipe = planWords(options);
     const random = seeded(47);
     const estimates = Array.from({ length: 100 }, () => estimate(recipe.generate(random)).bits);
-    expect(Math.max(...estimates)).toBeLessThanOrEqual(recipe.strength.bits + 0.01);
+    expect(Math.max(...estimates)).toBeLessThanOrEqual(recipe.strength.bits + MARGIN);
     // It can fall short, by not counting random spots, or by counting a word as canon when
     // it came from the bigger list. But not by much.
     const typical = estimates.sort((a, b) => a - b)[50];

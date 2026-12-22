@@ -17,10 +17,12 @@ const RANKS = new Map<string, number>([
   ["i", 0],
   ["a", 1],
 ]);
-for (const word of [...dictionary["commonWords-en"], ...CANON.words, ...SCRIPT.words]) {
-  const known = /^[a-z]{2,}$/.test(word) && (word.length > 3 || RANKS.size < SHORT_WORD_RANK);
-  if (known && !RANKS.has(word)) RANKS.set(word, RANKS.size);
+const add = (word: string) => RANKS.has(word) || RANKS.set(word, RANKS.size);
+for (const word of dictionary["commonWords-en"]) {
+  if (/^[a-z]{2,}$/.test(word) && (word.length > 3 || RANKS.size < SHORT_WORD_RANK)) add(word);
 }
+// Short ones included: nobody else knows "pez", and one gap stops a whole run of words.
+for (const word of [...CANON.words, ...SCRIPT.words]) add(word);
 
 const script = new Set(SCRIPT.words);
 
@@ -40,7 +42,8 @@ function isLittle(word: string): boolean {
 /** Splits at everything but letters, at capitals ("TwoWords"), and inside "twowords". */
 export function wordsOf(password: string): string[] {
   const runs = password
-    .replace(/['’]/g, "")
+    // Only the ones in "don't" and "they're": elsewhere, they show where a word ends.
+    .replace(/(?<=\p{L})['’](?=(?:s|t|m|re|ll|ve|d)(?!\p{L}))/giu, "")
     // The last part is for scripts without capitals, such as Japanese.
     .match(/\p{Lu}?\p{Ll}+|\p{Lu}+(?!\p{Ll})|[^\P{L}\p{Lu}\p{Ll}]+/gu);
   return (runs ?? [])

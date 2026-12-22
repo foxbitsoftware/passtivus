@@ -28,6 +28,9 @@ interface Entry {
   readonly famous: boolean;
 }
 
+/** "1" can stand for either letter, even within one password, so they count as the same. */
+const alike = (letters: string) => letters.replaceAll("l", "i");
+
 export class LineFinder {
   readonly #byLetters = new Map<string, Entry>();
   #longest = 0;
@@ -36,7 +39,7 @@ export class LineFinder {
     for (const pool of [famous, ...pools]) {
       const entry = { bits: Math.log2(pool.size), famous: pool === famous };
       for (const { text } of pool.lines) {
-        const letters = text.replaceAll(" ", "");
+        const letters = alike(text.replaceAll(" ", ""));
         // Two lines can have the same letters, split into different words.
         if ((this.#byLetters.get(letters)?.bits ?? Number.POSITIVE_INFINITY) < entry.bits) continue;
         this.#byLetters.set(letters, entry);
@@ -47,7 +50,7 @@ export class LineFinder {
 
   /** The cheapest way to make these words out of lines and single letters. */
   find(words: readonly string[], letterBits: number): FoundLines | undefined {
-    const letters = words.join("");
+    const letters = alike(words.join(""));
     const edges = new Set([0]);
     let edge = 0;
     for (const word of words) {
