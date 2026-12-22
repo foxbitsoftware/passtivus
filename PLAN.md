@@ -28,12 +28,13 @@ It starts as a CLI and grows into a web app. Both use the same core library. The
 | Word swaps | Backlog (§12) |
 | Strength display | The guaranteed (targeted) number, a tier and a "good for" line. No untargeted number: the spike showed that off-the-shelf estimators badly overrate real sentences (§5). |
 | Line filters | Famous lines and generic lines (every word among the 1,000 most common English words) are left out of the default pool |
-| Words default | ≥ 70 bits: 8 canon words, which is exactly 72 |
+| Famous lines in git | As pointers into the transcripts, not as text, so the repository holds no dialogue (§7) |
+| Words default | ≥ 70 bits: 6 words from the script wordlist, which is exactly 72. `--canon <n>` takes some from the canon list. |
 | Transcript source | **The Seinfeld Chronicles** (§7), downloaded and measured; see [docs/corpus-spike.md](docs/corpus-spike.md) |
 | Copyright | Not a blocker for now. Revisit before going public (§11). |
 | Repo | Private and public-ready. Commits use the GitHub no-reply address (already set for this repo). |
 | License | MIT |
-| First release | Words style with the hand-curated canon list, so it doesn't wait on transcripts |
+| First release | Words style, which works without the transcripts: both of its word lists are in git |
 
 ---
 
@@ -168,31 +169,32 @@ Phrase-mode output says this in one line, so nobody has to read the docs to find
 
 | Part | ≈ Bits | Notes |
 |---|---|---|
-| A 5-word line from the default pool | 12.8 | 6,937 distinct lines once famous and generic ones are removed (measured) |
-| A famous line (`--famous`, ~250 lines) | 8 | Also in public quote lists, so it is just as weak against a generic attacker |
+| A 5-word line from the default pool | 12.1 | 4,530 distinct lines after every filter in §7 (measured) |
+| A famous line (`--famous`, 256 lines) | 8 | Also in public quote lists, so it is just as weak against a generic attacker |
 | Each random digit | +3.3 | 1 of 10 |
 | Each random symbol | +3.3 | 1 of ~10 easy-to-type symbols (`--symbol-set` changes the set) |
 | `--place random` instead of at the end | about +7.4 for the default 2 digits and 1 symbol | 168 distinct layouts around a 5-word line. Fewer than 6 spots × 3 extras suggests, because layouts that look the same count once. |
 | Each random capitalized word (`--caps`) | about +2.3 for one word | 1 of 5 words |
-| A second line (`--lines 2`) | +12.8 | |
-| A wider length range (`--length 4-6`) | about +1.5 | 20,190 lines |
+| A second line (`--lines 2`) | +12.1 | |
+| A wider length range (`--length 4-6`) | about +1.5 | 13,081 lines |
 
-Longer lines are *not* stronger: the show has fewer of them, so a 10-word line comes from a smaller pool (11.4 bits) than a 5-word line.
+Longer lines are *not* stronger: the show has fewer of them, so a 10-word line comes from a smaller pool (10.9 bits) than a 5-word line.
 
-**Worked examples** (5-word lines, measured in the spike):
+**Worked examples** (5-word lines, from the pools as built, rounded down):
 
 | Recipe | Bits | Tier |
 |---|---|---|
-| Bare line, no extras | 12.8 | Refused |
-| **Default:** one line + 2 digits + 1 symbol at the end | ~23 | Shrinkage |
-| One line, extras at random spots | ~30 | Shrinkage |
-| Two lines, extras at the end | ~36 | Shrinkage |
-| Two lines, extras at random spots | ~45 | Yada yada |
-| Famous line + extras | ~18 | Refused (`--force` to allow) |
-| Words mode, 6 words from the script wordlist | ~73 | Spongeworthy |
-| Words mode, 8 canon words (the default until Phase 3) | 72 | Spongeworthy |
+| Bare line, no extras | 12 | Refused |
+| **Default:** one line + 2 digits + 1 symbol at the end | 22 | Shrinkage |
+| One line, extras at random spots | 29 | Shrinkage |
+| Two lines, extras at the end | 34 | Shrinkage |
+| Two lines, extras at random spots | 44 | Yada yada |
+| Famous line + extras | 17 | Refused (`--force` to allow) |
+| **Words mode default:** 6 words from the script wordlist | 72 | Spongeworthy |
+| Words mode, 8 canon words (`--canon 8`) | 72 | Spongeworthy |
 
 **Rules that keep the counting exact**
+- **Canon words keep fixed places.** `--canon <n>` always fills the first n places. The two word lists share 443 words, so if canon words could land anywhere, some passphrases would come up more often than others.
 - **Look-alikes count once.** Random spots are picked uniformly among the layouts that look different, not separately for each digit and symbol.
 - **Duplicates count once.** A line said many times ("what are you doing here") counts once, so the pool isn't inflated.
 - **The floor, not the average.** When settings allow several lengths, the reported number is the worst case.
@@ -239,15 +241,13 @@ passtivus/
 │   │   ├── src/
 │   │   │   ├── random.ts      # unbiased CSPRNG index selection
 │   │   │   ├── extras.ts      # digits, symbols, capitals; joins everything into one string
-│   │   │   ├── words/         # words mode, the word pool type and the canon list
+│   │   │   ├── words/         # words mode, the word pool type, the canon list and the script wordlist
 │   │   │   ├── phrase.ts      # phrase mode: lines + extras + credits
 │   │   │   ├── entropy.ts     # targeted math, floors, explanations
 │   │   │   ├── pools.ts       # loads bundled pools
 │   │   │   └── eggs/          # easter-egg registry (pure functions)
 │   │   └── data/
-│   │       ├── words/         # committed: script wordlist
-│   │       ├── famous/        # committed: hand-curated famous lines
-│   │       └── lines/         # gitignored: generated line pools (built from corpus/)
+│   │       └── lines/         # gitignored: generated line pools, famous lines and credits
 │   ├── estimate/              # check: zxcvbn-ts plus Seinfeld-line detection, lazy-loaded
 │   ├── cli/                   # args, output, clipboard, check, rehearse, TUI
 │   └── web/                   # Phase 6: static site built on core
@@ -255,6 +255,8 @@ passtivus/
 │   ├── checks/                # browser bundle check, tarball install check
 │   ├── guards/, hooks/        # leak guard and git hooks
 │   └── corpus-builder/        # fetch + build: corpus → pools
+│       ├── config/            # committed: every hand-made list (famous lines, blocklists, …)
+│       └── pools.lock.json    # committed: the size and hash of every pool
 ├── corpus/                    # gitignored: raw transcripts
 └── PLAN.md
 ```
@@ -272,7 +274,7 @@ passtivus/
 **Why line pools stay out of git:**
 - Generated line pools are bundled into the package at build time but never committed. A later decision about shipping lines publicly then needs no history rewrite (§11).
 - A fresh clone gets them with `npm run corpus:fetch && npm run corpus:build`.
-- CI runs everything against a small synthetic fixture corpus.
+- CI has no transcripts, so it tests the builder on a small made-up corpus and checks the committed files against `pools.lock.json`.
 
 ### How lines are stored and loaded
 
@@ -282,14 +284,14 @@ passtivus/
 - The raw CSVs are never read at runtime.
 
 **Format**
-- Plain JSON, one file per line length (`lines/5.json`, `lines/6.json`, …).
-- Small lookup tables for episodes and characters.
+- Plain JSON, one file per line length (`lines/5.json`, `lines/6.json`, …), plus `famous.json`.
+- Small lookup tables for episodes and characters (`credits.json`).
 - Each entry holds the normalized line, an episode index, a character index and a "said N times" count.
-- Measured in the spike: 3.05 MB raw (1.06 MB gzip) in total, built in about half a second.
+- Measured: 32,933 lines, 1.47 MB raw (0.51 MB gzip) in total, built in a few seconds.
 
 **Runtime**
 - The CLI loads only the files the settings need.
-- The 5-word file holds 8,718 lines (315 KB raw, 101 KB gzip) and parses in milliseconds.
+- The 5-word file holds 4,530 lines (173 KB raw, 59 KB gzip) and parses in milliseconds.
 - `--character` narrows the loaded lines before the pick. That is a pool choice, so Rule 3 still holds.
 - `check` loads every file into a set for exact-match lookups.
 
@@ -332,8 +334,8 @@ The builder fixes each one. All 173 episode IDs have dialogue.
 | Pool | Built from | In git? |
 |---|---|---|
 | **Canon words** (512, hand-curated) | Hand-written | Yes |
-| **Script wordlist** (≥ 4,096 words) | Corpus | Yes (single words and counts) |
-| **Famous lines** (~250, each with speaker and episode) | Hand-curated, checked against the corpus | Yes |
+| **Script wordlist** (4,096 words) | Corpus, reviewed by hand | Yes (single words only) |
+| **Famous lines** (256, each with speaker and episode) | Hand-picked from the corpus | Pointers only, not the text |
 | **Line pools**, by length, each line with its credit | Corpus | No: generated locally, bundled at build time |
 
 ### Canon words (no transcripts needed)
@@ -343,35 +345,38 @@ The builder fixes each one. All 173 episode IDs have dialogue.
 - **Things:** pretzels, pez, bosco, muffin, pendant, sponge
 - **Coinages:** spongeworthy, festivus, giddyup, shrinkage, regifter, yada, manssiere, moops
 
-This list alone powers the first release: 8 words reach 72 bits. No two words are a single typo or a plural apart. To change one, swap it for another, so the count stays at 512.
+It has more of the show in it than the script wordlist, but fewer words, so `--canon <n>` asks for it: 8 canon words reach 72 bits, where 6 script words do. No two words are a single typo or a plural apart. To change one, swap it for another, so the count stays at 512.
 
 ### Corpus builder pipeline
 
-1. **Fetch** (`npm run corpus:fetch`): download the two CSVs into `corpus/` and record their hashes.
+1. **Fetch** (`npm run corpus:fetch`): download the two CSVs into `corpus/` from one pinned commit, and refuse them unless their size and hash match.
 2. **Clean:**
    - split S01E01 into the pilot and "The Stakeout"
    - drop setting rows (`[Setting, …]`)
    - normalize character names
    - strip stage directions in parentheses or brackets, including unclosed ones
 3. **Split into sentences.** Lines never cross a sentence boundary, so they read naturally.
-   - Ellipses count as pauses, not sentence ends.
-   - Fragments that end on a dangling word ("i", "the", "and") are dropped.
+   - An ellipsis counts as a pause, unless a new sentence clearly starts after it.
+   - Sentences that are cut off or end on a dangling word ("i", "the", "and") are dropped.
 4. **Normalize.** Lowercase, strip punctuation, remove apostrophes ("don't" → "dont"), so you never have to remember punctuation. `--caps` adds capitals on purpose.
 5. **Bucket by word count** (2–12).
 6. **Deduplicate** exact repeats. Each distinct line keeps its first credit and a "said N times" count.
 7. **Filter lines:**
-   - Remove famous lines (they have their own pool) and offensive content. Famous lines are matched as substrings, since some appear only inside longer sentences.
-   - Remove generic lines: every word among the 1,000 most common English words, such as "what are you talking about". That's 20% of 5-word lines, and it costs 0.3 bits.
+   - Remove famous lines (they have their own pool) and offensive content. Famous lines are matched as substrings, since some appear only inside longer sentences. Pieces of a famous line go too.
+   - Remove lines with digits, typos, or words that are hard to retype ("uhh", "i i").
+   - Remove generic lines: every word among the 1,000 most common English words, such as "what are you talking about". That's 44% of the remaining 5-word lines, and it costs 0.8 bits. The spike measured less (20%, 0.3 bits) because it missed contractions such as "whats".
 8. **Build the script wordlist** for words mode:
-   - Frequency floor and real words only (dictionary or canon allowlist).
+   - The 4,096 words said in the most episodes, so each is worth exactly 12 bits. Canon words said on the show always go in.
    - 3–9 letters, ASCII.
-   - No stopwords, homophones or near-duplicates.
-   - Blocklist and manual review.
-9. **Emit** versioned JSON with content hashes. CI checks the committed pools (uniqueness, character set, sizes, blocklist, hash).
+   - No little words ("the"), names, homophones, or two forms of one word ("pretzel" and "pretzels").
+   - Reviewed by hand; what doesn't belong is listed in `config/`.
+9. **Emit** (`npm run corpus:build`): write the pools, and compare their hashes with `pools.lock.json`. A different result is an error unless `--update` accepts it. CI checks the committed wordlist (uniqueness, character set, size, blocklists, hash).
 
-**Reproducibility.** The builder is deterministic: the same corpus and config always produce the same pools and hashes. All manual curation (allowlist, blocklist, famous lines, name fixes) lives in committed text files.
+**Famous lines are pointers.** `config/famous.txt` lists each one as a row, a word range, a check hash, an episode and a label in our own words. The build looks up the text and stops if any check fails. `npm run corpus:find -- <some words>` prints the pointer for a line.
 
-**Spike: done.** See [docs/corpus-spike.md](docs/corpus-spike.md). Its measurements replaced the estimates in §5, and its code (`tools/corpus-builder/spike.mjs`) is the starting point for the builder.
+**Reproducibility.** The builder is deterministic: the same corpus and config always produce the same pools and hashes. All manual curation (blocklists, homophones, typos, famous lines, name fixes) lives in committed text files in `tools/corpus-builder/config/`.
+
+**Spike: done.** See [docs/corpus-spike.md](docs/corpus-spike.md). Its measurements replaced the first estimates in §5. The builder's own numbers have since replaced the spike's.
 
 ---
 
@@ -382,13 +387,13 @@ This list alone powers the first release: 8 words reach 72 bits. No two words ar
 ```
 $ passtivus
   theyre a crazy religious cult 49@
-  ≈ 23 bits · Shrinkage · good for everyday logins (generic attackers face more work)
+  ≈ 22 bits · Shrinkage · good for everyday logins (generic attackers face more work)
   For a password manager or disk encryption, use `passtivus words`.
   — Kramer, "The Checks" (S08E07)
 
 $ passtivus --famous --force
   these pretzels are making me thirsty 47!
-  ≈ 18 bits · famous lines are in public quote lists · Refused without --force
+  ≈ 17 bits · famous lines are in public quote lists · Refused without --force
   — Kramer, "The Alternate Side"
 ```
 
@@ -401,7 +406,8 @@ $ passtivus --famous --force
 ### 2. Words (`passtivus words`)
 
 N random words, for example `giddyup-pendant-velvet-bania-pretzel-sponge`. Default ≥ 70 bits.
-- `--canon <n>`: n slots come from the canon list. Words are added to make up for the smaller pool. This waits for the script wordlist (Phase 3); until then every word is canon.
+- Words come from the script wordlist: 6 of them reach 72 bits.
+- `--canon <n>`: the first n words come from the canon list instead. Words are added to make up for the smaller pool.
 
 ### 3. Character (`--character kramer`)
 
@@ -431,7 +437,7 @@ Phrase options
 
 Words options
   -w, --words <n>        exact word count (overrides --bits)
-      --canon <n>        force n canon-list slots
+      --canon <n>        take the first n words from the canon list
 
 Extras (both modes)
       --digits <n>       random digits                 (default: 2 phrases, 0 words)
@@ -550,14 +556,14 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
 
 ## 12. Roadmap
 
-The first release uses the hand-made canon list, so it doesn't wait on transcripts. The corpus spike is done; the rest of Phase 3 can run in parallel with Phases 1–2.
+The first release is words mode, so it doesn't wait on phrases.
 
 | Phase | Scope | Exit criteria |
 |---|---|---|
 | **0 · Foundations** | Workspaces, strict TS, Biome, Vitest, GitHub Actions, public-ready files, hooks, leak guards | CI green on an empty skeleton. Built ✓; CI green on Node 24 and 26 plus the secret scan ✓; first code review's fixes applied ✓; merged (PR #1) ✓. |
 | **1 · Core + canon** | `random`, `entropy`, words mode, extras, egg registry; hand-curated canon list | Core tests pass ✓; browser bundle check passes ✓; code review's fixes applied ✓; merged (PR #3) ✓. |
 | **2 · CLI 0.1** | `words`, extras, shared options, MVP eggs, TTY vs. piped output, exit codes | Tarball from `npm pack` installs and prints a ≥ 70-bit passphrase ✓ (`npm run check:package`, in CI); code review's fixes applied ✓; merged (PR #4) ✓. |
-| **3 · Corpus** *(parallel)* | Spike ✓. Next: `corpus:fetch`, the cleaning fixes from the spike, line pools with filters, script wordlist, famous lines | Pools build reproducibly from a pinned source |
+| **3 · Corpus** | Spike, `corpus:fetch`, `corpus:build`, line pools with filters, script wordlist (now the words default) and `--canon`, famous lines | Pools build reproducibly from a pinned source ✓ (`pools.lock.json`); awaiting code review. |
 | **4 · Phrase mode** | `phrase`/`regift`, `--lines`, `--length`, extras, credit lines, "good for" guidance, `check`; phrase becomes the default | Default phrases read naturally and show the guaranteed number |
 | **5 · Depth & fun** | Character mode, `rehearse`, remaining eggs, interactive TUI (space rerolls, `c` copies, `q` quits), clipboard auto-clear | CLI 1.0 |
 | **6 · Go public + web** | Going-public checklist, npm publish, static client-side web app on `core`, CSP, offline PWA | Public CLI and site with the same guarantees |
@@ -591,7 +597,7 @@ The first release uses the hand-made canon list, so it doesn't wait on transcrip
   - the worst-case floor across length ranges
   - extras at the end vs. at random spots
   - `--lines 2`, `--canon` and `--no-double-dip`
-- **Corpus builder:** runs on a synthetic fixture corpus checked into the repo.
+- **Corpus builder:** runs on a made-up fixture corpus checked into the repo. The real build is checked against `pools.lock.json`, locally only.
 - **CLI golden tests:** TTY vs. piped output, `--json` schema, exit codes, `--no-tinsel`.
 - **Pool integrity:** uniqueness, character set, sizes, blocklist, hash.
 
@@ -605,8 +611,8 @@ The first release uses the hand-made canon list, so it doesn't wait on transcrip
 |---|---|
 | **Real lines are weak against a targeted attacker** | Guaranteed number shown; "good for" guidance; `--lines 2`, `--place random`, words mode; bare lines refused |
 | **People assume a phrase is stronger than it is** | Only the guaranteed number is shown, because the spike showed estimators overrate sentences |
-| **Generic lines** ("what are you talking about") are weak even untargeted | Dropped by default (20% of 5-word lines, costing 0.3 bits) |
-| **Transcript quality** (scraped fan transcripts) | Quirks catalogued in the spike, each with a builder fix; famous lines checked against a second source |
+| **Generic lines** ("what are you talking about") are weak even untargeted | Dropped by default (44% of 5-word lines, costing 0.8 bits) |
+| **Transcript quality** (scraped fan transcripts) | Quirks catalogued in the spike, each with a builder fix. Wording hasn't been checked against a second source. |
 | **Copyright & trademark** | Deferred by choice. Line pools stay out of git; decide before going public. Keep "Seinfeld" out of the name and logo, and add a non-affiliation disclaimer. |
 | **Offensive content in the corpus** | Blocklist, filter and manual review |
 | **Easter-egg scope creep** | The MVP egg list is fixed; everything else is tied to a later phase |

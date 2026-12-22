@@ -14,9 +14,9 @@ Passtivus is a Seinfeld-themed passphrase generator: a CLI now, with a static we
 - public-readiness rules (§11)
 - roadmap and backlog (§12)
 
-[docs/corpus-spike.md](docs/corpus-spike.md) holds the measured pool sizes and bit counts that the strength math relies on.
+`tools/corpus-builder/pools.lock.json` holds the real pool sizes. [docs/corpus-spike.md](docs/corpus-spike.md) is the early measurement behind the plan, and its numbers are out of date.
 
-Roadmap status: Phases 0 (foundations), 1 (core: randomness, strength math, words mode, extras, eggs) and 2 (the CLI's `words` command) are built. Phase 3 (corpus: line pools, script wordlist, famous lines) is next.
+Roadmap status: Phases 0 (foundations), 1 (core: randomness, strength math, words mode, extras, eggs), 2 (the CLI's `words` command) and 3 (corpus: line pools, script wordlist, famous lines) are built. Phase 4 (phrase mode) is next; nothing loads the line pools yet.
 
 ## Commands
 
@@ -35,7 +35,10 @@ npm run check:browser           # bundle packages/core/dist and run it without N
 npm run check:package           # install the packed tarballs offline in a temp folder and run them (build first)
 npm run guard                   # leak guard over all tracked files and commit emails
 node packages/cli/dist/bin.js --help        # run the built CLI
-node tools/corpus-builder/spike.mjs corpus/scripts.csv corpus/episode_info.csv <outDir outside the repo>
+npm run corpus:fetch            # download the pinned transcripts into corpus/ (git-ignored)
+npm run corpus:build            # rebuild the pools; fails if the result differs from pools.lock.json
+npm run corpus:build -- --update   # accept a changed result, after changing the rules or config
+npm run corpus:find -- some words  # print the famous.txt pointer for a line
 ```
 
 ## Architecture
@@ -55,7 +58,8 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - `extras.ts` adds digits, symbols and capitals for every mode, and joins the result.
 - The strength is exact only while different picks always give different strings. If you add an option, add a case to "the strength shown is exact" in `words.test.ts`, which counts every distinct output and compares it with `2^bits`.
 - `generate` calls `checkSource(random)` before the first pick, so a source that does nothing throws instead of repeating one passphrase. New modes must do the same.
-- `WordPool` is the only way to make a word pool. It refuses duplicates, and its list is frozen. The canon list has exactly 512 words; swap words rather than adding them.
+- `WordPool` is the only way to make a word pool. It refuses duplicates, and its list is frozen. The canon list has exactly 512 words; swap words rather than adding them. The script wordlist (`words/script.ts`, exactly 4,096) is generated, so never edit it by hand.
+- With `canon: n`, the first n places draw from the canon list and the rest from the script wordlist. The lists overlap, so the places must stay fixed or the count stops being exact.
 - `eggs/registry.ts` holds every easter egg. `hatch(event, { tinsel })` returns their text. Events never carry a passphrase.
 
 **Two TypeScript configs, on purpose:**
@@ -79,7 +83,15 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - `bin.ts` exits quietly on EPIPE (`passtivus | head -1`).
 - Arguments are parsed with `node:util` `parseArgs`.
 
-**Tools** (`tools/**/*.ts`) are run directly by Node's type stripping, so they have no build step. `tools/corpus-builder/spike.mjs` is the plain-JS corpus spike, a reference for the Phase 3 builder.
+**Tools** (`tools/**/*.ts`) are run directly by Node's type stripping, so they have no build step.
+
+**Corpus builder** (`tools/corpus-builder/`):
+- `buildPools(sources, config)` in `pools.ts` is a pure function from the two CSVs and the config to file contents. `build.ts` is the entry file that reads, compares with the lock and writes.
+- The steps run in this order: `transcript.ts` (rows to speeches) → `sentences.ts` → `lines.ts` (filters and dedup), with `famous.ts` and `script-words.ts` alongside.
+- Every judgment call is a word list in `config/`, not code. After changing one, run `corpus:build -- --update` and commit `pools.lock.json` and `script.ts` with it.
+- `config/famous.txt` holds pointers (row, word range, check hash, episode, label), never the lines' text. Labels are in our own words. There are exactly 256.
+- CI can't rebuild, because it has no transcripts. `corpus-builder.test.ts` uses made-up fixtures, and `committed.test.ts` checks the committed files against each other and the lock.
+- `spike.mjs` is the old measuring script, kept only so docs/corpus-spike.md can be reproduced.
 
 ## Security invariants (PLAN.md §5; don't break these)
 
@@ -97,7 +109,7 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 
 - **Never commit transcripts.**
   - `corpus/` (raw CSVs, local only) and generated line pools (`packages/*/data/lines/`, and `lines/<n>.json` anywhere) are git-ignored.
-  - Don't paste transcript excerpts into code, tests or docs. Test fixtures must be synthetic and go in `tools/corpus-builder/fixtures/` (32 KiB cap).
+  - Don't paste transcript excerpts into code, tests or docs, famous lines included. Test fixtures must be synthetic and go in `tools/corpus-builder/fixtures/` (32 KiB cap).
 - **The leak guard** (`tools/guards/`) runs from the git hooks in `.githooks/` and in CI. The pre-commit hook checks staged files, commit-msg checks the commit's real identity (`git var`), and CI checks every tracked file and commit. It rejects:
   - transcript paths and file names
   - line pools, by path (`lines/<n>.json` anywhere) or by shape (`[text, episode, character, count]` JSON)

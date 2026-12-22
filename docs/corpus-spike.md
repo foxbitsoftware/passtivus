@@ -10,6 +10,8 @@
 
 **Script:** `tools/corpus-builder/spike.mjs` builds the pools. A separate throwaway script ran zxcvbn-ts 4.3 for the untargeted estimates.
 
+> **These are the spike's numbers, kept as a record.** The finished builder (`npm run corpus:build`) filters more, so its pools are smaller: 4,530 five-word lines (12.1 bits) rather than 6,937, mostly because the spike's generic-line rule missed contractions such as "whats". Current numbers are in PLAN.md §5–7 and `tools/corpus-builder/pools.lock.json`.
+
 **Reproduce:**
 ```bash
 node tools/corpus-builder/spike.mjs corpus/scripts.csv corpus/episode_info.csv <outDir>
