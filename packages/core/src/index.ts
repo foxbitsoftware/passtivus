@@ -12,10 +12,16 @@ export {
   tierFor,
   wholeBits,
 } from "./entropy.ts";
-export { RefusedError, SettingsError } from "./errors.ts";
+export { RefusedError, SettingsError, wholeNumber } from "./errors.ts";
 export { DEFAULT_SYMBOLS, type ExtrasOptions, type Place } from "./extras.ts";
 export type { RandomSource } from "./random.ts";
 export { SUBTITLE, TAGLINE } from "./taglines.ts";
 export { CANON } from "./words/canon.ts";
 export { WordPool } from "./words/pool.ts";
-export { planWords, type WordsOptions, type WordsRecipe } from "./words/words.ts";
+export {
+  DEFAULT_WORDS_BITS,
+  DEFAULT_WORDS_SEPARATOR,
+  planWords,
+  type WordsOptions,
+  type WordsRecipe,
+} from "./words/words.ts";
