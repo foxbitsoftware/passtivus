@@ -43,6 +43,13 @@ describe("copyToClipboard", () => {
     expect(copy).not.toThrow("newman");
   });
 
+  it("stops at a tool that gets stuck, and says it may have copied", () => {
+    const stuck = script(`${SAVE}; setTimeout(() => {}, 20_000)`);
+    const other = script(`fs.writeFileSync(process.env.FAKE_CLIPBOARD, "second tool ran")`);
+    expect(() => copyToClipboard("newman", [stuck, other], 1000)).toThrow("may or may not be");
+    expect(readFileSync(file, "utf8")).toBe("newman");
+  });
+
   it("doesn't wait for a tool that keeps running in the background", () => {
     // xclip and wl-copy do this: the parent exits, a child stays to serve the clipboard.
     const linger = `require("node:child_process").spawn(process.execPath,
@@ -59,9 +66,19 @@ describe("clipboardTools", () => {
 
   it("knows each system's own tools", () => {
     expect(commands("darwin")).toEqual(["pbcopy"]);
-    expect(commands("win32")).toEqual(["powershell.exe"]);
     expect(commands("linux")).toEqual(["xclip", "xsel", "wl-copy"]);
     expect(commands("linux", { WAYLAND_DISPLAY: "wayland-0" })[0]).toBe("wl-copy");
+  });
+
+  it("starts PowerShell by its full path, never one from the current folder", () => {
+    const path = "System32\\WindowsPowerShell\\v1.0\\powershell.exe";
+    expect(commands("win32", { SystemRoot: "D:\\Win" })).toEqual([`D:\\Win\\${path}`]);
+    expect(commands("win32")).toEqual([`C:\\Windows\\${path}`]);
+  });
+
+  it("keeps wl-copy's temporary file in the private runtime folder", () => {
+    const env = { WAYLAND_DISPLAY: "wayland-0", XDG_RUNTIME_DIR: "/run/user/1000" };
+    expect(clipboardTools("linux", env)[0]?.env).toEqual({ TMPDIR: "/run/user/1000" });
   });
 
   it("gives pbcopy a UTF-8 locale, or it would garble a · separator", () => {
