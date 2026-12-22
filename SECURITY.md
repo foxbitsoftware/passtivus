@@ -1,0 +1,21 @@
+# Security policy
+
+Passtivus makes passwords, so security bugs matter more here than most places.
+
+## Reporting a vulnerability
+
+Please report it privately: on GitHub, open this repository's **Security** tab and choose **Report a vulnerability**. Don't open a public issue or pull request for it.
+
+Include what you found, how to reproduce it, and what an attacker could do with it. You'll get an acknowledgment, and a fix or a decision, as quickly as a small project allows.
+
+## What counts
+
+- **Randomness:** any bias in how words, lines, digits or symbols are picked, or any use of a non-cryptographic random source.
+- **Strength math:** a strength figure that overstates what an attacker faces (§5 of [PLAN.md](PLAN.md) defines it).
+- **Leaks:** a generated passphrase written anywhere it shouldn't be, such as logs, telemetry, shell history, crash reports, or a clipboard that isn't cleared.
+- **Network:** any network request the documentation doesn't call out as opt-in.
+- **Supply chain:** a dependency or build step that could change what gets generated.
+
+## Supported versions
+
+Only the latest release gets fixes.

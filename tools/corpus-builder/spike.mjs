@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+
 // Corpus spike: measures line pools in The Seinfeld Chronicles transcripts.
 // Exploration code that will seed the real corpus builder (Phase 3).
 //
@@ -7,14 +8,23 @@
 //
 // Writes compact per-length line pools and stats.json to <outDir>, and prints a summary.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { randomInt } from "node:crypto";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
 const [scriptsPath, episodesPath, outDir] = process.argv.slice(2);
 if (!scriptsPath || !episodesPath || !outDir) {
   console.error("usage: spike.mjs <scripts.csv> <episode_info.csv> <outDir>");
+  process.exit(1);
+}
+
+// The pools are real transcript lines, so they must never land where git can pick them up.
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const outFromRoot = relative(repoRoot, resolve(outDir));
+if (!outFromRoot.startsWith("..") && !isAbsolute(outFromRoot)) {
+  console.error(`spike.mjs: ${outDir} is inside the repository. Write the pools outside it.`);
   process.exit(1);
 }
 
@@ -150,7 +160,10 @@ for (const r of rows) {
     for (const w of words) wordFreq.set(w, (wordFreq.get(w) ?? 0) + 1);
     const len = words.length;
     let bucket = buckets.get(len);
-    if (!bucket) buckets.set(len, (bucket = new Map()));
+    if (!bucket) {
+      bucket = new Map();
+      buckets.set(len, bucket);
+    }
     const entry = bucket.get(s);
     if (entry) entry.n++;
     else bucket.set(s, { n: 1, seid, character });
@@ -182,7 +195,12 @@ const allSentences = [...buckets.values()].flatMap((b) => [...b.keys()]);
 const famous = FAMOUS.map((f) => {
   const exact = buckets.get(f.split(" ").length)?.get(f);
   const containing = allSentences.filter((s) => ` ${s} `.includes(` ${f} `)).length;
-  return { line: f, exactSentence: Boolean(exact), saidTimes: exact?.n ?? 0, sentencesContaining: containing };
+  return {
+    line: f,
+    exactSentence: Boolean(exact),
+    saidTimes: exact?.n ?? 0,
+    sentencesContaining: containing,
+  };
 });
 
 // ---------- Pool sizes ----------
@@ -232,7 +250,11 @@ const totalGzip = sizes.reduce((s, x) => s + x.gzip, 0) + gzipSync(metaJson).len
 // ---------- Words-mode estimate (dictionary words, 3-9 letters, said >= 3 times) ----------
 const dictPath = "/usr/share/dict/words";
 const dict = existsSync(dictPath)
-  ? new Set(readFileSync(dictPath, "utf8").split("\n").map((w) => w.trim().toLowerCase()))
+  ? new Set(
+      readFileSync(dictPath, "utf8")
+        .split("\n")
+        .map((w) => w.trim().toLowerCase()),
+    )
   : null;
 const candidates = [...wordFreq].filter(([w, n]) => n >= 3 && /^[a-z]{3,9}$/.test(w));
 const inDict = dict ? candidates.filter(([w]) => dict.has(w)).length : null;
@@ -295,9 +317,13 @@ writeFileSync(join(outDir, "stats.json"), JSON.stringify(report, null, 2));
 
 // ---------- Summary ----------
 const fmt = (n) => n.toLocaleString("en-US");
-console.log(`rows ${fmt(stats.rows)} · sentences ${fmt(stats.sentences)} · dropped (digits) ${fmt(stats.droppedDigits)}`);
+console.log(
+  `rows ${fmt(stats.rows)} · sentences ${fmt(stats.sentences)} · dropped (digits) ${fmt(stats.droppedDigits)}`,
+);
 console.log("len  occurrences  distinct  bits");
 for (const p of pool.filter((p) => p.len <= 12))
-  console.log(`${String(p.len).padStart(3)}  ${fmt(p.total).padStart(11)}  ${fmt(p.distinct).padStart(8)}  ${p.bits.toFixed(1)}`);
+  console.log(
+    `${String(p.len).padStart(3)}  ${fmt(p.total).padStart(11)}  ${fmt(p.distinct).padStart(8)}  ${p.bits.toFixed(1)}`,
+  );
 console.log(`total size ${fmt(totalBytes)} B, gzip ${fmt(totalGzip)} B`);
 console.log(`stats written to ${join(outDir, "stats.json")}`);

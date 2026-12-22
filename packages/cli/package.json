@@ -1,0 +1,21 @@
+{
+  "name": "passtivus",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Passphrases for the rest of us! A passphrase generator about nothing.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "passtivus": "./dist/bin.js"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*"
+  ],
+  "dependencies": {
+    "@passtivus/core": "0.0.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

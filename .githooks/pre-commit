@@ -1,0 +1,16 @@
+#!/bin/sh
+# Runs before every commit. Installed by `npm run setup:hooks`.
+set -eu
+
+# 1. Transcripts, line pools and oversized files.
+node tools/guards/guard.ts --staged
+
+# 2. Secrets.
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --pre-commit --staged --redact --no-banner
+else
+  echo "pre-commit: gitleaks isn't installed, so the local secret scan was skipped (CI still runs it). Install it with: brew install gitleaks" >&2
+fi
+
+# 3. Lint and format exactly what is staged.
+node tools/hooks/lint-staged.ts

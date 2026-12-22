@@ -1,0 +1,33 @@
+{
+  "name": "passtivus-workspace",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A passphrase generator about nothing.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "typecheck": "tsc -b tsconfig.build.json && tsc -p tsconfig.json",
+    "lint": "biome check",
+    "format": "biome check --write",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "guard": "node tools/guards/guard.ts --all",
+    "check": "npm run lint && npm run typecheck && npm test && npm run guard",
+    "setup:hooks": "node tools/hooks/install.ts",
+    "clean": "node tools/clean.ts",
+    "package": "npm run clean && npm run build && npm pack --workspaces --pack-destination ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "24.19.5",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}
