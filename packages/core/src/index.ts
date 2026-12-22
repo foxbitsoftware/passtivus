@@ -12,7 +12,7 @@ export {
   tierFor,
   wholeBits,
 } from "./entropy.ts";
-export { RefusedError, SettingsError, wholeNumber } from "./errors.ts";
+export { type RefusalReason, RefusedError, SettingsError, wholeNumber } from "./errors.ts";
 export { DEFAULT_SYMBOLS, type ExtrasOptions, type Place } from "./extras.ts";
 export {
   DEFAULT_LINE_WORDS,

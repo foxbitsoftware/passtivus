@@ -1,4 +1,11 @@
-import { type Credit, DEFAULT_PHRASE_EXTRAS, hatch, planPhrase, tierFor } from "@passtivus/core";
+import {
+  type Credit,
+  DEFAULT_PHRASE_EXTRAS,
+  hatch,
+  type PhraseRecipe,
+  planPhrase,
+  tierFor,
+} from "@passtivus/core";
 import type { Plan } from "./generate.ts";
 import type { Host } from "./host.ts";
 import { loadPool } from "./lines.ts";
@@ -31,7 +38,7 @@ export function phrasePlan(
       return { passphrase, credits };
     },
     creditLine: (credit) => `${thanks} ${creditText(credit)}`,
-    ...guidance(recipe.strength.bits, options.famous === true, tinsel),
+    ...guidance(recipe, options.famous === true, tinsel),
   };
 }
 
@@ -40,8 +47,12 @@ function creditText({ speaker, title, episode }: Credit): string {
 }
 
 /** What the number means, so nobody has to read the docs to find out (PLAN.md §5). */
-function guidance(bits: number, famous: boolean, tinsel: boolean): Pick<Plan, "goodFor" | "notes"> {
-  const tier = tierFor(bits);
+function guidance(
+  { strength, bare }: PhraseRecipe,
+  famous: boolean,
+  tinsel: boolean,
+): Pick<Plan, "goodFor" | "notes"> {
+  const tier = tierFor(strength.bits);
   if (tier === "refused") return { notes: famous ? [famousNote(tinsel)] : [] };
   const enough = tier === "strong" || tier === "very strong";
   const notes = [
@@ -50,8 +61,9 @@ function guidance(bits: number, famous: boolean, tinsel: boolean): Pick<Plan, "g
       : `That's against someone who knows it's from the show. Others face more work.`,
   ];
   if (!enough) notes.push("For a password manager or disk encryption, use: passtivus words");
-  // Not even everyday logins, for a famous line: it doesn't take a fan to guess those.
-  if (famous) return { notes };
+  // Not even everyday logins, for a famous line or a bare one: those are quotes, and it
+  // doesn't take a fan to guess them.
+  if (famous || bare) return { notes };
   return {
     notes,
     goodFor: enough ? "good for a password manager too" : "good for everyday logins",

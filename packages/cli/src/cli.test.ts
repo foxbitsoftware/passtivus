@@ -175,12 +175,21 @@ describe("phrase", () => {
     const refused = await capture(bare);
     expect(refused).toMatchObject({ code: EXIT.refused, stdout: "" });
     expect(refused.stderr).toContain(
-      "a quote, not a password. Use more digits or symbols, --place random or --lines 2, or --force",
+      "a quote, not a password. Use at least one digit or symbol, or --force to get it anyway.",
     );
     const forced = await capture([...bare, "--force"], piped);
     expect(forced.stderr).toBe(
       "Warning: nothing random was added, so this is a quote, not a password.\n",
     );
+  });
+
+  it("is never called good for anything when bare", async () => {
+    for (const lines of ["2", "5"]) {
+      const bare = ["--lines", lines, "--digits", "0", "--symbols", "0", "--force"];
+      const { stderr } = await capture(bare);
+      expect(stderr).toContain("so this is a quote, not a password.");
+      expect(stderr).not.toContain("good for");
+    }
   });
 
   it("explains itself when this copy has no lines", async () => {
@@ -199,7 +208,9 @@ describe("famous lines", () => {
   it("are refused with the usual extras", async () => {
     const result = await capture(["--famous"]);
     expect(result).toMatchObject({ code: EXIT.refused, stdout: "" });
-    expect(result.stderr).toContain("only 17 bits; the minimum is 20");
+    expect(result.stderr).toContain(
+      "only 17 bits; the minimum is 20. Use more digits or symbols, --place random or --lines 2, or",
+    );
   });
 
   it("come with a warning, and no word of what they're good for", async () => {
@@ -311,12 +322,24 @@ describe("check", () => {
     expect((await check("boscoo")).stdout).not.toContain("George");
   });
 
-  it("refuses a password on the command line, without repeating it", async () => {
+  it.each([
+    [["check", "hunter2"]],
+    [["check", "--hunter2"]],
+    [["airing", "-hunter2"]], // -h is an option, and -u isn't
+    [["check", "-secret"]], // the same as --sep ecret
+    [["check", "--json=hunter2"]],
+    [["--hunter2", "check"]],
+    [["check", "--", "-hunter2"]],
+  ])("refuses a password on the command line, without repeating it: %j", async (argv) => {
     const readPassword = () => Promise.reject(new Error("shouldn't ask"));
-    const result = await capture(["check", "hunter2"], { readPassword });
-    expect(result).toMatchObject({ code: EXIT.error, stdout: "" });
-    expect(result.stderr).toContain("shell's history");
-    expect(result.stderr).not.toContain("hunter2");
+    expect(await capture(argv, { readPassword })).toMatchObject({
+      code: EXIT.error,
+      stdout: "",
+      stderr:
+        `passtivus: "${argv.find((arg) => /^(check|airing)$/.test(arg))}" asks for the password ` +
+        "itself. One typed as part of a command is saved in your shell's history, so clear it " +
+        "from there. For options, try --help.\n",
+    });
   });
 
   it("stops quietly when cancelled", async () => {

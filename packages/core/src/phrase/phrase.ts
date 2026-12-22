@@ -86,6 +86,7 @@ export function planPhrase(options: PhraseOptions): PhraseRecipe {
     throw new RefusedError(
       "A line with no random digit or symbol is a quote, not a password",
       strength,
+      "bare",
     );
   }
 

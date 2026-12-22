@@ -42,6 +42,8 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
   try {
     ({ values: options, positionals } = parseOptions(argv));
   } catch (error) {
+    const check = argv.find((arg) => COMMANDS.get(arg) === "check");
+    if (check !== undefined) return passwordTyped(check, outside);
     // Node's advice after an unknown option is about arguments we don't take. Some of
     // its other messages end in a period already.
     const [message = ""] = (error as Error).message.split(/\. To specify a positional|\.$/);
@@ -63,14 +65,9 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
   const [typed = "phrase", extra] = positionals;
   const command = COMMANDS.get(typed);
   if (command === undefined) return unknownCommand(typed, tinsel, host);
-  if (extra !== undefined && command === "check") {
-    // Without repeating it: what follows is probably the password.
-    return fail(
-      `"${typed}" asks for the password itself. One typed as part of a command is saved in ` +
-        "your shell's history, so clear it from there",
-      host,
-    );
-  }
+  // It takes no option with a value, so "-secret" isn't one, though it reads as --sep.
+  const hasValue = Object.values(options).some((value) => typeof value === "string");
+  if (command === "check" && (extra !== undefined || hasValue)) return passwordTyped(typed, host);
   if (extra !== undefined) {
     return fail(`"${typed}" doesn't take arguments, but got "${extra}". Try --help.`, host);
   }
@@ -106,13 +103,22 @@ function fail(message: string, host: Host): ExitCode {
   return EXIT.error;
 }
 
+/** What follows `check` is probably the password, so this never repeats any of it. */
+function passwordTyped(command: string, host: Host): ExitCode {
+  return fail(
+    `"${command}" asks for the password itself. One typed as part of a command is saved in ` +
+      "your shell's history, so clear it from there. For options, try --help.",
+    host,
+  );
+}
+
 function refuse(error: RefusedError, command: Command, tinsel: boolean, host: Host): ExitCode {
   for (const line of hatch({ type: "refused" }, { tinsel })) {
     host.stderr(`${host.style("red", line)}\n`);
   }
-  host.stderr(
-    `passtivus: ${error.message}. Use ${STRONGER[command]}, or --force to get it anyway.\n`,
-  );
+  // More lines don't help a bare one, and there's nothing yet to put at random spots.
+  const instead = error.reason === "bare" ? "at least one digit or symbol" : STRONGER[command];
+  host.stderr(`passtivus: ${error.message}. Use ${instead}, or --force to get it anyway.\n`);
   return EXIT.refused;
 }
 

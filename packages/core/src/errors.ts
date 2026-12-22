@@ -5,6 +5,9 @@ export class SettingsError extends Error {
   override readonly name = "SettingsError";
 }
 
+/** Too few bits, or a line with nothing random added, however many bits that has. */
+export type RefusalReason = "too weak" | "bare";
+
 /**
  * The settings are valid, but the result would be too weak to hand out without
  * `force`. The CLI exits with 2.
@@ -12,10 +15,12 @@ export class SettingsError extends Error {
 export class RefusedError extends Error {
   override readonly name = "RefusedError";
   readonly strength: Strength;
+  readonly reason: RefusalReason;
 
-  constructor(message: string, strength: Strength) {
+  constructor(message: string, strength: Strength, reason: RefusalReason = "too weak") {
     super(message);
     this.strength = strength;
+    this.reason = reason;
   }
 }
 
