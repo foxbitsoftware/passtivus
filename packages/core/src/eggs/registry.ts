@@ -22,6 +22,10 @@ export type EggEvent =
   | { readonly type: "regift" }
   /** A line that everyone quotes, attackers included. */
   | { readonly type: "famous" }
+  /** The list of what's wrong with a password. */
+  | { readonly type: "grievances" }
+  /** Someone typed George's bank code. The one egg that knows what was typed. */
+  | { readonly type: "bosco" }
   | { readonly type: "festivus" }
   /** A mistyped command, close enough to a real one to suggest it. */
   | { readonly type: "mistyped" };
@@ -111,6 +115,16 @@ export const EGGS: readonly Egg[] = [
     id: "everybody-knows",
     trigger: "a famous line",
     react: on("famous", "That's a famous line. Attackers know it too."),
+  },
+  {
+    id: "airing-of-grievances",
+    trigger: "what's wrong with a password, in the check command",
+    react: on("grievances", "The Airing of Grievances"),
+  },
+  {
+    id: "bosco",
+    trigger: "checking the password bosco",
+    react: on("bosco", "Everyone knows your code is Bosco, George."),
   },
   {
     id: "moops",

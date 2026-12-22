@@ -1,10 +1,12 @@
 import { hatch, RefusedError, SettingsError } from "@passtivus/core";
+import { check } from "./check.ts";
 import { ClipboardError } from "./clipboard.ts";
 import { generate } from "./generate.ts";
 import { helpText } from "./help.ts";
 import type { Host } from "./host.ts";
 import { NoLinesError } from "./lines.ts";
 import { type Command, checkOptionsFor, type Options, parseOptions } from "./options.ts";
+import { CancelledError } from "./password.ts";
 import { phrasePlan } from "./phrase.ts";
 import { suggest } from "./suggest.ts";
 import { wordsPlan } from "./words.ts";
@@ -19,11 +21,13 @@ const COMMANDS: ReadonlyMap<string, Command> = new Map([
   ["regift", "phrase"],
   ["words", "words"],
   ["gen", "words"],
+  ["check", "check"],
+  ["airing", "check"],
   ["festivus", "festivus"],
 ]);
 
 /** Mistakes and missing pieces that a message can explain. Anything else is a bug. */
-const EXPECTED = [SettingsError, ClipboardError, NoLinesError];
+const EXPECTED = [SettingsError, ClipboardError, NoLinesError, CancelledError];
 
 /** How to get past a refusal, besides --force. */
 const STRONGER: Partial<Record<Command, string>> = {
@@ -59,6 +63,14 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
   const [typed = "phrase", extra] = positionals;
   const command = COMMANDS.get(typed);
   if (command === undefined) return unknownCommand(typed, tinsel, host);
+  if (extra !== undefined && command === "check") {
+    // Without repeating it: what follows is probably the password.
+    return fail(
+      `"${typed}" asks for the password itself. One typed as part of a command is saved in ` +
+        "your shell's history, so clear it from there",
+      host,
+    );
+  }
   if (extra !== undefined) {
     return fail(`"${typed}" doesn't take arguments, but got "${extra}". Try --help.`, host);
   }
@@ -72,6 +84,9 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
       }
       case "words":
         generate(wordsPlan(options), options, tinsel, host);
+        break;
+      case "check":
+        await check(options, tinsel, host);
         break;
       case "festivus":
         // Asked for by name, so it shows even with --no-tinsel. The pole has none anyway.

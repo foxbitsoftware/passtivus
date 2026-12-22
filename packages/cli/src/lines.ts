@@ -10,6 +10,7 @@ import {
   readLines,
   SettingsError,
 } from "@passtivus/core";
+import type { KnownLines } from "@passtivus/estimate";
 import type { Host } from "./host.ts";
 import type { Options } from "./options.ts";
 
@@ -49,6 +50,20 @@ export function loadPool(options: Options, host: Host): LinePool {
   const [shortest, longest] = parseLength(options.length ?? String(DEFAULT_LINE_WORDS));
   const lengths = Array.from({ length: longest - shortest + 1 }, (_, i) => String(shortest + i));
   return new LinePool("line", loadLines(lengths, host));
+}
+
+/** Loads every line there is, for `check`, or nothing if this copy has none. */
+export function loadKnownLines(host: Host): KnownLines | undefined {
+  try {
+    const pools = [];
+    for (let length = MIN_LINE_WORDS; length <= MAX_LINE_WORDS; length++) {
+      pools.push(new LinePool("line", loadLines([String(length)], host)));
+    }
+    return { famous: new LinePool("famous line", loadLines(["famous"], host)), pools };
+  } catch (error) {
+    if (error instanceof NoLinesError) return undefined;
+    throw error;
+  }
 }
 
 function loadLines(names: readonly string[], host: Host): Line[] {

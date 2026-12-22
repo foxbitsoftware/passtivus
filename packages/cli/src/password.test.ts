@@ -1,0 +1,81 @@
+import { PassThrough } from "node:stream";
+import { describe, expect, it } from "vitest";
+import { CancelledError, readPassword } from "./password.ts";
+
+function streams(isTTY: boolean) {
+  const input = Object.assign(new PassThrough(), { isTTY });
+  const output = new PassThrough();
+  let shown = "";
+  output.on("data", (chunk) => {
+    shown += chunk;
+  });
+  return { input, output, shown: () => shown };
+}
+
+/** What a person types, one key at a time, as a terminal sends it. */
+async function typing(...keys: string[]) {
+  const { input, output, shown } = streams(true);
+  const password = readPassword("Password: ", input, output);
+  for (const key of keys) input.write(key);
+  return { password: await password, shown: shown() };
+}
+
+describe("a typed password", () => {
+  it("is read without showing any of it", async () => {
+    expect(await typing(..."babka", "\r")).toEqual({ password: "babka", shown: "Password: \n" });
+  });
+
+  it("can be corrected, pasted and accented", async () => {
+    expect((await typing(..."babks", "\x7f", "a\r")).password).toBe("babka");
+    expect((await typing("cinnamon babka\r")).password).toBe("cinnamon babka");
+    expect((await typing("bäbka\r")).password).toBe("bäbka");
+  });
+
+  it("keeps spaces, even at the ends", async () => {
+    expect((await typing(" babka \r")).password).toBe(" babka ");
+  });
+
+  it.each([
+    ["Ctrl+C", "\x03"],
+    ["Ctrl+D", "\x04"],
+  ])("can be cancelled with %s", async (_, key) => {
+    await expect(typing(key)).rejects.toThrow(CancelledError);
+  });
+
+  it("can't be empty", async () => {
+    await expect(typing("\r")).rejects.toThrow("no password to check");
+  });
+});
+
+describe("a piped password", () => {
+  const piping = async (...chunks: (string | Uint8Array)[]) => {
+    const { input, output, shown } = streams(false);
+    const password = readPassword("Password: ", input, output);
+    for (const chunk of chunks) input.write(chunk);
+    input.end();
+    return { password: await password, shown: shown() };
+  };
+
+  it("is read whole, without asking for it", async () => {
+    expect(await piping("bab", "ka")).toEqual({ password: "babka", shown: "" });
+  });
+
+  it.each(["babka\n", "babka\r\n", "\uFEFFbabka"])(
+    "leaves out what tools add to it: %j",
+    async (text) => {
+      expect((await piping(text)).password).toBe("babka");
+    },
+  );
+
+  it("survives a character split between two chunks", async () => {
+    const bytes = new TextEncoder().encode("bäbka");
+    expect((await piping(bytes.slice(0, 2), bytes.slice(2))).password).toBe("bäbka");
+  });
+
+  it("must be exactly one", async () => {
+    await expect(piping("babka\npez\n")).rejects.toThrow("one password at a time");
+    await expect(piping("babka\n\n")).rejects.toThrow("one password at a time");
+    await expect(piping("\n")).rejects.toThrow("no password to check");
+    await expect(piping()).rejects.toThrow("no password to check");
+  });
+});

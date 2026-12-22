@@ -2,7 +2,7 @@ import { hatch, type Strength, type Tier, tierFor, wholeBits } from "@passtivus/
 import type { Made, Plan } from "./generate.ts";
 import type { Host, Style } from "./host.ts";
 
-const TIER_STYLES: Record<Tier, Style> = {
+export const TIER_STYLES: Record<Tier, Style> = {
   refused: "red",
   weak: "yellow",
   fair: "cyan",

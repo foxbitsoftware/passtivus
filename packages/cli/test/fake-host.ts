@@ -38,6 +38,7 @@ export function fakeHost(overrides: Partial<Host> = {}) {
       seen.copied.push(text);
     },
     lineFile: fakeLineFile,
+    readPassword: async () => "kX9#vQ2$mL7p",
     ...overrides,
   };
   return { host, seen };

@@ -24,6 +24,9 @@ Usage
                                 and a symbol (same as: passtivus phrase)
   passtivus words [options]     random words from the show, for more strength
                                 (alias: gen)
+  passtivus check               estimate how strong a password is; asks for one
+                                without showing it, or reads it from a pipe
+                                (alias: airing)
   passtivus festivus            the pole
 
   "passtivus regift" is "passtivus phrase" with another credit line.
@@ -58,7 +61,8 @@ Output
                           "${DEFAULT_WORDS_SEPARATOR}" in words); with "", every word is capitalized
       --copy              copy to the clipboard instead of printing; leaves out
                           the credit too, since it gives most of a line away
-      --json              print JSON, including the strength and credits
+      --json              print JSON, with the strength and credits; check has
+                          it too
       --explain           show what each part adds to the strength
                           (alias: --feats-of-strength)
       --no-tinsel         no color, banner or jokes${aside.join("")}

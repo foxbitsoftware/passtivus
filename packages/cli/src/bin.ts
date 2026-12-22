@@ -4,6 +4,7 @@ import { styleText } from "node:util";
 import { run } from "./cli.ts";
 import { copyToClipboard } from "./clipboard.ts";
 import { readLineFile } from "./lines.ts";
+import { readPassword } from "./password.ts";
 import { exitOnBrokenPipe } from "./pipe.ts";
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
@@ -25,4 +26,5 @@ process.exitCode = await run(process.argv.slice(2), {
   style: (style, text) => styleText(style, text, { stream: process.stderr }),
   copy: (text) => copyToClipboard(text),
   lineFile: readLineFile,
+  readPassword: (prompt) => readPassword(prompt, process.stdin, process.stderr),
 });

@@ -51,17 +51,22 @@ function check(folder: string): string {
     for (const { path } of files) assert.match(path, ALLOWED, `${name} would ship ${path}`);
   }
 
-  // Offline, because core isn't on npm: both tarballs have to go in together.
+  // Offline, so that npm can't look for our own packages in its registry, where anyone
+  // could have published something under their names. What we depend on has to be packed
+  // as well, then: the same files that `npm ci` checked against the lockfile.
+  npm(["pack", ...dependencies(), "--pack-destination", packed]);
   const tarballs = readdirSync(packed).map((file) => join(packed, file));
   npm(["install", "--global", "--offline", "--prefix", prefix, ...tarballs]);
 
   const { version } = JSON.parse(readFileSync(join(root, "packages/cli/package.json"), "utf8")) as {
     version: string;
   };
-  const passtivus = (...args: string[]) => {
+  const passtivus = (...args: string[]) => passtivusWith("", ...args);
+  const passtivusWith = (input: string, ...args: string[]) => {
     const { status, stdout, stderr, error } = spawnSync(join(prefix, "bin/passtivus"), args, {
       cwd: folder, // so nothing resolves from the repository
       encoding: "utf8",
+      input,
     });
     if (error) throw error;
     return { status, stdout, stderr };
@@ -92,7 +97,25 @@ function check(folder: string): string {
   assert.equal(phrase.status, 0, phrase.stderr);
   assert.match(phrase.stdout, /^[a-z]+( [a-z]+){4} \d\d[^\w\s]\n$/);
   assert.equal(phrase.stderr, "");
+
+  const check = passtivusWith(phrase.stdout, "check", "--json");
+  assert.equal(check.status, 0, check.stderr);
+  const { grievances } = JSON.parse(check.stdout) as { grievances: { kind: string }[] };
+  assert(
+    grievances.some(({ kind }) => kind === "line"),
+    "check didn't recognize a line that phrase had just made",
+  );
   return version;
+}
+
+/** The folders of every package that gets installed along with ours. */
+function dependencies(): string[] {
+  const { packages } = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8")) as {
+    packages: Record<string, { dev?: boolean; link?: boolean }>;
+  };
+  return Object.entries(packages)
+    .filter(([path, { dev, link }]) => path.startsWith("node_modules/") && !dev && !link)
+    .map(([path]) => `./${path}`);
 }
 
 /** CI has no transcripts, so it tries phrase mode on lines like "abca z z z z". */

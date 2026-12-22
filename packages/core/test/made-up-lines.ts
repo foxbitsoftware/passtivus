@@ -22,6 +22,6 @@ export const FIVE_WORDS = [
 export function numberedLines(count: number, words: number): string[] {
   const spell = (n: number) => [...String(n)].map((digit) => "abcdefghij"[Number(digit)]).join("");
   return Array.from({ length: count }, (_, i) =>
-    [spell(i), ...Array(words - 1).fill("z")].join(" "),
+    [spell(i), ...Array(words - 1).fill("zz")].join(" "),
   );
 }

@@ -20,6 +20,7 @@ import { ClipboardError } from "./clipboard.ts";
 import type { Host } from "./host.ts";
 import { NoLinesError } from "./lines.ts";
 import { OPTIONS } from "./options.ts";
+import { CancelledError } from "./password.ts";
 
 async function capture(argv: string[], overrides: Partial<Host> = {}) {
   const { host, seen } = fakeHost(overrides);
@@ -60,7 +61,7 @@ describe("phrase", () => {
     const [credit] = credits;
     expect(result.code).toBe(EXIT.ok);
     expect(result.stdout).toBe(`${passphrase}\n`);
-    expect(passphrase).toMatch(/^[a-z]+( z){4} \d\d[^\w\s]$/);
+    expect(passphrase).toMatch(/^[a-z]+( zz){4} \d\d[^\w\s]$/);
     expect(result.stderr).toContain(
       `<dim>  — ${credit?.speaker}, "${credit?.title}" (${credit?.episode})</dim>\n`,
     );
@@ -224,6 +225,107 @@ describe("regift", () => {
 
   it("says it plainly without tinsel", async () => {
     expect((await capture(["regift", "--no-tinsel"])).stderr).toContain("  Said by ");
+  });
+});
+
+describe("check", () => {
+  const check = (password: string, argv: string[] = [], overrides: Partial<Host> = {}) =>
+    capture(["check", ...argv], { readPassword: async () => password, ...overrides });
+
+  it("says how strong a password looks and what's wrong with it, on stdout", async () => {
+    const result = await check("letmein");
+    expect(result.code).toBe(EXIT.ok);
+    expect(result.stdout).toMatch(/^About 4 bits · <red>too weak<\/red>\n/);
+    expect(result.stdout).toContain("<cyan>The Airing of Grievances</cyan>\n  - It's a common");
+    expect(result.stdout).toContain("  - It's short.");
+    expect(result.stdout).toContain("This is an estimate.");
+    expect(result.stdout).toContain("For a stronger one, use: passtivus words\n");
+    expect(result.stderr).toBe("\n");
+  });
+
+  it("answers to airing as well", async () => {
+    expect(await capture(["airing"])).toEqual(await capture(["check"]));
+  });
+
+  it("recognizes what Passtivus made, at its real strength", async () => {
+    const phrase = await check(expectedPhrase().trim());
+    expect(phrase.stdout).toContain("About 22 bits · <yellow>Shrinkage (weak)</yellow>");
+    expect(phrase.stdout).toContain("a line from the show");
+    const famous = await check(
+      expectedPhrase({ pool: pool("famous line", "famous"), force: true }).trim(),
+    );
+    expect(famous.stdout).toContain("a famous line from the show");
+    // 72 if none of them happens to be a canon word, and 3 less for each one that is.
+    const words = expectedWords().trim();
+    const canon = words.split("-").filter((word) => CANON.words.includes(word)).length;
+    expect((await check(words)).stdout).toContain(`About ${72 - 3 * canon} bits`);
+  });
+
+  it("never repeats the password", async () => {
+    for (const password of ["letmein", "kX9#vQ2$mL7p", "nobody irons a wetsuit twice"]) {
+      for (const argv of [[], ["--json"], ["--no-tinsel"]]) {
+        const { stdout, stderr } = await check(password, argv);
+        expect(stdout + stderr).not.toContain(password);
+      }
+    }
+  });
+
+  it("says what a random password would be worth", async () => {
+    const { stdout } = await check("kX9#vQ2$mL7p");
+    expect(stdout).toContain("About 39 bits");
+    expect(stdout).toContain("If a password generator picked every character, it's about 78 bits.");
+    expect(stdout).not.toContain("For a stronger one");
+  });
+
+  it("prints JSON on request", async () => {
+    const result = await check("letmein", ["--json"], piped);
+    expect(result.stderr).toBe("");
+    expect(JSON.parse(result.stdout)).toEqual({
+      mode: "check",
+      estimate: true,
+      bits: 4,
+      tier: "refused",
+      grievances: [
+        { kind: "common", text: expect.any(String) },
+        { kind: "short", text: expect.any(String) },
+      ],
+      linesKnown: true,
+    });
+  });
+
+  it("still works in a copy without lines, and says so", async () => {
+    const lineFile = () => {
+      throw new NoLinesError();
+    };
+    const result = await check("letmein", [], { lineFile });
+    expect(result.code).toBe(EXIT.ok);
+    expect(result.stdout).toContain("built without the lines from the show");
+    expect(JSON.parse((await check("letmein", ["--json"], { lineFile })).stdout)).toMatchObject({
+      linesKnown: false,
+    });
+  });
+
+  it("knows George's code", async () => {
+    expect((await check("Bosco")).stdout).toMatch(/^Everyone knows your code is Bosco, George\.\n/);
+    expect((await check("Bosco", ["--no-tinsel"])).stdout).not.toContain("George");
+    expect((await check("boscoo")).stdout).not.toContain("George");
+  });
+
+  it("refuses a password on the command line, without repeating it", async () => {
+    const readPassword = () => Promise.reject(new Error("shouldn't ask"));
+    const result = await capture(["check", "hunter2"], { readPassword });
+    expect(result).toMatchObject({ code: EXIT.error, stdout: "" });
+    expect(result.stderr).toContain("shell's history");
+    expect(result.stderr).not.toContain("hunter2");
+  });
+
+  it("stops quietly when cancelled", async () => {
+    const readPassword = () => Promise.reject(new CancelledError());
+    expect(await capture(["check"], { readPassword })).toMatchObject({
+      code: EXIT.error,
+      stdout: "",
+      stderr: "passtivus: cancelled\n",
+    });
   });
 });
 
@@ -438,6 +540,7 @@ describe("tinsel", () => {
       { type: "copied" },
       { type: "regift" },
       { type: "famous" },
+      { type: "grievances" },
       { type: "mistyped" },
     ];
     return EGGS.flatMap((egg) => events.flatMap((event) => egg.react(event) ?? []));
@@ -450,6 +553,7 @@ describe("tinsel", () => {
     ["words", "--explain"],
     ["words", "--copy"],
     ["words", "-w", "1"],
+    ["check"],
     ["wrods"],
     ["--help"],
   ];
@@ -483,7 +587,8 @@ describe("tinsel", () => {
   });
 
   it("changes neither the passphrase nor the exit code", async () => {
-    for (const argv of commands.filter((argv) => argv[0] !== "--help")) {
+    // These two are jokes and text, with no passphrase.
+    for (const argv of commands.filter(([name]) => name !== "--help" && name !== "check")) {
       const plain = await capture([...argv, "--no-tinsel"], { now: FESTIVUS });
       const festive = await capture(argv, { now: FESTIVUS });
       expect([plain.stdout, plain.code]).toEqual([festive.stdout, festive.code]);
@@ -568,6 +673,8 @@ describe("mistakes", () => {
     [["words", "--length", "5"], '--length only works with "passtivus phrase"'],
     [["gen", "--famous"], '--famous only works with "passtivus phrase"'],
     [["festivus", "--count", "2"], `"festivus" doesn't take --count`],
+    [["check", "--copy"], `"check" doesn't take --copy`],
+    [["check", "--famous"], '--famous only works with "passtivus phrase"'],
   ])("rejects %j as an error, with no output", async (argv, message) => {
     const result = await capture(argv);
     expect(result).toMatchObject({ code: EXIT.error, stdout: "", copied: [] });

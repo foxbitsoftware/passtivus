@@ -19,6 +19,8 @@ const EVENTS: EggEvent[] = [
   { type: "copied" },
   { type: "regift" },
   { type: "famous" },
+  { type: "grievances" },
+  { type: "bosco" },
   { type: "festivus" },
   { type: "mistyped" },
 ];
@@ -26,7 +28,9 @@ const EVENTS: EggEvent[] = [
 describe("egg registry", () => {
   it("has every egg planned so far", () => {
     expect(EGGS.map((egg) => egg.id).sort()).toEqual([
+      "airing-of-grievances",
       "banner",
+      "bosco",
       "everybody-knows",
       "feats-of-strength",
       "festivus-day",
