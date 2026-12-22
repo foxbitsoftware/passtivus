@@ -102,7 +102,7 @@ describe("lines from the show", () => {
     expect(kinds("ban every spoon 47!")).toEqual(["famous-line"]);
   });
 
-  it("are found among other letters, or when short but all there is", () => {
+  it("are found among other letters, but short ones only as whole words", () => {
     expect(kinds("xxnobodyironsawetsuittwicexx")).toEqual(["line"]);
     expect(estimate("xxnobodyironsawetsuittwicexx").bits).toBeCloseTo(12 + 4 * Math.log2(10), 5);
     const tiny = createEstimator({
@@ -110,6 +110,7 @@ describe("lines from the show", () => {
       pools: [new LinePool("line", madeUpLines("ban it", "ban me"))],
     });
     expect(kinds("ban it 47!", tiny)).toContain("line");
+    expect(tiny("ban it ban me").bits).toBe(2);
     expect(kinds("urban items 47!", tiny)).not.toContain("line");
   });
 
@@ -127,6 +128,7 @@ describe("what Passtivus makes", () => {
     [{ separator: "" }],
     [{ separator: "", place: "random" }],
     [{ separator: "-", caps: 2 }],
+    [{ separator: "-", place: "random", digits: 3 }],
     [{ lines: 2 }],
   ] as const)("is never overrated: phrases with %j", (options) => {
     const recipe = planPhrase({ pool: LINES, ...options });
@@ -138,18 +140,21 @@ describe("what Passtivus makes", () => {
     }
   });
 
-  it.each([[{}], [{ separator: "" }], [{ digits: 2, symbols: 1 }], [{ canon: 3 }]])(
-    "is never overrated: words with %j",
-    (options) => {
-      const recipe = planWords(options);
-      const random = seeded(47);
-      const estimates = Array.from({ length: 100 }, () => estimate(recipe.generate(random)).bits);
-      expect(Math.max(...estimates)).toBeLessThanOrEqual(recipe.strength.bits + 0.01);
-      // A canon word counts as 9 bits, even if it came from the list where it's worth 12.
-      const typical = estimates.sort((a, b) => a - b)[50];
-      expect(typical).toBeGreaterThan(recipe.strength.bits - 7);
-    },
-  );
+  it.each([
+    [{}],
+    [{ separator: "" }],
+    [{ digits: 2, symbols: 1, place: "random" }],
+    [{ canon: 3 }],
+  ] as const)("is never overrated: words with %j", (options) => {
+    const recipe = planWords(options);
+    const random = seeded(47);
+    const estimates = Array.from({ length: 100 }, () => estimate(recipe.generate(random)).bits);
+    expect(Math.max(...estimates)).toBeLessThanOrEqual(recipe.strength.bits + 0.01);
+    // It can fall short, by not counting random spots, or by counting a word as canon when
+    // it came from the bigger list. But not by much.
+    const typical = estimates.sort((a, b) => a - b)[50];
+    expect(typical).toBeGreaterThan(recipe.strength.bits * 0.85);
+  });
 });
 
 it("never quotes the password", () => {

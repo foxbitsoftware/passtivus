@@ -118,9 +118,9 @@ function read(text: string, finder: LineFinder | undefined) {
     kinds.push(kind);
     return true;
   };
-  const found = finder?.find(words.join(""), CHARACTER_BITS);
+  const found = finder?.find(words, CHARACTER_BITS);
   const isLine = found && lower(found.bits, found.famous ? "famous-line" : "line");
-  if (!(isLine && found.nothingElse) && readsLikeSentence(words)) {
+  if (!(isLine && found.lettersLeft === 0) && readsLikeSentence(words)) {
     lower(SENTENCE_BITS * Math.ceil(words.length / SENTENCE_WORDS), "sentence");
   }
   if (words.length === 1 && isWord(words[0] as string) && rest < WORD_BITS) kinds.push("one-word");
@@ -156,10 +156,20 @@ function wordBits(word: string): number {
 /** What's left without the letters and whatever separates the words. */
 function restBits(text: string): number {
   const rest = text.replace(/[\p{L}\s'’]/gu, "");
-  const between: string[] = text.match(/(?<=\p{L})[^\p{L}\s](?=\p{L})/gu) ?? [];
-  const separator = between.find((char, i) => between.indexOf(char) !== i);
+  const separator = separatorOf(text);
   const extras = separator === undefined ? rest : rest.replaceAll(separator, "");
   return extras === "" ? 0 : toBits(zxcvbn.check(extras).guessesLog10);
+}
+
+/** The symbol there's most of between the first letter and the last, if it's there twice. */
+function separatorOf(text: string): string | undefined {
+  const [inside = ""] = /\p{L}.*\p{L}/su.exec(text) ?? [];
+  const counts = new Map<string, number>();
+  for (const symbol of inside.match(/[^\p{L}\p{N}\s'’]/gu) ?? []) {
+    counts.set(symbol, (counts.get(symbol) ?? 0) + 1);
+  }
+  const [[symbol, count] = ["", 0]] = [...counts].sort(([, a], [, b]) => b - a);
+  return count >= 2 ? symbol : undefined;
 }
 
 function toBits(guessesLog10: number): number {

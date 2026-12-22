@@ -3,8 +3,8 @@
 import type { LinePool } from "@passtivus/core";
 
 /**
- * Shorter lines turn up by accident, inside other words, so they only count when they are
- * all there is. No famous line is shorter.
+ * Shorter lines turn up by accident, inside other words, so they only count if they start
+ * and end where words do. No famous line is shorter.
  */
 const FEWEST_LETTERS = 7;
 
@@ -19,8 +19,8 @@ export interface FoundLines {
   readonly bits: number;
   readonly lines: number;
   readonly famous: boolean;
-  /** Whether there's nothing but lines, so `bits` is the last word on these letters. */
-  readonly nothingElse: boolean;
+  /** How many letters aren't in any line. */
+  readonly lettersLeft: number;
 }
 
 interface Entry {
@@ -45,15 +45,26 @@ export class LineFinder {
     }
   }
 
-  /** The cheapest way to make these letters out of lines and single letters. */
-  find(letters: string, letterBits: number): FoundLines | undefined {
-    const best: FoundLines[] = [{ bits: 0, lines: 0, famous: false, nothingElse: true }];
+  /** The cheapest way to make these words out of lines and single letters. */
+  find(words: readonly string[], letterBits: number): FoundLines | undefined {
+    const letters = words.join("");
+    const edges = new Set([0]);
+    let edge = 0;
+    for (const word of words) {
+      edge += word.length;
+      edges.add(edge);
+    }
+
+    const best: FoundLines[] = [{ bits: 0, lines: 0, famous: false, lettersLeft: 0 }];
     for (let end = 1; end <= letters.length; end++) {
       const before = best[end - 1] as FoundLines;
-      let cheapest: FoundLines = { ...before, bits: before.bits + letterBits, nothingElse: false };
+      let cheapest: FoundLines = {
+        ...before,
+        bits: before.bits + letterBits,
+        lettersLeft: before.lettersLeft + 1,
+      };
       for (let start = Math.max(0, end - this.#longest); start < end; start++) {
-        const all = start === 0 && end === letters.length;
-        if (end - start < FEWEST_LETTERS && !all) break; // and so is every later start
+        if (end - start < FEWEST_LETTERS && !(edges.has(start) && edges.has(end))) continue;
         const line = this.#byLetters.get(letters.slice(start, end));
         const rest = best[start] as FoundLines;
         if (line === undefined || rest.bits + line.bits >= cheapest.bits) continue;
@@ -61,7 +72,7 @@ export class LineFinder {
           bits: rest.bits + line.bits,
           lines: rest.lines + 1,
           famous: rest.famous || line.famous,
-          nothingElse: rest.nothingElse,
+          lettersLeft: rest.lettersLeft,
         };
       }
       best.push(cheapest);
