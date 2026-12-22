@@ -20,6 +20,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { MAX_LINE_WORDS, MIN_LINE_WORDS } from "../../packages/core/src/index.ts";
 
 const MIN_BITS = 70;
 /** All a package may contain. npm adds the README and license if there are any. */
@@ -118,16 +119,29 @@ function dependencies(): string[] {
     .map(([path]) => `./${path}`);
 }
 
-/** CI has no transcripts, so it tries phrase mode on lines like "abca z z z z". */
+/**
+ * CI has no transcripts, so it tries phrase mode on lines like "abca irons a wetsuit twice".
+ * Every file is there, as in a real build, or `check` would take the set for missing.
+ */
 function writeMadeUpLines(folder: string): void {
   const spell = (n: number) => [...String(n)].map((digit) => "abcdefghij"[Number(digit)]).join("");
-  const fives = Array.from({ length: 4096 }, (_, i) => [`${spell(i)} z z z z`, 0, 0, 1]);
+  const rest = "irons a wetsuit twice while my parrot whistles opera very loudly".split(" ");
+  const write = (name: string, contents: unknown) =>
+    writeFileSync(join(folder, `${name}.json`), JSON.stringify(contents));
+  const lines = (count: number, words: number) =>
+    Array.from({ length: count }, (_, i) => [
+      [spell(i), ...rest.slice(0, words - 1)].join(" "),
+      0,
+      0,
+      1,
+    ]);
+
   mkdirSync(folder);
-  writeFileSync(join(folder, "5.json"), JSON.stringify(fives));
-  writeFileSync(
-    join(folder, "credits.json"),
-    JSON.stringify({ episodes: [["S99E01", "The Wetsuit"]], characters: ["Nobody"] }),
-  );
+  for (let words = MIN_LINE_WORDS; words <= MAX_LINE_WORDS; words++) {
+    write(String(words), lines(4096, words));
+  }
+  write("famous", [["that sandwich hired an agent", 0, 0, 1]]);
+  write("credits", { episodes: [["S99E01", "The Wetsuit"]], characters: ["Nobody"] });
 }
 
 function npm(args: string[]): string {
