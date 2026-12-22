@@ -1,0 +1,266 @@
+# Famous lines: quotes that are in public lists, so an attacker would try them early.
+# They get a pool of their own (--famous), and stay out of the default pools, along with
+# any longer line that contains one.
+#
+# These are pointers into the pinned transcripts, not the lines themselves:
+#
+#   row:first word+how many words   check   episode   what it's about
+#
+# To add one, look it up: npm run corpus:find -- some words from the line
+# There are exactly 256, for 8 bits each. To change one, swap it for another.
+1:0+11       8df8c9d6  S01E00  shirt button, the verdict
+1:11+12      f6fa4cdd  S01E00  shirt button placement
+69:0+6       ef24049a  S01E00  reading a visitor's signals
+416:0+5      c8ff2512  S01E01  Art Vandelay's trade
+424:0+5      3b6982a2  S01E01  George's made-up job, claimed
+909:0+7      81a65849  S01E03  breaking up with a friend
+1401:0+8     21417123  S02E01  books after a breakup
+1640:8+8     916e111f  S02E02  the pony remark
+1652:72+6    6c23893e  S02E02  leaving the ponies behind
+1681:19+4    b28d4a5e  S02E02  Kramer's furniture plan
+1682:0+5     bb1a5ffc  S02E02  Kramer's furniture plan, dropped
+1886:0+8     1cf8a778  S02E03  a tune George can't shake
+2011:0+4     b5c14608  S02E03  Elaine's father on singing
+2112:0+4     d209b8a1  S02E04  a commercial that annoys the date
+2141:0+5     6612817b  S02E04  late coffee
+3005:0+7     a9851cd1  S02E07  going back to a job
+3087:6+10    362b26c6  S02E07  revenge at the laundromat
+3259:0+4     33b8f760  S02E08  George's tonsils
+3319:9+4     a633f081  S02E08  a different kind of doctor
+3454:5+9     3e544157  S02E09  the arrangement, in theory
+3653:0+5     e64f7e7a  S02E09  the arrangement
+3775:23+7    6d155de2  S02E10  the cable installers
+3798:2+4     bc957b81  S02E10  the cable installers, teased
+3829:0+5     8db8b175  S02E10  an old grudge over a shirt
+4016:2+5     864f3301  S02E11  society and phone manners
+4149:2+3     7f6735bd  S02E11  the wrong name, explained
+4151:0+2     fd9de01c  S02E11  the wrong name at the restaurant
+4264:17+6    0683dae9  S02E12  the busboy's losses
+4528:0+4     7ccb5428  S03E01  George's massage
+4790:2+4     98895f2e  S03E02  a breakup reason
+5101:0+3     ecceed19  S03E03  the astronaut pen
+5593:27+2    7697e921  S03E04  the barking dog
+5769:206+6   435e6bc7  S03E05  Mr. Bookman's warning
+5771:0+5     92604dcb  S03E05  Mr. Bookman's job
+6103:13+4    c0252343  S03E06  the garage guard's view
+6457:3+5     d73dbe24  S03E07  Babu's finger wag
+6860:5+8     c0798958  S03E09  Kramer says what he thinks
+6936:0+3     6808f143  S03E09  Kramer on a nose
+7163:0+6     8651f1e8  S03E10  Elaine at the party
+7557:4+6     70f0de6f  S03E11  Kramer's movie line
+7785:3+3     2e3f1fa3  S03E12  the sweater
+7794:0+4     1b222bc9  S03E12  a flaw in the sweater
+7956:0+3     5deb80b9  S03E12  George and the boss
+8670:0+2     909f092d  S03E15  Jerry's greeting
+8972:0+4     43bf8319  S03E16  keeping a secret
+9075:17+4    413e8efd  S03E16  George's good news
+9123:0+3     c504b7ea  S03E17  meeting a ballplayer
+9261:6+5     594cae31  S03E17  the spitting theory
+9266:18+3    6e2278de  S03E17  the spitting theory's twist
+9274:23+2    28e116bb  S03E17  George's made-up employer
+9394:25+6    e012ebc2  S03E18  George's sales confidence
+9892:8+3     5e263056  S03E19  the wrong limo
+10366:0+11   df71159c  S03E21  the Kramer portrait
+10373:0+5    b1a13ae6  S03E21  the Kramer portrait, admired
+10488:5+4    9f248762  S03E21  buying the portrait
+10598:0+6    e0823fa7  S03E22  George on garages
+10606:8+10   473b124f  S03E22  George's dream job
+10711:0+12   7df866a3  S03E22  how to park
+10985:0+4    9e0fcfac  S03E23  a deep question from Kramer
+10990:5+11   d4f5a045  S03E23  George's answer to yearning
+11881:16+4   8d077d73  S04E03  the pitch, summed up
+12012:0+4    36f95660  S04E03  the pitch
+12651:3+4    f5fabf5f  S04E05  a dislike of a fastener
+13281:0+3    9fe85784  S04E07  a fan's condition
+13453:0+6    e9b333c3  S04E07  the trivia card, read out
+13455:0+2    60e900d8  S04E07  the trivia card
+13732:0+2    f299199a  S04E08  Kramer's word for yes
+14041:0+3    03b8af99  S04E09  heckling in the street
+14042:0+4    7bf9c932  S04E09  heckling in the street again
+14669:4+4    aeaac709  S04E11  the contest
+14691:0+6    21d740d5  S04E11  the contest, George's side
+14692:0+4    a76b60fa  S04E11  the contest, Jerry's side
+14703:0+5    3053473c  S04E11  the contest, Elaine's side
+15036:0+2    eca1d68b  S04E12  first class service
+15049:0+9    1d5ccddb  S04E12  spoiled by first class
+15253:0+7    9da32eba  S04E13  the pick, cross-examined
+15312:3+4    0d9a485d  S04E13  a traffic light misunderstanding
+15343:60+7   17abda89  S04E13  the pick, defended
+15558:0+3    7a89cb97  S04E14  a foreign film, admired
+16090:0+5    f6803349  S04E16  a rule about staring, broken
+16095:2+7    56027f78  S04E16  a rule about staring
+16264:33+7   28b14536  S04E17  the outing disclaimer
+16535:0+6    b737e753  S04E18  visiting a senior
+16856:0+5    22776fe2  S04E19  party manners
+16911:6+9    012f1fa8  S04E19  the answer to a rude question
+17168:0+7    9372cf85  S04E20  a candy in surgery
+17170:7+6    0749dc18  S04E20  George on the candy
+17181:0+3    2471888d  S04E20  the candy's appeal
+17207:3+5    a63f37c0  S04E20  guessing her name
+17432:0+5    8c9cbd30  S04E21  a smell that stays
+17532:0+5    2f7d0c3b  S04E21  a smell that stays, on the lot
+18580:0+3    65f10e2e  S05E01  Elaine's confession
+18745:0+3    e562ddc0  S05E01  Kramer's fruit
+18905:6+6    6cc3e411  S05E02  a quiet date
+19059:0+4    4e9edf37  S05E02  a look for television
+19095:0+6    d339af31  S05E02  the puffy shirt, reviewed
+19137:0+10   2bd6bc44  S05E02  George blames the shirt
+19392:0+5    b2b6c6c1  S05E03  George's new frames
+19400:0+6    be37f467  S05E03  a remark at the eye doctor
+19759:0+6    d94098ed  S05E04  punctuation trouble
+19768:0+3    cd11c7ed  S05E04  punctuation trouble doubles
+19850:1+5    c4e17141  S05E05  Kramer at the hospital, sure of it
+19866:3+4    894f98a1  S05E05  Kramer at the hospital
+20701:0+3    c796d536  S05E07  the yogurt
+20914:0+9    2437e4a1  S05E08  Newman's loyalty
+21810:0+10   59bd6a04  S05E11  George's new faith
+21955:0+5    4db6f0ab  S05E11  a strange power
+21956:0+2    a51d9270  S05E11  the strange power's name
+22037:9+4    62f8088d  S05E12  the next stall
+22084:0+8    82846a4d  S05E12  the next stall, considered
+22394:0+7    cf15bbbf  S05E13  the big coat
+22542:48+5   df39bde5  S05E13  the bakery's second choice, defended
+22586:44+4   32365555  S05E13  a snack with a message
+22722:0+2    75668c60  S05E13  the bakery's second choice
+22793:0+7    987c623e  S05E14  a date's enthusiasm
+22829:0+5    4c85fbcf  S05E14  George's best made-up job
+23055:0+8    fe6734eb  S05E14  the whale story begins
+23056:38+5   7059b533  S05E14  calming the whale
+23061:0+5    9156381b  S05E14  what was in the blowhole
+24172:0+7    8946d93c  S05E18  personal space
+24742:4+9    dabaa4f8  S05E18  Morty's career
+25028:0+10   a3530876  S05E20  revenge on a heckler
+25067:0+6    d7b81b92  S05E20  the lost toe
+25277:0+5    221b2980  S05E21  cold water, the defense
+25285:1+3    4ec5047d  S05E21  cold water
+25286:1+2    430d5cfb  S05E21  cold water, measured
+25299:0+5    c7581c06  S05E21  cold water, a question
+25449:8+7    833240d8  S05E22  George's new plan, explained
+25450:1+5    bce13c7f  S05E22  George's new plan
+25453:4+8    9e041f2c  S05E22  an honest introduction
+25483:0+9    ae3d4ec4  S05E22  George's new plan, on a date
+25832:1+7    a1364a3f  S06E01  new uniforms
+25908:21+5   34e47558  S06E01  new uniforms, praised
+26055:6+5    16c3e5e5  S06E02  Elaine's lunch
+26102:0+4    c41e82f9  S06E02  Elaine's lunch arrives
+26418:10+11  2f7f0b84  S06E03  candy with cutlery
+26893:0+3    b34e5815  S06E04  a surprise date
+27401:0+5    a308417e  S06E06  the eclair
+27428:8+5    cc81ff79  S06E06  the eclair, defended
+27763:0+4    e56b5ea3  S06E07  a debt of one dinner
+27771:0+5    2967c3b0  S06E07  a debt of one dinner, argued
+28128:20+3   1d6a18a8  S06E08  a celebrity's car
+28159:0+4    9cbd7f03  S06E08  a celebrity encounter
+28289:12+2   6e5c4084  S06E09  shopping for a dress
+28611:70+5   fe19c049  S06E10  an old race
+29021:45+3   ebbb3fac  S06E11  a first name at last
+29206:26+4   338fad15  S06E12  the label maker, admired
+29241:14+3   3c10cdfc  S06E12  the label maker
+29308:0+9    7a5bf032  S06E12  the label maker, taken back
+29775:14+3   bedb21b5  S06E13  parking tickets
+30109:3+8    885fd366  S06E16  George on lying
+30505:3+4    e10ed178  S06E17  too much greeting
+30734:0+5    209d668e  S06E18  an invention's name, disputed
+30741:6+5    27295e18  S06E18  an invention's name
+31009:1+2    e4dbc7fa  S06E19  talking in the third person
+31017:9+3    b81f82e9  S06E19  talking in the third person, on court
+31177:0+6    6d2ed8d0  S06E20  a drawing explained
+31620:69+3   c5e7f75e  S06E21  how it happened
+31732:0+3    64553d1d  S06E21  a driving move
+32205:22+3   3b3764d7  S06E23  face painting, in character
+32256:0+4    0b47e048  S06E23  face painting
+32498:4+8    ed28dff3  S06E24  Frank's rule
+32798:0+5    44e0e47f  S07E01  the engagement
+33476:0+4    e7104d05  S07E03  a conductor's title
+33680:0+4    92745130  S07E04  a breakfast accident
+34229:47+11  99b2be02  S07E05  stress relief
+34315:0+4    d06dea33  S07E06  the ban
+34401:0+4    70093f6a  S07E06  the ban's length
+34628:0+4    52310870  S07E06  Elaine's revenge
+34721:0+4    9f5c8b80  S07E07  the secret code
+34869:21+6   bcc45327  S07E07  the secret code, misread
+35046:13+8   29be7f66  S07E08  George's theory
+35145:4+3    b38617c7  S07E08  too many friends in common
+35149:0+4    dc98ba41  S07E08  George's double life
+35550:6+6    eef0d6d6  S07E09  passing the test
+35596:0+6    870e67cf  S07E09  failing the test
+36197:0+4    eea740fc  S07E11  stealing the bread
+36199:0+5    3b3dcec7  S07E11  stealing the bread, politely
+36201:0+5    cf7ef369  S07E11  stealing the bread, less politely
+36202:4+5    0377912a  S07E11  the bread
+36289:2+5    98c25391  S07E12  an old rival
+36587:0+3    f80f7333  S07E12  advice on the golf course
+36707:0+2    7c6fef51  S07E13  a baby name
+36864:0+5    c2a0f8df  S07E13  another baby name
+37601:5+5    b2e03dfd  S07E16  the shower heads
+38198:0+3    3cbe167e  S07E17  the poker game
+38626:0+4    24af43e6  S07E19  a theater job
+38933:0+9    6b1f97dc  S07E19  a touring show
+38960:0+4    372e070f  S07E20  Steinbrenner's lunch, explained
+38986:0+5    fa5d7fb4  S07E20  Steinbrenner's lunch
+39314:2+6    8ed23bd0  S07E21  the bottle plan's reason
+39446:0+6    fb7640f1  S07E21  the bottle plan
+39655:0+11   7a07d745  S07E22  the bottle plan in motion
+40408:1+6    07e12b6f  S07E24  the invitations
+40439:0+3    4f085a09  S08E01  a movie quote
+41109:0+4    f2a2485d  S08E03  a date's flaw
+41153:0+4    0703d854  S08E03  the opposite friends
+41384:0+3    f7619d67  S08E04  seeing Elaine dance
+41560:2+4    2f517ae9  S08E04  seeing Elaine dance, reviewed
+41980:1+4    9d666a26  S08E05  a broken stereo
+42169:0+3    7aeeb396  S08E06  the mentor trend
+42222:20+3   86fde135  S08E06  a comedian's praise
+42450:9+5    122c95e9  S08E07  a favorite song, interrupted
+42492:4+3    b6135bd5  S08E07  a favorite song
+42507:0+2    92769bbb  S08E07  selling in the rain
+42640:1+3    e226d7b4  S08E08  the red sign's owner
+42785:6+6    7529bf77  S08E08  the red sign
+42898:7+5    97b6fc2c  S08E08  the red sign's hold on Kramer
+43666:0+3    b435e6d8  S08E11  the rooster
+43767:0+6    f38c25d1  S08E11  the rooster's career
+43935:0+7    123e6804  S08E12  a gift sold off
+44263:0+3    6fcd529c  S08E13  the insult
+44338:6+5    a57b8b6f  S08E13  the comeback
+44347:38+5   3677cec2  S08E13  the comeback, defended
+44601:4+10   53274e3c  S08E14  a street gang
+45080:0+4    45a098d5  S08E15  a mistaken name
+45553:0+5    a9f9cdd3  S08E17  the other movie
+45779:13+13  2a247e8b  S08E17  Elaine reviews the famous movie
+45905:33+12  a16c0af0  S08E18  Kramer's old pool
+45949:0+6    12604f35  S08E18  Kramer's new pool
+46117:0+4    ef1e341e  S08E19  skipping details, questioned
+46152:0+3    63bf5677  S08E19  skipping details
+46346:0+6    d1a2ed20  S08E19  Jerry accused
+46513:0+6    a6830d79  S08E20  a party plan
+46770:5+5    96821873  S08E21  the muffin shop's leftovers
+46803:0+6    d3df1d65  S08E21  the muffin shop
+46883:0+3    9a2f06b6  S08E21  the muffin shop's leftovers, refused
+47015:27+7   d9a9caa6  S08E22  George's plan
+47316:0+9    d12dd702  S08E22  George's plan fails
+47519:5+7    f2b541a4  S09E01  a new skin routine
+48010:14+2   fcd4c078  S09E03  Frank's calming words
+48260:2+2    67655fed  S09E03  the calming words, a warning
+48736:4+5    1df0d55f  S09E05  Newman's slip
+48814:3+3    a33547cf  S09E05  Kramer versus the post office
+48950:9+11   de959b27  S09E06  Kramer's new furniture
+49379:0+6    1f6872f2  S09E07  the slicer
+50192:3+6    95a49a01  S09E09  George waits for an apology
+50476:0+2    f0a10160  S09E10  a holiday greeting
+50494:12+7   593c046c  S09E10  the holiday's slogan
+50510:9+4    e2a66e5c  S09E10  holiday decoration
+50662:10+4   96a5f515  S09E10  a holiday miracle
+50667:13+9   b8ac45e9  S09E10  the holiday dinner
+50667:3+10   7df0cb9e  S09E10  a holiday tradition
+50679:10+3   25965d68  S09E10  another holiday tradition
+50838:6+4    1016eb77  S09E11  the candy lineup, disputed
+51011:3+3    c3a11dac  S09E11  the candy lineup
+51370:3+4    950df225  S09E12  Jerry's accessory, admitted
+51517:3+9    cef6bd30  S09E13  explaining a cartoon
+51529:0+4    56397d59  S09E13  Peterman on a cartoon
+52095:22+4   827ca92d  S09E15  a gift for a father
+52358:0+2    31f8f0c1  S09E16  leaving on a high note
+52910:0+5    212c41f3  S09E17  a returned book
+53408:1+5    4a06d4dd  S09E19  a cleaning service
+53889:0+4    60bbbfc5  S09E20  stuck in traffic
+54269:15+3   ea2d0f0c  S09E23  why they're on trial
+54600:2+7    eeecc06d  S09E23  the first conversation again

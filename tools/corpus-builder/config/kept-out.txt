@@ -1,0 +1,26 @@
+# A line with any of these words stays out of the pools, and so do the words themselves.
+# The test: would you mind reading your passphrase aloud at work? All forms are spelled
+# out, because matching parts of words would also catch innocent ones ("grapefruit").
+# Phrases are written with underscores.
+
+# Swearing and slurs
+ass asses asshole bastard bastards bitch bitches obitches bullshit shit fuck pissed slut skank
+skanko whore whorehouse queer retards cripple crippled midget transvestite gypsy gypsies
+imbecile imbeciles gyp gypped gyppin indian_giver pimp shiksa shiksappeal
+
+# Sex and bodies
+sex sexu sexll sexier sexist sexual sexuality sexually sexy psychosexual heterosexual
+heterosexuality orgasm orgasms masturbation pleasuring penis breast breasts breasted nipple
+nipples buttocks rectal rectum sperm ssssperm condom condoms diaphragm diaphragms hooker
+hookers prostitute prostitutes prostitution porn porno pornography peepshow panties nude
+gonorrhea virgin virgins virginity pee peed peeing pees urinate urinating urination urinator
+urine urinary cock genitals vasectomy vasectomies impotence
+
+# Death, violence, drugs and tragedy
+abortion aids cancer tumor tumors suicide murder murdered murderer murderers murdering corpse
+cadaver cadavers slaughter slaughtered slaughterhouse holocaust hitler hitlers nazi nazis
+cocaine heroin hang_myself
+
+# Groups of people, who shouldn't end up as a random punchline
+gay gayness homosexual homosexuals homosexuality homophobia homophobic lesbian lesbians
+lesbianism lesbianing colored savages jew jews blacks

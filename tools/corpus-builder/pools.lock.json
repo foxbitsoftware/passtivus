@@ -1,0 +1,61 @@
+{
+  "source": "github.com/4m4n5/the-seinfeld-chronicles@a0846b42d77b48efc0fab59e2949af1b413bbaf1",
+  "pools": {
+    "packages/core/data/lines/2.json": {
+      "size": 2718,
+      "sha256": "0a140cf887a3cdb88c76e2f398393ca8aba37ca185098bc6cb0718f70d5a99ff"
+    },
+    "packages/core/data/lines/3.json": {
+      "size": 3522,
+      "sha256": "be2518600d23af83c1daae256a742c91cd12839419c64ff5589b5700190dee64"
+    },
+    "packages/core/data/lines/4.json": {
+      "size": 4408,
+      "sha256": "c13ee458a209c732ce5cc3c8a7d2ca2f530edb39cf85cd1c88d76cd49032bc84"
+    },
+    "packages/core/data/lines/5.json": {
+      "size": 4530,
+      "sha256": "8233911a65e4697ca28e760298098de35f5433538ca6f026bf2f21ac4010108e"
+    },
+    "packages/core/data/lines/6.json": {
+      "size": 4143,
+      "sha256": "465b071adfb506548f31ec64f244a5ab1e105500ed22ce196d1d794b6ebb264d"
+    },
+    "packages/core/data/lines/7.json": {
+      "size": 3650,
+      "sha256": "f061ff3df3f022b9666300f7b5ed84094bb9a889446d43bbd74f0ba239af07fa"
+    },
+    "packages/core/data/lines/8.json": {
+      "size": 2953,
+      "sha256": "4b96b9121b0f975c0206723d59589ee6ac1836fbc510251de6f4640266eb2ad3"
+    },
+    "packages/core/data/lines/9.json": {
+      "size": 2385,
+      "sha256": "a623989794bbe23261f4c1cb44e27548d69cebee90bd2bba4b2849b71c682f09"
+    },
+    "packages/core/data/lines/10.json": {
+      "size": 1892,
+      "sha256": "2905e2c2b42e82ebc674c7b7e3d25371ded48876604e8d6f7ae63eecc4e4d561"
+    },
+    "packages/core/data/lines/11.json": {
+      "size": 1529,
+      "sha256": "b139c671d3e02265abbe9d3839e61cae192ff868c66968d4ed1d9267d3064a5f"
+    },
+    "packages/core/data/lines/12.json": {
+      "size": 1203,
+      "sha256": "89a9b68bbc61899511e2f8f583bd999f0a4d1ae6150c3bd450594e6d53a8eb6f"
+    },
+    "packages/core/data/lines/famous.json": {
+      "size": 256,
+      "sha256": "b56038d9d2c48feb2a95290b5a2d39b8c35efa974c517e6d796a352318c62c66"
+    },
+    "packages/core/data/lines/credits.json": {
+      "size": 1005,
+      "sha256": "9ec24fc283c2825e68347f8864b5aa1a74689e045338a8dec36d499e3cfb6007"
+    },
+    "packages/core/src/words/script.ts": {
+      "size": 4096,
+      "sha256": "cad6d6b37ff09eb5d7c5525ff349d1f055f275258106c25dad7cf80b4793f513"
+    }
+  }
+}

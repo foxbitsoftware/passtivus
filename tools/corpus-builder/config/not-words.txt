@@ -1,0 +1,38 @@
+# Kept out of the script wordlist only. Lines may still use them.
+
+# Noises, and speech spelled by ear
+aaya ahehehehe ahem aholics alecky alright alrighty bah bam betcha biz bleh bub boo chicka cha chu
+clop cos coulda coupla cuz dammit dee deh dit doo dunno duh eee eeh ehh emm euh gimme git gonna
+gotta haa hah haha hahahaha hee heh hehehe hmhm hmm hoh hoo huh huhu huhuhuhu hur ing jiggy jus
+kinda koochie lemme lookit lotta mah mudda muh musta nother nup okey olly oughta ooh oooh outta
+pff pkew poof schtickle sha shh shha shhh shoulda soo sorta sis tad ter tha thi tut uhm uhn umm uuh
+waddya wanna whadda whaddaya whaddya whatta whattya whoa whoah whoo whoop woah woo woulda yah
+yay yeahh yeeah yella yep yip yowza yum yye zie
+helluva noh poo def singin
+
+# Names, brands, and other languages
+abierta afuera altoids amigo banlon bics bisquik bluey bodega bueno chay clinique dentite dios
+dokey dotchie ein esta faddah femininas glonk glossa gracias habla hansom hecht hirachis hyundai
+katra kay lira maana margaret mein mio jongg moochie muy nancy newton oui paba papillae pho pik por
+pourri pousher puerta que saadina semper senor shiks shmoopy shmootz sony stein tampax
+thai tootsie trois tyrannis uno versa velay zee
+
+# Two spellings in use, so you'd have to remember which one it was
+apologise catalogue catsup centre chequebook cheque cheques colour defence dialogue doggie
+donut donuts doughnut doughnuts dufus favour favourite fibre honour humour judgement judgment
+labour licence license likable mansiere matzoh momma moustache mustache neighbour odour offence
+omelet omelette realise racquet theater theatre tsar tyre boogeyman
+
+# Fragments of longer words or phrases
+abouts aught carbos con dias etcetera everytime handedly ins inter kilter med non nondate outs phobe reps
+sub tine timbre til
+
+# Fine in a line, but awkward when it turns up on its own
+abuse abducted adulterer adultery amputate anorexia autopsy balls bimbo bomb bosom bosomy bra
+braless bulimic chick cleavage crap crappy damned damnedest damn deformed depraved deranged
+demented erotic escort executed execution fatso fatty fetal fetish fetus floozy groin gunpoint
+hell hostage hump idiot idiotic jackass kill lingerie lube lunatic lust massacre
+massacred moron moronic naked nudist nudity orgy pervert perverse poop puberty puke racial
+racist sadist scum screwed seduced seduction sensual sodomy spanking stab strangler strangle suck
+suffocate terrorist topless torture urinal victim violated violation violence violent
+vomit weapon wuss
