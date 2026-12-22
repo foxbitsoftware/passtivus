@@ -4,7 +4,7 @@
  * settings, never to one particular output, so nothing here sees a passphrase.
  */
 
-export type PartKind = "words" | "digits" | "symbols" | "spots" | "caps";
+export type PartKind = "canon" | "words" | "digits" | "symbols" | "spots" | "caps";
 
 /** One independent, uniform choice, or several alike. */
 export interface StrengthPart {

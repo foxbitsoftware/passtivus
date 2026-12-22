@@ -4,6 +4,7 @@ import { parseArgs } from "node:util";
 export const OPTIONS = {
   words: { type: "string", short: "w" },
   bits: { type: "string", short: "b" },
+  canon: { type: "string" },
   digits: { type: "string" },
   symbols: { type: "string" },
   "symbol-set": { type: "string" },

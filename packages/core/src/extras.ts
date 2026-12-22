@@ -165,7 +165,7 @@ function part(kind: StrengthPart["kind"], count: number, label: string, bits: nu
 
 /** Such as "2 random digits, each 1 of 10". */
 export function picksLabel(count: number, noun: string, size: number): string {
-  return `${plural(count, noun)}, ${count === 1 ? "" : "each "}1 of ${size}`;
+  return `${plural(count, noun)}, ${count === 1 ? "" : "each "}1 of ${size.toLocaleString("en-US")}`;
 }
 
 export function plural(count: number, noun: string): string {

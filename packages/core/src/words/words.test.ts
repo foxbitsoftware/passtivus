@@ -3,6 +3,7 @@ import { chiSquaredZ, scripted, seeded } from "../../test/random-sources.ts";
 import { RefusedError, SettingsError } from "../errors.ts";
 import { CANON } from "./canon.ts";
 import { WordPool } from "./pool.ts";
+import { SCRIPT } from "./script.ts";
 import { planWords, type WordsOptions } from "./words.ts";
 
 const TRICKY = new WordPool("tricky", ["pen", "dant", "pendant"]);
@@ -11,17 +12,37 @@ const picks = (...values: number[]) => scripted(1, 2, 3, 4, ...values);
 const kinds = (options: WordsOptions) => planWords(options).strength.parts.map((p) => p.kind);
 
 describe("words mode", () => {
-  it("defaults to at least 70 bits: 8 canon words", () => {
+  it("defaults to at least 70 bits: 6 script words", () => {
     const recipe = planWords();
-    expect(recipe.words).toBe(8);
+    expect(recipe.words).toBe(6);
     expect(recipe.strength.bits).toBe(72);
     expect(recipe.belowFloor).toBe(false);
   });
 
-  it("makes dash-separated canon words with the real random source", () => {
+  it("makes dash-separated script words with the real random source", () => {
     const words = planWords().generate(globalThis.crypto).split("-");
-    expect(words).toHaveLength(8);
-    expect(words.every((word) => CANON.words.includes(word))).toBe(true);
+    expect(words).toHaveLength(6);
+    expect(words.every((word) => SCRIPT.words.includes(word))).toBe(true);
+  });
+
+  it("puts the canon words first, and adds words to make up for them", () => {
+    const recipe = planWords({ canon: 3 });
+    expect(recipe.words).toBe(7); // 3 × 9 + 4 × 12 = 75; six words would be 63
+    expect(recipe.strength.bits).toBe(75);
+    const picks = [...Array(50)].map(() => recipe.generate(globalThis.crypto).split("-"));
+    const canon = picks.flatMap((words) => words.slice(0, 3));
+    const others = picks.flatMap((words) => words.slice(3));
+    expect(canon.every((word) => CANON.words.includes(word))).toBe(true);
+    expect(others.every((word) => SCRIPT.words.includes(word))).toBe(true);
+    expect(others.some((word) => !CANON.words.includes(word))).toBe(true);
+  });
+
+  it("can use canon words only", () => {
+    const recipe = planWords({ canon: 8 });
+    expect(recipe.words).toBe(8);
+    expect(recipe.strength.parts).toEqual([
+      { kind: "canon", label: "8 random canon words, each 1 of 512", bits: 72 },
+    ]);
   });
 
   it("picks each word by its own index, repeats included", () => {
@@ -35,16 +56,16 @@ describe("words mode", () => {
   });
 
   it("uses as few words as reach the target, counting the extras", () => {
-    expect(planWords({ bits: 72 }).words).toBe(8);
-    expect(planWords({ bits: 72.1 }).words).toBe(9);
-    expect(planWords({ bits: 70, digits: 2, symbols: 1 }).words).toBe(7); // 63 + 9.97
+    expect(planWords({ bits: 72 }).words).toBe(6);
+    expect(planWords({ bits: 72.1 }).words).toBe(7);
+    expect(planWords({ bits: 69, digits: 2, symbols: 1 }).words).toBe(5); // 60 + 9.97
     expect(planWords({ bits: 40, caps: 6 }).words).toBe(6);
   });
 
   it("lets an exact word count override the target", () => {
     const recipe = planWords({ words: 4, bits: 200 });
     expect(recipe.words).toBe(4);
-    expect(recipe.strength.bits).toBe(36);
+    expect(recipe.strength.bits).toBe(48);
   });
 
   it("lists only the parts that add a choice", () => {
@@ -58,12 +79,15 @@ describe("words mode", () => {
       "caps",
     ]);
     expect(kinds({ place: "random" })).toEqual(["words"]);
+    expect(kinds({ canon: 1 })).toEqual(["canon", "words"]);
   });
 
   it("describes each part for a strength breakdown", () => {
-    const { parts } = planWords({ words: 6, digits: 2, symbols: 1, caps: 1 }).strength;
+    const options = { words: 6, canon: 1, digits: 2, symbols: 1, caps: 1 };
+    const { parts } = planWords(options).strength;
     expect(parts.map((p) => p.label)).toEqual([
-      "6 random words, each 1 of 512",
+      "1 random canon word, 1 of 512",
+      "5 random words, each 1 of 4,096",
       "2 random digits, each 1 of 10",
       "1 random symbol, 1 of 10",
       "1 random capital across 6 words",
@@ -88,6 +112,8 @@ describe("the strength shown is exact", () => {
     ["symbols that match the separator", { symbols: 2, symbolSet: "-+", place: "random" }],
     ["a digit as separator", { separator: "1", digits: 1, place: "random" }],
     ["a space", { separator: " ", digits: 1, caps: 2, place: "random" }],
+    // "pendant" is on both lists, so the canon word has to stay in its place.
+    ["a canon word", { canon: 1 }],
     ["no separator", { separator: "", digits: 1, symbols: 1, symbolSet: "!#", place: "random" }],
   ];
 
@@ -120,7 +146,7 @@ describe("output format", () => {
 
   it("capitalizes every word when there is no separator", () => {
     const text = planWords({ separator: "" }).generate(globalThis.crypto);
-    expect(text).toMatch(/^([A-Z][a-z]{2,11}){8}$/);
+    expect(text).toMatch(/^([A-Z][a-z]{2,8}){6}$/);
   });
 
   it("capitalizes exactly the requested number of words", () => {
@@ -131,7 +157,7 @@ describe("output format", () => {
 
 describe("refusals", () => {
   it("refuses anything below 20 bits and says how strong it was", () => {
-    const refuse = () => planWords({ words: 2 });
+    const refuse = () => planWords({ words: 2, canon: 2 });
     expect(refuse).toThrow(RefusedError);
     expect(refuse).toThrow("That's only 18 bits; the minimum is 20");
     try {
@@ -142,9 +168,9 @@ describe("refusals", () => {
   });
 
   it("allows it with force, and flags it", () => {
-    const recipe = planWords({ words: 2, force: true });
+    const recipe = planWords({ words: 1, force: true });
     expect(recipe.belowFloor).toBe(true);
-    expect(recipe.strength.bits).toBe(18);
+    expect(recipe.strength.bits).toBe(12);
   });
 
   it("doesn't flag force when it wasn't needed", () => {
@@ -160,6 +186,8 @@ describe("settings that don't make sense", () => {
     ["NaN symbols", { symbols: Number.NaN }, /Symbols must be/],
     ["too many extras", { digits: 65 }, /Digits must be/],
     ["more capitals than words", { words: 3, caps: 4 }, /Can't capitalize 4 of 3 words/],
+    ["more canon words than words", { words: 3, canon: 4 }, /Can't pick 4 canon words/],
+    ["half a canon word", { canon: 0.5 }, /Canon words must be a whole number from 0 to 64/],
     ["capitals without a separator", { separator: "", caps: 1 }, /need a separator/],
     ["a zero target", { bits: 0 }, /above 0/],
     ["a NaN target", { bits: Number.NaN }, /above 0/],

@@ -1,4 +1,4 @@
-import { CANON, EGGS, type EggEvent, planWords, type WordsOptions } from "@passtivus/core";
+import { CANON, EGGS, type EggEvent, planWords, SCRIPT, type WordsOptions } from "@passtivus/core";
 import { describe, expect, it } from "vitest";
 import { seeded } from "../../core/test/random-sources.ts";
 import { fakeHost } from "../test/fake-host.ts";
@@ -27,7 +27,7 @@ describe("words", () => {
     const result = capture([]);
     expect(result.code).toBe(EXIT.ok);
     expect(result.stdout).toBe(expected());
-    expect(result.stdout.trim().split("-")).toHaveLength(8);
+    expect(result.stdout.trim().split("-")).toHaveLength(6);
     expect(result.stderr).toContain("72 bits · <green>Spongeworthy (strong)</green>");
   });
 
@@ -41,6 +41,7 @@ describe("words", () => {
     [["-w", "5"], { words: 5 }],
     [["--bits", "90"], { bits: 90 }],
     [["-b", "44.5"], { bits: 44.5 }],
+    [["--canon", "2"], { canon: 2 }],
     [["--digits", "2"], { digits: 2 }],
     [["--symbols", "3"], { symbols: 3 }],
     [["--symbols", "3", "--symbol-set", "#"], { symbols: 3, symbolSet: "#" }],
@@ -91,30 +92,30 @@ describe("piped output", () => {
     const result = capture(["--explain"], piped);
     expect(result.stdout).toBe(expected());
     expect(result.stderr).toContain("72 bits · strong\n");
-    expect(result.stderr).toContain("72.0 bits  8 random words, each 1 of 512");
+    expect(result.stderr).toContain("72.0 bits  6 random words, each 1 of 4,096");
   });
 });
 
 describe("a result below the floor", () => {
   it("is refused with exit code 2 and no passphrase", () => {
-    const result = capture(["-w", "2"]);
+    const result = capture(["-w", "1"]);
     expect(result.code).toBe(EXIT.refused);
     expect(result.stdout).toBe("");
     expect(result.stderr).toContain("NO PASSPHRASE FOR YOU!");
-    expect(result.stderr).toContain("only 18 bits; the minimum is 20");
+    expect(result.stderr).toContain("only 12 bits; the minimum is 20");
   });
 
   it("is refused in plain words when piped or without tinsel", () => {
-    for (const result of [capture(["-w", "2"], piped), capture(["-w", "2", "--no-tinsel"])]) {
+    for (const result of [capture(["-w", "1"], piped), capture(["-w", "1", "--no-tinsel"])]) {
       expect(result.code).toBe(EXIT.refused);
-      expect(result.stderr).toMatch(/^passtivus: That's only 18 bits;.*\n$/);
+      expect(result.stderr).toMatch(/^passtivus: That's only 12 bits;.*\n$/);
     }
   });
 
   it("comes with a warning when forced", () => {
-    const result = capture(["-w", "2", "--force"]);
+    const result = capture(["-w", "1", "--force"]);
     expect(result.code).toBe(EXIT.ok);
-    expect(result.stderr).toContain("18 bits · <red>too weak</red>");
+    expect(result.stderr).toContain("12 bits · <red>too weak</red>");
     expect(result.stderr).toContain("Warning: below the 20-bit minimum");
   });
 });
@@ -131,7 +132,7 @@ describe("--json", () => {
       tier: "strong",
       belowFloor: false,
       parts: [
-        { kind: "words", label: "8 random words, each 1 of 512", bits: 72 },
+        { kind: "words", label: "6 random words, each 1 of 4,096", bits: 72 },
         { kind: "digits", label: "2 random digits, each 1 of 10", bits: 6.6 },
       ],
       results: [{ passphrase: first }, { passphrase: second }],
@@ -140,7 +141,7 @@ describe("--json", () => {
 
   it("marks a forced result, and still warns", () => {
     const result = capture(["--json", "-w", "1", "--force"]);
-    expect(JSON.parse(result.stdout)).toMatchObject({ bits: 9, belowFloor: true });
+    expect(JSON.parse(result.stdout)).toMatchObject({ bits: 12, belowFloor: true });
     expect(result.stderr).toContain("Warning");
   });
 
@@ -154,11 +155,11 @@ describe("--explain", () => {
   it("lists each part, rounded down", () => {
     const { stderr } = capture("-w 5 --digits 2 --symbols 1 --place random --explain".split(" "));
     expect(stderr).toContain("The Feats of Strength");
-    expect(stderr).toContain("  45.0 bits  5 random words, each 1 of 512\n");
+    expect(stderr).toContain("  60.0 bits  5 random words, each 1 of 4,096\n");
     expect(stderr).toContain("   6.6 bits  2 random digits, each 1 of 10\n");
     expect(stderr).toContain("   3.3 bits  1 random symbol, 1 of 10\n");
     expect(stderr).toContain("   7.3 bits  random spots for them\n"); // log2(168) = 7.39
-    expect(stderr).toContain("62 bits · ");
+    expect(stderr).toContain("77 bits · ");
   });
 
   it("has an alias", () => {
@@ -304,6 +305,8 @@ describe("mistakes", () => {
     [["--digits", "x", "--place", "end"], "Digits must be a whole number"],
     [["--symbols", "x", "--symbol-set", "#"], "Symbols must be a whole number"],
     [["--digits", "1", "--place", "middle"], `Place must be "end" or "random"`],
+    [["--canon", "x"], "Canon words must be a whole number"],
+    [["--canon", "4", "--words", "3"], "Can't pick 4 canon words"],
     [["--sep", "x"], "separator can't contain letters"],
     [["--symbol-set", "#"], "--symbol-set needs --symbols"],
     [["--symbol-set", "#", "--symbols", "0"], "--symbol-set needs --symbols"],
@@ -329,9 +332,8 @@ describe("mistakes", () => {
   });
 });
 
-it("draws from the canon list", () => {
-  const words = new Set(CANON.words);
-  for (const word of capture(["-w", "64"], piped).stdout.trim().split("-")) {
-    expect(words).toContain(word);
-  }
+it("draws from the script wordlist, and from the canon list when asked", () => {
+  const split = (argv: string[]) => capture(argv, piped).stdout.trim().split("-");
+  for (const word of split(["-w", "64"])) expect(SCRIPT.words).toContain(word);
+  for (const word of split(["-w", "64", "--canon", "64"])) expect(CANON.words).toContain(word);
 });
