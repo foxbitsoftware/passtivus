@@ -1,4 +1,4 @@
-import type { Strength } from "./entropy.ts";
+import { FLOOR_BITS, type Strength, wholeBits } from "./entropy.ts";
 
 /** The settings don't make sense together. The CLI exits with 1. */
 export class SettingsError extends Error {
@@ -25,4 +25,23 @@ export function wholeNumber(name: string, value: number, min: number, max: numbe
     throw new SettingsError(`${name} must be a whole number from ${min} to ${max}`);
   }
   return value;
+}
+
+/** Checks a target strength. */
+export function checkTarget(bits: number): void {
+  if (!Number.isFinite(bits) || bits <= 0) {
+    throw new SettingsError("The target strength must be a number of bits above 0");
+  }
+}
+
+/** Refuses anything below the floor, unless forced. Returns whether that was needed. */
+export function checkFloor(strength: Strength, force: boolean): boolean {
+  const belowFloor = strength.bits < FLOOR_BITS;
+  if (belowFloor && !force) {
+    throw new RefusedError(
+      `That's only ${wholeBits(strength.bits)} bits; the minimum is ${FLOOR_BITS}`,
+      strength,
+    );
+  }
+  return belowFloor;
 }

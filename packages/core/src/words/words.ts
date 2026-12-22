@@ -1,5 +1,5 @@
-import { FLOOR_BITS, pickBits, type Strength, totalStrength, wholeBits } from "../entropy.ts";
-import { RefusedError, SettingsError, wholeNumber } from "../errors.ts";
+import { pickBits, type Strength, totalStrength } from "../entropy.ts";
+import { checkFloor, checkTarget, SettingsError, wholeNumber } from "../errors.ts";
 import {
   assemble,
   checkSeparator,
@@ -60,12 +60,7 @@ export function planWords(options: WordsOptions = {}): WordsRecipe {
   const pool = options.pool ?? SCRIPT;
   const canon = wholeNumber("Canon words", options.canon ?? 0, 0, MAX_WORDS);
   const extras = resolveExtras(options);
-  const separator = checkSeparator(options.separator ?? DEFAULT_WORDS_SEPARATOR);
-  if (separator === "" && extras.caps > 0) {
-    throw new SettingsError(
-      "Random capitals need a separator: without one, every word is capitalized anyway",
-    );
-  }
+  const separator = checkSeparator(options.separator ?? DEFAULT_WORDS_SEPARATOR, extras);
 
   const strengthOf = (count: number) => strengthFor(count, canon, pool, extras);
   const words =
@@ -80,18 +75,10 @@ export function planWords(options: WordsOptions = {}): WordsRecipe {
   }
 
   const strength = strengthOf(words);
-  const belowFloor = strength.bits < FLOOR_BITS;
-  if (belowFloor && !options.force) {
-    throw new RefusedError(
-      `That's only ${wholeBits(strength.bits)} bits; the minimum is ${FLOOR_BITS}`,
-      strength,
-    );
-  }
-
   return {
     words,
     strength,
-    belowFloor,
+    belowFloor: checkFloor(strength, options.force ?? false),
     generate: (random) => {
       checkSource(random);
       // Each position always uses the same list. If the canon words could land anywhere,
@@ -121,9 +108,7 @@ function fewestWords(
   atLeast: number,
   strengthOf: (count: number) => Strength,
 ): number {
-  if (!Number.isFinite(bits) || bits <= 0) {
-    throw new SettingsError("The target strength must be a number of bits above 0");
-  }
+  checkTarget(bits);
   for (let count = atLeast; count <= MAX_WORDS; count++) {
     if (strengthOf(count).bits >= bits) return count;
   }

@@ -1,9 +1,7 @@
 /** Builds the line pools: every distinct line of a given length, each with its credit. */
+import { MAX_LINE_WORDS, MIN_LINE_WORDS } from "../../packages/core/src/phrase/pool.ts";
 import { sentencesOf } from "./sentences.ts";
 import type { Speech } from "./transcript.ts";
-
-export const MIN_LINE_WORDS = 2;
-export const MAX_LINE_WORDS = 12;
 
 export interface Line {
   readonly text: string;

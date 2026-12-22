@@ -4,13 +4,15 @@
  * settings, never to one particular output, so nothing here sees a passphrase.
  */
 
-export type PartKind = "canon" | "words" | "digits" | "symbols" | "spots" | "caps";
+export type PartKind =
+  "canon" | "words" | "lines" | "overlap" | "digits" | "symbols" | "spots" | "caps";
 
 /** One independent, uniform choice, or several alike. */
 export interface StrengthPart {
   readonly kind: PartKind;
   /** For a strength breakdown, such as "2 random digits, each 1 of 10". */
   readonly label: string;
+  /** Negative for "overlap", which takes away what the other parts count twice. */
   readonly bits: number;
 }
 
