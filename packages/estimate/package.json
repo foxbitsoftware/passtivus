@@ -1,0 +1,28 @@
+{
+  "name": "@passtivus/estimate",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Estimates how strong an existing password is, for passtivus check. Knows a line from the show when it sees one.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*"
+  ],
+  "dependencies": {
+    "@passtivus/core": "0.1.0",
+    "@zxcvbn-ts/core": "4.3.0",
+    "@zxcvbn-ts/language-common": "4.2.0",
+    "@zxcvbn-ts/language-en": "4.1.2"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

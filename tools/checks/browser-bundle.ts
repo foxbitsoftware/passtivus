@@ -40,7 +40,7 @@ export function runInBareContext(bundle: string, code: string): unknown {
   return runInContext(`${bundle}\n;${code}`, context, { timeout: 10_000 });
 }
 
-/** Bundles the built core and generates a passphrase with it. Returns the bundle. */
+/** Bundles the built core and generates a passphrase in each mode with it. Returns the bundle. */
 export async function checkCore(): Promise<string> {
   const code = await bundleForBrowser(
     fileURLToPath(new URL("../../packages/core/dist/index.js", import.meta.url)),
@@ -48,6 +48,15 @@ export async function checkCore(): Promise<string> {
   const words = runInBareContext(code, "Passtivus.planWords().generate(crypto)");
   if (typeof words !== "string" || !/^[a-z]+(-[a-z]+){5}$/.test(words)) {
     throw new Error("the bundle ran, but didn't generate a 6-word passphrase");
+  }
+  const phrase = runInBareContext(
+    code,
+    `const line = { text: "nobody irons a wetsuit twice", credit: {} };
+     const pool = new Passtivus.LinePool("line", [line]);
+     Passtivus.planPhrase({ pool, force: true }).generate(crypto).passphrase`,
+  );
+  if (typeof phrase !== "string" || !/^nobody irons a wetsuit twice \d\d[^\w\s]$/.test(phrase)) {
+    throw new Error("the bundle ran, but didn't generate a phrase");
   }
   return code;
 }

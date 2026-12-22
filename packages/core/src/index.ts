@@ -12,8 +12,27 @@ export {
   tierFor,
   wholeBits,
 } from "./entropy.ts";
-export { RefusedError, SettingsError, wholeNumber } from "./errors.ts";
+export { type RefusalReason, RefusedError, SettingsError, wholeNumber } from "./errors.ts";
 export { DEFAULT_SYMBOLS, type ExtrasOptions, type Place } from "./extras.ts";
+export {
+  DEFAULT_LINE_WORDS,
+  DEFAULT_PHRASE_EXTRAS,
+  DEFAULT_PHRASE_SEPARATOR,
+  type Phrase,
+  type PhraseOptions,
+  type PhraseRecipe,
+  planPhrase,
+} from "./phrase/phrase.ts";
+export {
+  type Credit,
+  type CreditsFile,
+  type Line,
+  type LineFile,
+  LinePool,
+  MAX_LINE_WORDS,
+  MIN_LINE_WORDS,
+  readLines,
+} from "./phrase/pool.ts";
 export type { RandomSource } from "./random.ts";
 export { SUBTITLE, TAGLINE } from "./taglines.ts";
 export { CANON } from "./words/canon.ts";

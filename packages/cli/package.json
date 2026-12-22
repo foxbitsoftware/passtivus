@@ -13,7 +13,8 @@
     "!dist/**/*.test.*"
   ],
   "dependencies": {
-    "@passtivus/core": "0.1.0"
+    "@passtivus/core": "0.1.0",
+    "@passtivus/estimate": "0.1.0"
   },
   "engines": {
     "node": ">=24"

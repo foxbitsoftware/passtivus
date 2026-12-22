@@ -6,7 +6,8 @@
     "allowImportingTsExtensions": true,
     "types": ["node"],
     "paths": {
-      "@passtivus/core": ["./packages/core/src/index.ts"]
+      "@passtivus/core": ["./packages/core/src/index.ts"],
+      "@passtivus/estimate": ["./packages/estimate/src/index.ts"]
     }
   },
   "include": ["packages/*/src/**/*.test.ts", "tools/**/*.ts", "vitest.config.ts"]

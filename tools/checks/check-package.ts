@@ -8,14 +8,24 @@
 
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { MAX_LINE_WORDS, MIN_LINE_WORDS } from "../../packages/core/src/index.ts";
 
 const MIN_BITS = 70;
 /** All a package may contain. npm adds the README and license if there are any. */
-const ALLOWED = /^(dist\/(?!.*\.test\.).+\.(js|d\.ts)(\.map)?|package\.json|README\.md|LICENSE)$/;
+const ALLOWED =
+  /^(dist\/(?!.*\.test\.).+\.(js|d\.ts)(\.map)?|dist\/lines\/(\d+|famous|credits)\.json|package\.json|README\.md|LICENSE)$/;
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), "passtivus-package-"));
@@ -42,17 +52,22 @@ function check(folder: string): string {
     for (const { path } of files) assert.match(path, ALLOWED, `${name} would ship ${path}`);
   }
 
-  // Offline, because core isn't on npm: both tarballs have to go in together.
+  // Offline, so that npm can't look for our own packages in its registry, where anyone
+  // could have published something under their names. What we depend on has to be packed
+  // as well, then: the same files that `npm ci` checked against the lockfile.
+  npm(["pack", ...dependencies(), "--pack-destination", packed]);
   const tarballs = readdirSync(packed).map((file) => join(packed, file));
   npm(["install", "--global", "--offline", "--prefix", prefix, ...tarballs]);
 
   const { version } = JSON.parse(readFileSync(join(root, "packages/cli/package.json"), "utf8")) as {
     version: string;
   };
-  const passtivus = (...args: string[]) => {
+  const passtivus = (...args: string[]) => passtivusWith("", ...args);
+  const passtivusWith = (input: string, ...args: string[]) => {
     const { status, stdout, stderr, error } = spawnSync(join(prefix, "bin/passtivus"), args, {
       cwd: folder, // so nothing resolves from the repository
       encoding: "utf8",
+      input,
     });
     if (error) throw error;
     return { status, stdout, stderr };
@@ -62,16 +77,71 @@ function check(folder: string): string {
   assert.equal(shown.stdout, `${version}\n`);
 
   // Not a terminal, so one passphrase and nothing else.
-  const plain = passtivus();
-  assert.equal(plain.status, 0, plain.stderr);
-  assert.match(plain.stdout, /^[a-z]+(-[a-z]+)+\n$/);
-  assert.equal(plain.stderr, "");
-  assert.notEqual(passtivus().stdout, plain.stdout, "two runs gave the same passphrase");
+  const words = passtivus("words");
+  assert.equal(words.status, 0, words.stderr);
+  assert.match(words.stdout, /^[a-z]+(-[a-z]+)+\n$/);
+  assert.equal(words.stderr, "");
+  assert.notEqual(passtivus("words").stdout, words.stdout, "two runs gave the same passphrase");
 
-  const { bits } = JSON.parse(passtivus("--json").stdout) as { bits: number };
-  assert(bits >= MIN_BITS, `the default is only ${bits} bits; it should be at least ${MIN_BITS}`);
-  assert.equal(passtivus("--words", "1").status, 2, "a weak passphrase wasn't refused");
+  const { bits } = JSON.parse(passtivus("words", "--json").stdout) as { bits: number };
+  assert(bits >= MIN_BITS, `words are only ${bits} bits; they should be at least ${MIN_BITS}`);
+  assert.equal(passtivus("words", "--words", "1").status, 2, "a weak passphrase wasn't refused");
+
+  const lines = join(prefix, "lib/node_modules/@passtivus/core/dist/lines");
+  if (!existsSync(lines)) {
+    const missing = passtivus();
+    assert.equal(missing.status, 1, "phrase mode didn't notice that it has no lines");
+    assert.match(missing.stderr, /built without the lines/);
+    writeMadeUpLines(lines);
+  }
+  const phrase = passtivus();
+  assert.equal(phrase.status, 0, phrase.stderr);
+  assert.match(phrase.stdout, /^[a-z]+( [a-z]+){4} \d\d[^\w\s]\n$/);
+  assert.equal(phrase.stderr, "");
+
+  const check = passtivusWith(phrase.stdout, "check", "--json");
+  assert.equal(check.status, 0, check.stderr);
+  const { grievances } = JSON.parse(check.stdout) as { grievances: { kind: string }[] };
+  assert(
+    grievances.some(({ kind }) => kind === "line"),
+    "check didn't recognize a line that phrase had just made",
+  );
   return version;
+}
+
+/** The folders of every package that gets installed along with ours. */
+function dependencies(): string[] {
+  const { packages } = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8")) as {
+    packages: Record<string, { dev?: boolean; link?: boolean }>;
+  };
+  return Object.entries(packages)
+    .filter(([path, { dev, link }]) => path.startsWith("node_modules/") && !dev && !link)
+    .map(([path]) => `./${path}`);
+}
+
+/**
+ * CI has no transcripts, so it tries phrase mode on lines like "abca irons a wetsuit twice".
+ * Every file is there, as in a real build, or `check` would take the set for missing.
+ */
+function writeMadeUpLines(folder: string): void {
+  const spell = (n: number) => [...String(n)].map((digit) => "abcdefghij"[Number(digit)]).join("");
+  const rest = "irons a wetsuit twice while my parrot whistles opera very loudly".split(" ");
+  const write = (name: string, contents: unknown) =>
+    writeFileSync(join(folder, `${name}.json`), JSON.stringify(contents));
+  const lines = (count: number, words: number) =>
+    Array.from({ length: count }, (_, i) => [
+      [spell(i), ...rest.slice(0, words - 1)].join(" "),
+      0,
+      0,
+      1,
+    ]);
+
+  mkdirSync(folder);
+  for (let words = MIN_LINE_WORDS; words <= MAX_LINE_WORDS; words++) {
+    write(String(words), lines(4096, words));
+  }
+  write("famous", [["that sandwich hired an agent", 0, 0, 1]]);
+  write("credits", { episodes: [["S99E01", "The Wetsuit"]], characters: ["Nobody"] });
 }
 
 function npm(args: string[]): string {

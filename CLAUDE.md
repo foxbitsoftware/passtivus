@@ -16,14 +16,14 @@ Passtivus is a Seinfeld-themed passphrase generator: a CLI now, with a static we
 
 `tools/corpus-builder/pools.lock.json` holds the real pool sizes. [docs/corpus-spike.md](docs/corpus-spike.md) is the early measurement behind the plan, and its numbers are out of date.
 
-Roadmap status: Phases 0 (foundations), 1 (core: randomness, strength math, words mode, extras, eggs), 2 (the CLI's `words` command) and 3 (corpus: line pools, script wordlist, famous lines) are built. Phase 4 (phrase mode) is next; nothing loads the line pools yet.
+Roadmap status: Phases 0 (foundations), 1 (core: randomness, strength math, words mode, extras, eggs), 2 (the CLI's `words` command), 3 (corpus: line pools, script wordlist, famous lines) and 4 (phrase mode, now the default, and `check`) are built. Phase 5 (depth and fun) is next.
 
 ## Commands
 
 ```bash
 npm ci && npm run setup:hooks   # setup:hooks is needed once per clone (install scripts are off, see below)
 npm run check                   # everything CI runs: lint, typecheck, test, check:browser, check:package, guard
-npm run build                   # tsc -b tsconfig.build.json → packages/*/dist
+npm run build                   # tsc -b → packages/*/dist, then copy the line pools into core's dist/lines
 npm run clean                   # delete dist/ and build info (tsc -b --clean leaves stale outputs)
 npm run package                 # clean, build, then npm pack every workspace into ./*.tgz
 npm run typecheck               # build, then type-check tests/tools via root tsconfig.json
@@ -36,14 +36,14 @@ npm run check:package           # install the packed tarballs offline in a temp 
 npm run guard                   # leak guard over all tracked files and commit emails
 node packages/cli/dist/bin.js --help        # run the built CLI
 npm run corpus:fetch            # download the pinned transcripts into corpus/ (git-ignored)
-npm run corpus:build            # rebuild the pools; fails if the result differs from pools.lock.json
+npm run corpus:build            # rebuild the pools; fails if the result differs from pools.lock.json. Then build again
 npm run corpus:build -- --update   # accept a changed result, after changing the rules or config
 npm run corpus:find -- some words  # print the famous.txt pointer for a line
 ```
 
 ## Architecture
 
-npm workspaces: `packages/core` (`@passtivus/core`) and `packages/cli` (`passtivus`). PLAN.md §6 also lists `packages/estimate` and `packages/web`; they don't exist yet.
+npm workspaces: `packages/core` (`@passtivus/core`), `packages/estimate` (`@passtivus/estimate`, only for `check`) and `packages/cli` (`passtivus`). PLAN.md §6 also lists `packages/web`; it doesn't exist yet.
 
 **`core` must run unchanged in Node and browsers.** Three independent checks enforce this:
 - `packages/core/tsconfig.json` sets `lib: ["es2024"]` and `types: []`, so Node and DOM globals don't type-check.
@@ -53,12 +53,14 @@ npm workspaces: `packages/core` (`@passtivus/core`) and `packages/cli` (`passtiv
 Core has zero runtime dependencies. Inject anything host-specific (the RNG, the clock) as a parameter. Never expose a seed from the CLI or web app. Predictable random sources for tests live in `packages/core/test/`, outside `src/`, so they can't ship.
 
 **How core generates** (`packages/core/src`):
-- `planWords(options)` checks the settings and returns a recipe: word count, exact strength and a `generate(random)` that goes with them. Phrase mode should follow the same shape, so a number can't be shown for other settings.
+- `planWords(options)` and `planPhrase(options)` check the settings and return a recipe: the strength and a `generate(random)` that goes with it. A new mode should follow the same shape, so a number can't be shown for other settings.
 - It throws `SettingsError` (CLI exit 1) or `RefusedError` (exit 2, below 20 bits without `force`).
 - `extras.ts` adds digits, symbols and capitals for every mode, and joins the result.
-- The strength is exact only while different picks always give different strings. If you add an option, add a case to "the strength shown is exact" in `words.test.ts`, which counts every distinct output and compares it with `2^bits`.
+- The strength is exact only while different picks always give different strings. If you add an option, add a case to "the strength shown is exact" in `words.test.ts` and `phrase.test.ts`, which count every distinct output and compare it with `2^bits`.
 - `generate` calls `checkSource(random)` before the first pick, so a source that does nothing throws instead of repeating one passphrase. New modes must do the same.
-- `WordPool` is the only way to make a word pool. It refuses duplicates, and its list is frozen. The canon list has exactly 512 words; swap words rather than adding them. The script wordlist (`words/script.ts`, exactly 4,096) is generated, so never edit it by hand.
+- When lines vary in length, results aren't equally likely, and the strength is that of the likeliest one. `strengthFor` in `phrase.ts` takes the weakest of every possible word count, and counts lines that run together ("one two" + "three" = "one" + "two three").
+- Core ships no lines and can't read files. A host loads the JSON, and `readLines` and `LinePool` turn it into a pool.
+- `WordPool` and `LinePool` are the only ways to make a pool. They refuse duplicates, and their lists are frozen. The canon list has exactly 512 words; swap words rather than adding them. The script wordlist (`words/script.ts`, exactly 4,096) is generated, so never edit it by hand.
 - With `canon: n`, the first n places draw from the canon list and the rest from the script wordlist. The lists overlap, so the places must stay fixed or the count stops being exact.
 - `eggs/registry.ts` holds every easter egg. `hatch(event, { tinsel })` returns their text. Events never carry a passphrase.
 
@@ -68,16 +70,21 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - Both the root tsconfig `paths` and the vitest `resolve.alias` map `@passtivus/core` to `packages/core/src/index.ts`. Tests therefore run against sources without a build, while the CLI's real build resolves core through the workspace symlink to `dist/`.
 - If you add a package, update all three places: the build references, `paths`, and the vitest alias.
 
+**`estimate`** (`packages/estimate`) reads a password in several ways and goes by the weakest: zxcvbn's score, lines from the show, sentences and random words. Tests hold it to two rules: it never rates anything Passtivus makes above its real strength, and it never repeats the password.
+
 **TypeScript style that the config enforces:**
 - Relative imports use `.ts` extensions; `rewriteRelativeImportExtensions` rewrites them to `.js` on emit, and Biome's `useImportExtensions` requires them.
 - `erasableSyntaxOnly` means no enums, namespaces or parameter properties.
 - `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess` and `noPropertyAccessFromIndexSignature` are on.
 
 **CLI shape:**
-- `packages/cli/src/cli.ts` exports `run(argv, host)`, which returns an exit code. `host.ts` lists everything it needs from outside (streams, whether stdout is a terminal, clock, randomness, color, clipboard), and `bin.ts` is the thin wrapper that supplies the real ones. Tests pass `fakeHost()` from `packages/cli/test/`.
-- `options.ts` holds every option. Mention new ones in `help.ts`, or a test fails. An option that would do nothing on its own (`--place` without extras) is an error, not ignored.
-- `words.ts` is the default command. `run` maps `SettingsError` and `ClipboardError` to exit `1`, and `RefusedError` to `2`.
-- When generating, only passphrases go to stdout. Strength, credits, banners and jokes go to stderr. Piped output drops all of that except errors, the `--force` warning and a requested `--explain`. `--help`, `--version` and `festivus` print to stdout.
+- `packages/cli/src/cli.ts` exports `run(argv, host)`, which resolves to an exit code. `host.ts` lists everything it needs from outside (streams, whether stdout is a terminal, clock, randomness, color, clipboard, line files, a typed password), and `bin.ts` is the thin wrapper that supplies the real ones. Tests pass `fakeHost()` from `packages/cli/test/`.
+- `options.ts` holds every option, and which command takes it. Mention new ones in `help.ts`, or a test fails. An option that would do nothing (`--place` without extras, or `--words` for a phrase) is an error, not ignored.
+- `phrase.ts` (the default command) and `words.ts` each turn options into a `Plan`, and `generate.ts` does the rest the same way for both. `check.ts` loads the estimate package only when it runs.
+- `run` maps the errors in `EXPECTED` to exit `1`, and `RefusedError` to `2`.
+- When generating, only passphrases go to stdout. Strength, credits, banners and jokes go to stderr. Piped output drops all of that except errors, the `--force` warning and a requested `--explain`. `--help`, `--version`, `festivus` and the report from `check` print to stdout.
+- With `--copy`, credits are left out: speaker and episode give most of a line away to anyone who can see the screen.
+- `password.ts` reads a password from a hidden prompt or a pipe. Never print one, or any part of it, not even in an error. Whatever follows `check` on the command line is taken for one: `passwordTyped` in `cli.ts` answers without quoting it.
 - `tinsel` (a terminal, and no `--no-tinsel`) decides about both jokes and color; `run` hands commands a host that doesn't color without it.
 - `clipboard.ts` runs the system's own tool and passes the text through stdin. Tests must not touch the real clipboard; to try `pbcopy` by hand, use `-pboard ruler`.
 - `bin.ts` exits quietly on EPIPE (`passtivus | head -1`).
@@ -90,6 +97,7 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - The steps run in this order: `transcript.ts` (rows to speeches) → `sentences.ts` → `lines.ts` (filters and dedup), with `famous.ts` and `script-words.ts` alongside.
 - Every judgment call is a word list in `config/`, not code. After changing one, run `corpus:build -- --update` and commit `pools.lock.json` and `script.ts` with it.
 - `config/famous.txt` holds pointers (row, word range, check hash, episode, label), never the lines' text. Labels are in our own words. There are exactly 256.
+- `bundle.ts` is the last step of `npm run build`: it copies the pools into core's `dist/lines/`, and fails if they don't match the lock. Without pools it only prints a note, and phrase mode throws `NoLinesError`.
 - CI can't rebuild, because it has no transcripts. `corpus-builder.test.ts` uses made-up fixtures, and `committed.test.ts` checks the committed files against each other and the lock.
 - `spike.mjs` is the old measuring script, kept only so docs/corpus-spike.md can be reproduced.
 
@@ -122,7 +130,7 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - **Merge PRs locally** (`git merge --no-ff <branch>` on an up-to-date `main`, then push), until the owner confirms GitHub's "Keep my email addresses private" is on. A merge made on GitHub is authored with the account's commit email. GitHub marks the PR merged once its commits reach `main`.
 - **Pre-commit lint** (`tools/hooks/lint-staged.ts`) checks the staged versions of files, not the working-tree copies. A partly staged file is judged by what will actually be committed.
 - **`.npmrc` sets `ignore-scripts=true`.** Lifecycle and pre/post scripts never run, so don't rely on them; use an explicit `npm run` step instead. Versions are saved exact.
-- **Dependency budget:** core has none, and the CLI has only core (it shells out to the system's clipboard tool). zxcvbn-ts, when added for `check`, lives outside core and is lazy-loaded.
-- **Packages:** every package is `"private": true`, and its `files` ships only `dist/`. Leave both until the going-public checklist (PLAN.md §11).
+- **Dependency budget:** core has none, and the CLI has only core and estimate (it shells out to the system's clipboard tool). zxcvbn-ts is only in `estimate`, which the CLI loads only for `check`.
+- **Packages:** every package is `"private": true`, and its `files` ships only `dist/`. Leave both until the going-public checklist (PLAN.md §11). Core's `dist/` includes the line pools once they're built, so its tarball isn't for sharing.
 - **Biome Markdown formatting is off on purpose,** so it doesn't reformat PLAN.md and the docs.
 - **CI** (`.github/workflows/ci.yml`) pins actions by commit SHA, and pins gitleaks by version and SHA-256. Keep both pinned when updating.

@@ -1,9 +1,13 @@
 import {
+  DEFAULT_LINE_WORDS,
+  DEFAULT_PHRASE_EXTRAS,
   DEFAULT_SYMBOLS,
   DEFAULT_WORDS_BITS,
   DEFAULT_WORDS_SEPARATOR,
   FLOOR_BITS,
   hatch,
+  MAX_LINE_WORDS,
+  MIN_LINE_WORDS,
   SUBTITLE,
   TAGLINE,
 } from "@passtivus/core";
@@ -11,33 +15,54 @@ import {
 export function helpText(tinsel: boolean): string {
   const header = hatch({ type: "help" }, { tinsel }).map((line) => `${line}\n\n`);
   const aside = hatch({ type: "tinsel-help" }, { tinsel }).map((line) => `. ${line}`);
+  const { digits, symbols } = DEFAULT_PHRASE_EXTRAS;
   return `${header.join("")}passtivus: ${TAGLINE}
 ${SUBTITLE}
 
 Usage
-  passtivus [options]          make a passphrase from random words of the show
-  passtivus words [options]    the same (alias: gen)
-  passtivus festivus           the pole
+  passtivus [options]           a real line from the show, plus random digits
+                                and a symbol (same as: passtivus phrase)
+  passtivus words [options]     random words from the show, for more strength
+                                (alias: gen)
+  passtivus check               estimate how strong a password is; asks for one
+                                without showing it, or reads it from a pipe
+                                (alias: airing)
+  passtivus festivus            the pole
 
-Strength
-  -b, --bits <n>          as few words as reach this strength (default ${DEFAULT_WORDS_BITS})
+  "passtivus regift" is "passtivus phrase" with another credit line.
+
+Phrases
+      --lines <n>         how many lines to chain (default 1)
+      --length <n|a-b>    words in a line: ${MIN_LINE_WORDS} to ${MAX_LINE_WORDS}, or a range such as 4-6
+                          (default ${DEFAULT_LINE_WORDS})
+      --famous            use the famous lines, which attackers know too
+
+Words
   -w, --words <n>         exactly this many words; overrides --bits
       --canon <n>         take this many words from the hand-picked show words;
                           they go first, and add a little less strength each
-      --digits <n>        add random digits
-      --symbols <n>       add random symbols
+
+Strength
+  -b, --bits <n>          reach at least this strength. Words: with as few words
+                          as it takes (default ${DEFAULT_WORDS_BITS}). Phrases: with random spots,
+                          then more digits and symbols, then more lines
+      --digits <n>        random digits to add (phrases: ${digits}, words: 0)
+      --symbols <n>       random symbols to add (phrases: ${symbols}, words: 0)
       --symbol-set <s>    symbols to pick from (default ${DEFAULT_SYMBOLS})
       --caps <n>          capitalize this many words, picked at random
       --place <where>     put digits and symbols at the end, or at random
                           spots between words: end or random (default end)
-      --force             allow less than ${FLOOR_BITS} bits, with a warning
+      --force             allow less than ${FLOOR_BITS} bits, or a line with nothing
+                          random added, with a warning
 
 Output
   -n, --count <n>         how many passphrases to make (default 1)
-  -s, --sep <text>        what goes between words (default "${DEFAULT_WORDS_SEPARATOR}");
-                          with "", every word is capitalized instead
-      --copy              copy to the clipboard instead of printing
-      --json              print JSON, including the strength
+  -s, --sep <text>        what goes between words (default: a space in phrases,
+                          "${DEFAULT_WORDS_SEPARATOR}" in words); with "", every word is capitalized
+      --copy              copy to the clipboard instead of printing; leaves out
+                          the credit too, since it gives most of a line away
+      --json              print JSON, with the strength and credits; check has
+                          it too
       --explain           show what each part adds to the strength
                           (alias: --feats-of-strength)
       --no-tinsel         no color, banner or jokes${aside.join("")}

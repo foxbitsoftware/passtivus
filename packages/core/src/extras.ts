@@ -66,10 +66,15 @@ function checkSymbolSet(set: string): string {
   return set;
 }
 
-/** Checks that a separator can't be mistaken for part of a word. */
-export function checkSeparator(separator: string): string {
+/** Checks that a separator can't be mistaken for part of a word, and fits the extras. */
+export function checkSeparator(separator: string, { caps }: Extras): string {
   if (/[\p{L}\p{M}\p{C}]/u.test(separator)) {
     throw new SettingsError("The separator can't contain letters or control characters");
+  }
+  if (separator === "" && caps > 0) {
+    throw new SettingsError(
+      "Random capitals need a separator: without one, every word is capitalized anyway",
+    );
   }
   return separator;
 }
