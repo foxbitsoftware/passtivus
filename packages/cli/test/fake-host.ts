@@ -15,7 +15,7 @@ export const CREDITS: CreditsFile = {
 /** Stands in for the generated line files: as many lines as the real ones, all made up. */
 export function fakeLineFile(name: string): CreditsFile | LineFile {
   if (name === "credits") return CREDITS;
-  const [count, words] = name === "famous" ? [256, 3] : [4505, Number(name)];
+  const [count, words] = name === "famous" ? [256, 3] : [4504, Number(name)];
   return numberedLines(count, words).map((text, i) => [text, i % 2, i % 3, 1]);
 }
 

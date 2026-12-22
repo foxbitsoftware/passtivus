@@ -169,14 +169,14 @@ Phrase-mode output says this in one line, so nobody has to read the docs to find
 
 | Part | ≈ Bits | Notes |
 |---|---|---|
-| A 5-word line from the default pool | 12.1 | 4,505 distinct lines after every filter in §7 (measured) |
+| A 5-word line from the default pool | 12.1 | 4,504 distinct lines after every filter in §7 (measured) |
 | A famous line (`--famous`, 256 lines) | 8 | Also in public quote lists, so it is just as weak against a generic attacker |
 | Each random digit | +3.3 | 1 of 10 |
 | Each random symbol | +3.3 | 1 of ~10 easy-to-type symbols (`--symbol-set` changes the set) |
 | `--place random` instead of at the end | about +7.4 for the default 2 digits and 1 symbol | 168 distinct layouts around a 5-word line. Fewer than 6 spots × 3 extras suggests, because layouts that look the same count once. |
 | Each random capitalized word (`--caps`) | about +2.3 for one word | 1 of 5 words |
 | A second line (`--lines 2`) | +12.1 | |
-| A wider length range (`--length 4-6`) | about +1.5 | 13,013 lines |
+| A wider length range (`--length 4-6`) | about +1.5 | 13,008 lines |
 
 Longer lines are *not* stronger: the show has fewer of them, so a 10-word line comes from a smaller pool (10.9 bits) than a 5-word line.
 
@@ -228,7 +228,7 @@ We can't know how someone else's password was made, so we can't compute its true
 - never repeats the password, since it was typed where nobody could see it
 - says what a random-looking password is worth if a generator made it, because zxcvbn rates those low. Not for a line or a sentence, though: that number would drown out the real one.
 
-Measured against the generator: of the 32,755 lines, all are recognized but five of three letters, which count as letters. In 224,000 samples over 112 recipes, with all kinds of separators, two estimates came out above the real strength: 2-word lines with a two-symbol separator and extras at random spots. It can come out below, because `check` can't tell that spots, capitals and digits were picked at random.
+Measured against the generator: of the 32,742 lines, all are recognized but five of three letters, which count as letters. In 224,000 samples over 112 recipes, with all kinds of separators, two estimates came out above the real strength: 2-word lines with a two-symbol separator and extras at random spots. It can come out below, because `check` can't tell that spots, capitals and digits were picked at random.
 
 ### Other safeguards
 
@@ -294,11 +294,11 @@ passtivus/
 - Plain JSON, one file per line length (`lines/5.json`, `lines/6.json`, …), plus `famous.json`.
 - Small lookup tables for episodes and characters (`credits.json`).
 - Each entry holds the normalized line, an episode index, a character index and a "said N times" count.
-- Measured: 32,755 lines, 1.46 MB raw (0.51 MB gzip) in total, built in a few seconds.
+- Measured: 32,742 lines, 1.46 MB raw (0.51 MB gzip) in total, built in a few seconds.
 
 **Runtime**
 - The CLI loads only the files the settings need.
-- The 5-word file holds 4,505 lines (173 KB raw, 58 KB gzip) and parses in milliseconds.
+- The 5-word file holds 4,504 lines (173 KB raw, 58 KB gzip) and parses in milliseconds.
 - `--character` narrows the loaded lines before the pick. That is a pool choice, so Rule 3 still holds.
 - `check` loads every file and looks lines up by their letters alone. Loading zxcvbn's word lists and all the lines takes about 0.1 s.
 

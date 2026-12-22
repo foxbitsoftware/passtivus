@@ -11,7 +11,7 @@ const RUN_ON = new LinePool("line", madeUpLines("one", "three", "one two", "two 
 /** Mixed lengths that never run together, because no line starts with another. */
 const CLEAR = new LinePool("line", madeUpLines("one", "two three", "three two one"));
 /** As many 5-word lines as the real default pool has, so its numbers are the real ones. */
-const REAL_SIZE = new LinePool("line", madeUpLines(...numberedLines(4505, 5)));
+const REAL_SIZE = new LinePool("line", madeUpLines(...numberedLines(4504, 5)));
 
 type Options = Omit<PhraseOptions, "pool"> & { pool?: LinePool };
 const plan = (options: Options = {}) => planPhrase({ pool: REAL_SIZE, ...options });

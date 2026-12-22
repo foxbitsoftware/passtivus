@@ -10,24 +10,24 @@
       "sha256": "ceafeab3f07e5dd9d071ae474f3403206dbd08b0c546236f57b17127156b840c"
     },
     "packages/core/data/lines/4.json": {
-      "size": 4387,
-      "sha256": "812bd8146a84b012440bbe075a29fdbf57e1fab4ffdcdbb24ae7f0923bb13f7a"
+      "size": 4384,
+      "sha256": "700c42d74afa6eaeec3aa8aaf7a0f0a419effc855decc655c16e924ccc21ba28"
     },
     "packages/core/data/lines/5.json": {
-      "size": 4505,
-      "sha256": "8c408ad38a58924085fda6a8b3607d2cdd6866fa37465d5407476020bc37e246"
+      "size": 4504,
+      "sha256": "3bdbeca1a47313b5c484599e52c04c0fbe28583fff5ee4dc37fdafc2344fe3e1"
     },
     "packages/core/data/lines/6.json": {
-      "size": 4121,
-      "sha256": "707017c53098ac43f2cbaf91bf3ae719cdde6cdd8e6529beb9d0d40095a50440"
+      "size": 4120,
+      "sha256": "97e2cee1b20408781ba52c19cbcfaf5216cb0c2190297ddecfe7cc85d2708f18"
     },
     "packages/core/data/lines/7.json": {
-      "size": 3635,
-      "sha256": "14adc0748cb2d8b142a9ed95371f38b870b840720a6b9a2b061f576e3e831809"
+      "size": 3632,
+      "sha256": "3f28b8b325827a3a032329d75f10dbb127e602e1cdd37aa77681913bed2cfe90"
     },
     "packages/core/data/lines/8.json": {
-      "size": 2946,
-      "sha256": "a2fd45740c1eb5a799dc379c6063f333214217fc8a5232432f7aaa63b251d7d8"
+      "size": 2942,
+      "sha256": "d939f32f34cf8b1631c56497d2718f3bcf6109475fa001ac33a2398b442515ec"
     },
     "packages/core/data/lines/9.json": {
       "size": 2378,
@@ -42,8 +42,8 @@
       "sha256": "3113e5f418bfe32a07a59f5e420d1ffafdcf45cdcfdb53f507903770e14018e0"
     },
     "packages/core/data/lines/12.json": {
-      "size": 1202,
-      "sha256": "16e451f8db015920bd4a4b823d4437c8f49b75dd7eb174c0a2db6320196f1a0e"
+      "size": 1201,
+      "sha256": "4c45f3a91fc83fc0e24ced4fc4e4f578566f1065e3e8cf7d825b8c0a032f9813"
     },
     "packages/core/data/lines/famous.json": {
       "size": 256,
@@ -55,7 +55,11 @@
     },
     "packages/core/src/words/script.ts": {
       "size": 4096,
-      "sha256": "3cc17a087155be12f304316aa9f62731bf5efe0fb0b1f18679c2781f4a984841"
+      "sha256": "8085058028f05187a9eed0ddba2837a14f4c52cf16052aa790a6667c64f62500"
+    },
+    "packages/core/src/words/characters.ts": {
+      "size": 11,
+      "sha256": "52b7099c3a32765bcd0e45e65e022f818f12eac79aa1b956b46d1349ebf53c11"
     }
   }
 }

@@ -37,6 +37,7 @@ export {
 export type { RandomSource } from "./random.ts";
 export { SUBTITLE, TAGLINE } from "./taglines.ts";
 export { CANON } from "./words/canon.ts";
+export { CHARACTER_WORDS } from "./words/characters.ts";
 export { WordPool } from "./words/pool.ts";
 export { SCRIPT } from "./words/script.ts";
 export {

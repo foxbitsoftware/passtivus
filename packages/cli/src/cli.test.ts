@@ -138,7 +138,7 @@ describe("phrase", () => {
       tier: "weak",
       belowFloor: false,
       parts: [
-        { kind: "lines", label: "2 random lines, each 1 of 4,505", bits: 24.2 },
+        { kind: "lines", label: "2 random lines, each 1 of 4,504", bits: 24.2 },
         { kind: "digits", label: "2 random digits, each 1 of 10", bits: 6.6 },
         { kind: "symbols", label: "1 random symbol, 1 of 10", bits: 3.3 },
       ],
