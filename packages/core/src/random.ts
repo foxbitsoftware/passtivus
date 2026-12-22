@@ -20,6 +20,22 @@ const UINT32_RANGE = 2 ** 32;
  */
 const MAX_DRAWS = 128;
 
+/**
+ * Throws if a source leaves the array untouched or repeats a single value. Without
+ * this, every pick would be the same, at full claimed strength. Call it once per
+ * passphrase, before the first pick.
+ *
+ * It can't tell good randomness from bad: that is what Web Crypto is for. A
+ * working source fails it with probability 2^-96.
+ */
+export function checkSource(random: RandomSource): void {
+  const sample = new Uint32Array(4);
+  random.getRandomValues(sample);
+  if (sample.every((value) => value === sample[0])) {
+    throw new Error("The random source looks broken: it keeps returning the same value");
+  }
+}
+
 /** A uniformly random integer in [0, size). */
 export function randomIndex(size: number, random: RandomSource): number {
   if (!Number.isInteger(size) || size < 1 || size > UINT32_RANGE) {

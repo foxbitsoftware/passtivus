@@ -22,7 +22,9 @@ export class WordPool {
       seen.add(word);
     }
     this.name = name;
-    this.#words = list;
+    // Frozen, because `words` hands this list out: a pool that shrank or gained a
+    // repeat after its strength was counted would be weaker than the number shown.
+    this.#words = Object.freeze(list);
   }
 
   get size(): number {

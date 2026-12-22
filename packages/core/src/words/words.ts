@@ -10,7 +10,7 @@ import {
   plural,
   resolveExtras,
 } from "../extras.ts";
-import { type RandomSource, randomItem } from "../random.ts";
+import { checkSource, type RandomSource, randomItem } from "../random.ts";
 import { CANON } from "./canon.ts";
 import type { WordPool } from "./pool.ts";
 
@@ -83,6 +83,7 @@ export function planWords(options: WordsOptions = {}): WordsRecipe {
     strength,
     belowFloor,
     generate: (random) => {
+      checkSource(random);
       const picks = Array.from({ length: words }, () => randomItem(pool.words, random));
       return assemble(picks, extras, separator, random);
     },

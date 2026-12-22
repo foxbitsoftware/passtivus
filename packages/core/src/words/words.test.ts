@@ -6,6 +6,8 @@ import { WordPool } from "./pool.ts";
 import { planWords, type WordsOptions } from "./words.ts";
 
 const TRICKY = new WordPool("tricky", ["pen", "dant", "pendant"]);
+/** Fixed picks, after the four values that generate() uses to check the source. */
+const picks = (...values: number[]) => scripted(1, 2, 3, 4, ...values);
 const kinds = (options: WordsOptions) => planWords(options).strength.parts.map((p) => p.kind);
 
 describe("words mode", () => {
@@ -24,7 +26,12 @@ describe("words mode", () => {
 
   it("picks each word by its own index, repeats included", () => {
     const recipe = planWords({ pool: TRICKY, words: 3, force: true });
-    expect(recipe.generate(scripted(2, 0, 2))).toBe("pendant-pen-pendant");
+    expect(recipe.generate(picks(2, 0, 2))).toBe("pendant-pen-pendant");
+  });
+
+  it("refuses a random source that does nothing", () => {
+    const broken = { getRandomValues: (array: Uint32Array) => new Uint32Array(array.length) };
+    expect(() => planWords().generate(broken)).toThrow(/random source looks broken/);
   });
 
   it("uses as few words as reach the target, counting the extras", () => {
@@ -102,12 +109,12 @@ describe("output format", () => {
   const all = { pool: TRICKY, words: 2, digits: 2, symbols: 1, force: true } as const;
 
   it("puts digits, then symbols, at the end by default", () => {
-    expect(planWords(all).generate(scripted(0, 1, 4, 9, 1))).toBe("pen-dant-49@");
+    expect(planWords(all).generate(picks(0, 1, 4, 9, 1))).toBe("pen-dant-49@");
   });
 
   it("puts them anywhere around the words on request", () => {
     // digit slots {0, 1} of 3; places {0, 2, 4} of 5 → before, between and after.
-    const random = scripted(0, 1, /* slots */ 0, 0, /* places */ 0, 1, 2, /* picks */ 4, 9, 1);
+    const random = picks(0, 1, /* slots */ 0, 0, /* places */ 0, 1, 2, /* picks */ 4, 9, 1);
     expect(planWords({ ...all, place: "random" }).generate(random)).toBe("4-pen-9-dant-@");
   });
 

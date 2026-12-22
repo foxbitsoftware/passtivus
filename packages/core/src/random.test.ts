@@ -1,8 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { chiSquaredZ, scripted, seeded } from "../test/random-sources.ts";
-import { randomIndex, randomItem, randomSubset } from "./random.ts";
+import { checkSource, randomIndex, randomItem, randomSubset } from "./random.ts";
 
 const MAX = 2 ** 32 - 1;
+
+describe("checkSource", () => {
+  it.each([
+    ["does nothing", () => undefined],
+    ["returns a new array instead", (array: Uint32Array) => array.map(() => 7)],
+    ["is stuck on one value", (array: Uint32Array) => array.fill(815)],
+  ])("rejects a source that %s", (_, getRandomValues) => {
+    expect(() => checkSource({ getRandomValues })).toThrow(/random source looks broken/);
+  });
+
+  it("accepts Web Crypto, and values that only partly repeat", () => {
+    expect(() => checkSource(globalThis.crypto)).not.toThrow();
+    expect(() => checkSource(scripted(0, 0, 0, 1))).not.toThrow();
+  });
+});
 
 describe("randomIndex", () => {
   it("rejects values from the incomplete last block and draws again", () => {

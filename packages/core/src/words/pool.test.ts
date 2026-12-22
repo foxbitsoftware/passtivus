@@ -26,4 +26,14 @@ describe("WordPool", () => {
     source.push("pez");
     expect(pool.size).toBe(2);
   });
+
+  it("can't be changed through the list it hands out", () => {
+    const pool = new WordPool("test", ["pez", "babka"]);
+    const words = pool.words as string[];
+    expect(() => words.push("pez")).toThrow(TypeError);
+    expect(() => {
+      words.length = 1;
+    }).toThrow(TypeError);
+    expect(pool.words).toEqual(["pez", "babka"]);
+  });
 });
