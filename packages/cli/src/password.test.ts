@@ -1,5 +1,5 @@
 import { PassThrough } from "node:stream";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CancelledError, readPassword } from "./password.ts";
 
 function streams(isTTY: boolean) {
@@ -44,6 +44,37 @@ describe("a typed password", () => {
 
   it("can't be empty", async () => {
     await expect(typing("\r")).rejects.toThrow("no password to check");
+  });
+
+  it.each([
+    [["babka\rpez"]],
+    [["babka\rpez\r"]],
+    [["babka\r\r"]],
+    [["babka\r", "pez\r"]], // a long paste comes in pieces
+  ])("must be exactly one, when pasted: %j", async (keys) => {
+    await expect(typing(...keys)).rejects.toThrow("one password at a time");
+  });
+
+  it("can be pasted with the line break after it", async () => {
+    expect((await typing("babka\r")).password).toBe("babka");
+    expect((await typing("babka\r\n")).password).toBe("babka");
+  });
+
+  it("goes on after Ctrl+Z and fg", async () => {
+    // Instead of really stopping the test run.
+    const kill = vi.spyOn(process, "kill").mockReturnValue(true);
+    try {
+      const { input, output, shown } = streams(true);
+      const password = readPassword("Password: ", input, output);
+      input.write("bab\x1a");
+      await vi.waitFor(() => expect(kill).toHaveBeenCalledWith(process.pid, "SIGTSTP"));
+      process.emit("SIGCONT");
+      input.write("ka\r");
+      expect(await password).toBe("babka");
+      expect(shown()).toBe("Password: Password: \n");
+    } finally {
+      kill.mockRestore();
+    }
   });
 });
 

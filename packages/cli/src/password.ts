@@ -12,6 +12,12 @@ export class CancelledError extends Error {
 }
 
 /**
+ * How long to wait for more after a line, in ms. A long paste arrives in pieces, but they
+ * follow each other closer than anyone can type.
+ */
+const PASTE_GAP = 50;
+
+/**
  * Reads a password: typed where nobody can see it, or whatever is piped in. It never comes
  * from the command line, which ends up in the shell's history (PLAN.md §5, rule 5).
  */
@@ -39,8 +45,21 @@ async function ask(
   output.write(prompt);
   try {
     return await new Promise<string>((resolve, reject) => {
-      editor.once("line", resolve);
+      const lines: string[] = [];
+      // Everything that was pasted, so that `readPassword` can refuse more than one line.
+      const done = () => resolve([...lines, ...(editor.line ? [editor.line] : [])].join("\n"));
+      let waiting: NodeJS.Timeout | undefined;
+      editor.on("line", (line) => {
+        lines.push(line);
+        clearTimeout(waiting);
+        waiting = setTimeout(done, PASTE_GAP);
+      });
       editor.once("close", () => reject(new CancelledError()));
+      // After Ctrl+Z and `fg`, Node leaves it to us to go on reading.
+      editor.on("SIGCONT", () => {
+        output.write(prompt);
+        editor.resume();
+      });
     });
   } finally {
     editor.close();
