@@ -12,7 +12,7 @@ The jokes are decoration; the numbers are honest. Every random choice comes from
 
 ## Status
 
-Early development, and not on npm yet. The `passtivus` command makes phrases and words passphrases, and can check a password you already have. The plan, the security model and the roadmap are in [PLAN.md](PLAN.md).
+The command-line version is complete (1.0), but not on npm yet. A web version is planned. The plan, the security model and the roadmap are in [PLAN.md](PLAN.md).
 
 ## Try it
 
@@ -22,7 +22,7 @@ You need Node.js 24 or later. From a clone of this repository:
 npm ci
 npm run corpus:fetch && npm run corpus:build
 npm run package
-npm install --global ./passtivus-core-0.1.0.tgz ./passtivus-estimate-0.1.0.tgz ./passtivus-0.1.0.tgz
+npm install --global ./passtivus-core-1.0.0.tgz ./passtivus-estimate-1.0.0.tgz ./passtivus-1.0.0.tgz
 passtivus
 ```
 
@@ -74,9 +74,32 @@ For a password manager or disk encryption, use: passtivus words
 
 | Option | What it does |
 |---|---|
+| `--character Kramer` | Only lines that Kramer says, or Kramer's favorite words. `passtivus pools` lists who there is |
+| `--interactive` | Shows one at a time: space for another, enter to keep it, `c` to copy, `m` to mask, `r` to rehearse, `q` to quit |
+| `--copy` | Copies to the clipboard instead of printing, and clears it after 30 seconds |
+| `--copy --mask` | The same, with a masked version on the screen, in case someone is watching |
 | `--explain` | Shows what each part adds to the strength |
-| `--copy` | Copies to the clipboard instead of printing |
 | `--count 5 --json` | Five of them, as JSON |
+
+### Learning it by heart
+
+`passtivus rehearse` asks for a passphrase without showing it, then has you type it from memory five times over about two minutes. Nothing is stored.
+
+### Your own words and settings
+
+`passtivus import words.txt` saves a word list of your own: one word per line, with or without dice numbers. Then use `passtivus words --imported`.
+
+A JSON file saves options that you'd rather not type every time:
+
+```json
+{
+  "phrase": { "lines": 2, "place": "random" },
+  "words": { "bits": 90 },
+  "no-tinsel": true
+}
+```
+
+What you type still wins, and `--defaults` leaves the saved settings out. `passtivus export` prints them, to import on another computer.
 
 ### Checking a password
 
@@ -86,7 +109,7 @@ For a password manager or disk encryption, use: passtivus words
 
 - **Piped output is passphrases only,** one per line. The strength, the credits, the banner and the jokes are for people at a terminal.
 - **Below 20 bits, Passtivus refuses** (exit code 2), unless you add `--force`. It also refuses a line with nothing random added: that's a quote, not a password.
-- **`--copy` leaves the passphrase on the clipboard** until you copy something else. On Linux it needs `xclip`, `xsel` or `wl-clipboard`.
+- **`--copy` clears the clipboard after 30 seconds,** unless you've copied something else by then. A clipboard manager may still remember it. On Linux it needs `xclip`, `xsel` or `wl-clipboard`.
 - **`--no-tinsel`** turns off the color, the banner and the jokes.
 
 ## Development

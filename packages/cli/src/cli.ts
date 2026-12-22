@@ -1,7 +1,7 @@
 import { hatch, type RefusalReason, RefusedError, SettingsError } from "@passtivus/core";
 import { check } from "./check.ts";
 import { ClipboardError } from "./clipboard.ts";
-import { generate } from "./generate.ts";
+import { generate, type Plan } from "./generate.ts";
 import { helpText } from "./help.ts";
 import type { Host } from "./host.ts";
 import { exportCommand, importCommand } from "./import.ts";
@@ -99,8 +99,8 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
       ? fail('"import" takes one file at a time. Try --help.', host)
       : fail(`"${typed}" doesn't take arguments, but got "${extra}". Try --help.`, host);
   }
-  /** Which options come from the settings, in case they're what goes wrong. */
-  let used: readonly string[] = [];
+  /** Saved options that are part of what went wrong. */
+  let blamed: readonly string[] = [];
   try {
     checkOptionsFor(command, options);
     options = withAliases(options);
@@ -112,20 +112,27 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
     if (saved instanceof Error) {
       throw new SettingsError(`${saved.message}, or add --defaults to leave them out`);
     }
-    if (command === "phrase" || command === "words") {
-      ({ options, used } = withSaved(options, saved[command]));
-    }
     const own = saved["word-list"];
-    const make = options.interactive ? interactive : generate;
     switch (command) {
-      case "phrase": {
-        const plan = phrasePlan(options, { regifted: typed === "regift", tinsel }, host);
-        await make(plan, options, tinsel, host);
+      case "phrase":
+      case "words": {
+        const planFor = (options: Options) =>
+          command === "phrase"
+            ? phrasePlan(options, { regifted: typed === "regift", tinsel }, host)
+            : wordsPlan(options, own);
+        const { options: all, used } = withSaved(options, saved[command]);
+        let plan: Plan;
+        try {
+          plan = planFor(all);
+        } catch (error) {
+          // Not their fault if it goes just as wrong without them.
+          if ((error as Error).message !== problemWith(() => planFor(options))) blamed = used;
+          throw error;
+        }
+        const make = all.interactive ? interactive : generate;
+        await make(plan, all, tinsel, host);
         break;
       }
-      case "words":
-        await make(wordsPlan(options, own), options, tinsel, host);
-        break;
       case "check":
         await check(options, own, tinsel, host);
         break;
@@ -147,7 +154,7 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
   } catch (error) {
     if (error instanceof RefusedError) {
       const code = refuse(error, command, tinsel, host);
-      blameSettings(used, host);
+      blameSettings(blamed, host);
       return code;
     }
     if (error instanceof CancelledError) {
@@ -155,7 +162,7 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
     }
     if (!EXPECTED.some((type) => error instanceof type)) throw error;
     const code = fail((error as Error).message, host);
-    if (error instanceof SettingsError) blameSettings(used, host);
+    blameSettings(blamed, host);
     return code;
   }
 }
@@ -172,10 +179,20 @@ function savedSettings({ defaults }: Options, host: Host): Settings | SettingsEr
   }
 }
 
+/** What's wrong with a plan, or undefined if nothing is. */
+function problemWith(plan: () => unknown): string | undefined {
+  try {
+    plan();
+    return undefined;
+  } catch (error) {
+    return (error as Error).message;
+  }
+}
+
 /** Without this, a complaint about an option that nobody typed would make no sense. */
-function blameSettings(used: readonly string[], host: Host): void {
-  if (used.length === 0) return;
-  const names = used.map((name) => `--${name}`).join(", ");
+function blameSettings(blamed: readonly string[], host: Host): void {
+  if (blamed.length === 0) return;
+  const names = blamed.map((name) => `--${name}`).join(", ");
   host.stderr(`Your saved settings count too (${names}). To leave them out, add --defaults.\n`);
 }
 

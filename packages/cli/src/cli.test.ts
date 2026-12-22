@@ -845,10 +845,18 @@ describe("import and export", () => {
     const { type } = computer('{ "words": { "caps": 1, "digits": 2 } }');
     const hint = "Your saved settings count too (--caps, --digits). To leave them out, add --def";
     expect((await type(["words", "--sep", ""])).stderr).toContain(hint);
-    expect((await type(["words", "-w", "1", "--digits", "0"])).stderr).toContain(
-      "Your saved settings count too (--caps).",
-    );
-    expect((await type(["words", "--bits", "x", "--defaults"])).stderr).not.toContain("saved");
+    // These would go wrong without them too.
+    for (const argv of [
+      ["-w", "1", "--digits", "0"],
+      ["--bits", "x"],
+      ["--imported"],
+      ["--mask"],
+      ["-i", "--copy"],
+    ]) {
+      const { code, stderr } = await type(["words", ...argv]);
+      expect(code).not.toBe(EXIT.ok);
+      expect(stderr).not.toContain("saved settings");
+    }
   });
 
   it("gets past broken settings with --defaults, --help or better settings", async () => {
