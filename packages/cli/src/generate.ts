@@ -55,7 +55,9 @@ export async function generate(
     throw new SettingsError("--json prints the passphrase and --copy doesn't, so pick one");
   }
   if (options.mask && !options.copy) {
-    throw new SettingsError("--mask hides most of the passphrase, so it needs --copy");
+    throw new SettingsError(
+      "--mask hides most of the passphrase, so it needs --copy or --interactive",
+    );
   }
   const count = wholeNumber("Count", toNumber(options.count) ?? 1, 1, MAX_COUNT);
   const made = Array.from({ length: count }, () => plan.make(host.random));
@@ -64,17 +66,17 @@ export async function generate(
   else await show(plan, made, options, tinsel, host);
 
   // Even when piped: whoever used --force should know what it let through.
-  for (const warning of warnings(plan)) {
-    host.stderr(`${host.style("yellow", `Warning: ${warning}.`)}\n`);
-  }
+  for (const warning of warnings(plan, host)) host.stderr(`${warning}\n`);
 }
 
-function warnings({ belowFloor, bare, together }: Plan): string[] {
-  return [
+/** What --force let through. */
+export function warnings({ belowFloor, bare, together }: Plan, host: Host): string[] {
+  const reasons = [
     belowFloor ? `below the ${FLOOR_BITS}-bit minimum, so this is easy to guess` : [],
     bare ? "nothing random was added, so this is a quote, not a password" : [],
     together ? "nothing shows where one word ends and the next begins" : [],
   ].flat();
+  return reasons.map((reason) => host.style("yellow", `Warning: ${reason}.`));
 }
 
 async function show(
@@ -97,7 +99,7 @@ async function show(
   } else if (host.interactive) {
     // No credits: who says it and where gives most of a line away to anyone watching.
     if (options.mask) host.stderr(`${maskedLines(plan, made, tinsel).join("\n")}\n\n`);
-    host.stderr(copiedLine(made.length, seconds, tinsel));
+    host.stderr(`${copiedLine(made.length, seconds, tinsel)}\n`);
   }
 
   if (host.interactive) host.stderr("\n");
@@ -106,7 +108,7 @@ async function show(
 }
 
 /** Who said each line. Never show these for a passphrase that isn't on screen itself. */
-function creditLines(
+export function creditLines(
   { creditLine }: Plan,
   { credits = [] }: Made,
   tinsel: boolean,
@@ -122,7 +124,12 @@ function creditLines(
     .join("");
 }
 
-function maskedLines({ masked, strength }: Plan, made: readonly Made[], tinsel: boolean): string[] {
+/** What to show instead, and what that leaves to guess. */
+export function maskedLines(
+  { masked, strength }: Plan,
+  made: readonly Made[],
+  tinsel: boolean,
+): string[] {
   const [word = "***"] = hatch({ type: "mask" }, { tinsel });
   const lines = made.map(({ passphrase }) => masked.hide(passphrase, word));
   if (masked.bitsLeft === strength.bits) return lines;
@@ -130,12 +137,12 @@ function maskedLines({ masked, strength }: Plan, made: readonly Made[], tinsel: 
   return [...lines, `Anyone who sees that still has ${left} to guess.`];
 }
 
-function copiedLine(count: number, seconds: number | undefined, tinsel: boolean): string {
+export function copiedLine(count: number, seconds: number | undefined, tinsel: boolean): string {
   const what = count === 1 ? "it" : `all ${count}`;
   const cheer = hatch({ type: "copied" }, { tinsel }).map((line) => `${line} `);
   const next =
     seconds === undefined
       ? "It stays there until you copy something else."
       : `It's cleared in ${seconds} seconds, unless you copy something else first.`;
-  return `${cheer.join("")}Copied ${what} to the clipboard. ${next}\n`;
+  return `${cheer.join("")}Copied ${what} to the clipboard. ${next}`;
 }

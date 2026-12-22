@@ -12,6 +12,8 @@ export interface Host {
    */
   readonly interactive: boolean;
   readonly now: Date;
+  /** Whether someone can type: stdin is a terminal, not a pipe. */
+  readonly keyboard: boolean;
   /** Always `globalThis.crypto` outside tests. Never build an option that sets it. */
   readonly random: RandomSource;
   /** Passphrases, and output that was asked for, such as --help. */
@@ -31,8 +33,14 @@ export interface Host {
    */
   lineFile(name: string): unknown;
   /**
-   * Asks for a password without showing it, or reads it from a pipe. Throws a
-   * `CancelledError` if the person backs out.
+   * Asks for a password without showing it, or reads it from a pipe. Returns whatever comes:
+   * `onePassword` checks it. Throws a `CancelledError` if the person backs out.
    */
   readPassword(prompt: string): Promise<string>;
+  /** Waits for a single key, without showing it. Throws a `CancelledError` on Ctrl+C. */
+  readKey(): Promise<string>;
+  /** Waits, unless the person presses Enter. What they type meanwhile isn't shown. */
+  pause(ms: number): Promise<void>;
+  /** Runs something on a screen of its own, which leaves nothing behind. */
+  fullScreen<T>(body: () => Promise<T>): Promise<T>;
 }

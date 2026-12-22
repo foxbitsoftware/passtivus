@@ -4,6 +4,7 @@ import { ClipboardError } from "./clipboard.ts";
 import { generate } from "./generate.ts";
 import { helpText } from "./help.ts";
 import type { Host } from "./host.ts";
+import { interactive } from "./interactive.ts";
 import { NoLinesError } from "./lines.ts";
 import {
   type Command,
@@ -15,6 +16,7 @@ import {
 import { CancelledError } from "./password.ts";
 import { phrasePlan } from "./phrase.ts";
 import { pools } from "./pools.ts";
+import { rehearseCommand } from "./rehearse.ts";
 import { suggest } from "./suggest.ts";
 import { wordsPlan } from "./words.ts";
 
@@ -30,12 +32,16 @@ const COMMANDS: ReadonlyMap<string, Command> = new Map([
   ["gen", "words"],
   ["check", "check"],
   ["airing", "check"],
+  ["rehearse", "rehearse"],
   ["pools", "pools"],
   ["festivus", "festivus"],
 ]);
 
+/** These ask for a password, so whatever is typed after them is probably that. */
+const ASKS: ReadonlySet<Command | undefined> = new Set<Command>(["check", "rehearse"]);
+
 /** Mistakes and missing pieces that a message can explain. Anything else is a bug. */
-const EXPECTED = [SettingsError, ClipboardError, NoLinesError, CancelledError];
+const EXPECTED = [SettingsError, ClipboardError, NoLinesError];
 
 /** How to get past a refusal, besides --force. */
 const STRONGER: Partial<Record<Command, string>> = {
@@ -56,8 +62,8 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
   try {
     ({ values: options, positionals } = parseOptions(argv));
   } catch (error) {
-    const check = argv.find((arg) => COMMANDS.get(arg) === "check");
-    if (check !== undefined) return passwordTyped(check, outside);
+    const asking = argv.find((arg) => ASKS.has(COMMANDS.get(arg)));
+    if (asking !== undefined) return passwordTyped(asking, outside);
     // Node's advice after an unknown option is about arguments we don't take. Some of
     // its other messages end in a period already.
     const [message = ""] = (error as Error).message.split(/\. To specify a positional|\.$/);
@@ -79,26 +85,30 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
   const [typed = "phrase", extra] = positionals;
   const command = COMMANDS.get(typed);
   if (command === undefined) return unknownCommand(typed, tinsel, host);
-  // It takes no option with a value, so "-secret" isn't one, though it reads as --sep.
+  // They take no option with a value, so "-secret" isn't one, though it reads as --sep.
   const hasValue = Object.values(options).some((value) => typeof value === "string");
-  if (command === "check" && (extra !== undefined || hasValue)) return passwordTyped(typed, host);
+  if (ASKS.has(command) && (extra !== undefined || hasValue)) return passwordTyped(typed, host);
   if (extra !== undefined) {
     return fail(`"${typed}" doesn't take arguments, but got "${extra}". Try --help.`, host);
   }
   try {
     checkOptionsFor(command, options);
     options = withAliases(options);
+    const make = options.interactive ? interactive : generate;
     switch (command) {
       case "phrase": {
         const plan = phrasePlan(options, { regifted: typed === "regift", tinsel }, host);
-        await generate(plan, options, tinsel, host);
+        await make(plan, options, tinsel, host);
         break;
       }
       case "words":
-        await generate(wordsPlan(options), options, tinsel, host);
+        await make(wordsPlan(options), options, tinsel, host);
         break;
       case "check":
         await check(options, tinsel, host);
+        break;
+      case "rehearse":
+        await rehearseCommand(host);
         break;
       case "pools":
         pools(options, host);
@@ -111,6 +121,9 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
     return EXIT.ok;
   } catch (error) {
     if (error instanceof RefusedError) return refuse(error, command, tinsel, host);
+    if (error instanceof CancelledError) {
+      return fail(["cancelled", ...hatch({ type: "cancelled" }, { tinsel })].join(". "), host);
+    }
     if (EXPECTED.some((type) => error instanceof type)) return fail((error as Error).message, host);
     throw error;
   }
@@ -121,7 +134,7 @@ function fail(message: string, host: Host): ExitCode {
   return EXIT.error;
 }
 
-/** What follows `check` is probably the password, so this never repeats any of it. */
+/** What follows `check` or `rehearse` is probably the password, so this never repeats any of it. */
 function passwordTyped(command: string, host: Host): ExitCode {
   return fail(
     `"${command}" asks for the password itself. One typed as part of a command is saved in ` +

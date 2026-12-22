@@ -24,6 +24,7 @@ export const OPTIONS = {
   force: { type: "boolean" },
   count: { type: "string", short: "n" },
   copy: { type: "boolean" },
+  interactive: { type: "boolean", short: "i" },
   mask: { type: "boolean" },
   yada: { type: "boolean" },
   json: { type: "boolean" },
@@ -36,7 +37,7 @@ export const OPTIONS = {
 
 type OptionName = keyof typeof OPTIONS;
 export type Options = ReturnType<typeof parseOptions>["values"];
-export type Command = "phrase" | "words" | "check" | "pools" | "festivus";
+export type Command = "phrase" | "words" | "check" | "rehearse" | "pools" | "festivus";
 
 /** Splits the command line into options and the rest. Throws on unknown options. */
 export function parseOptions(argv: readonly string[]) {
@@ -80,6 +81,7 @@ const ONLY_FOR: Partial<Record<OptionName, Command>> = {
 /** Commands that generate nothing, and the few options they do take. */
 const TAKES: Partial<Record<Command, readonly OptionName[]>> = {
   check: ["json"],
+  rehearse: [],
   pools: ["json"],
   festivus: [],
 };

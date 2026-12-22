@@ -25,6 +25,7 @@ export function fakeHost(overrides: Partial<Host> = {}) {
   const host: Host = {
     version: "1.2.3",
     interactive: true,
+    keyboard: true,
     now: new Date(2026, 5, 1),
     random: seeded(7),
     stdout: (text) => {
@@ -40,6 +41,9 @@ export function fakeHost(overrides: Partial<Host> = {}) {
     },
     lineFile: fakeLineFile,
     readPassword: async () => "kX9#vQ2$mL7p",
+    readKey: async () => "q",
+    pause: async () => {},
+    fullScreen: (body) => body(),
     ...overrides,
   };
   return { host, seen };

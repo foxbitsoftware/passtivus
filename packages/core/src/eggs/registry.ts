@@ -24,6 +24,10 @@ export type EggEvent =
   | { readonly type: "credit"; readonly episode: string }
   /** The word to show instead of a hidden one. */
   | { readonly type: "mask" }
+  /** Asking for another one, again and again. */
+  | { readonly type: "rerolled"; readonly times: number }
+  /** Ctrl+C, where there's something to back out of. */
+  | { readonly type: "cancelled" }
   /** No separator, asked for as a close talker. */
   | { readonly type: "close-talker" }
   /** All lowercase, asked for as a low talker. */
@@ -141,6 +145,19 @@ export const EGGS: readonly Egg[] = [
     id: "yada-yada",
     trigger: "hidden words, with --mask or --yada",
     react: on("mask", "yada"),
+  },
+  {
+    id: "serenity-now",
+    trigger: "asking for another one 10 times or more",
+    react: (event) =>
+      event.type === "rerolled" && event.times >= 10
+        ? "Serenity now! It's a passphrase, you don't have to love it."
+        : undefined,
+  },
+  {
+    id: "get-out",
+    trigger: "Ctrl+C at a hidden prompt or in interactive mode",
+    react: on("cancelled", "Get out!"),
   },
   {
     id: "close-talker",

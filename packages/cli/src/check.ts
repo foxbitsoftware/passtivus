@@ -3,11 +3,12 @@ import type { Estimate } from "@passtivus/estimate";
 import type { Host } from "./host.ts";
 import { loadKnownLines } from "./lines.ts";
 import type { Options } from "./options.ts";
+import { onePassword } from "./password.ts";
 import { TIER_STYLES } from "./report.ts";
 
 /** The check command: how strong an existing password looks, and what's wrong with it. */
 export async function check(options: Options, tinsel: boolean, host: Host): Promise<void> {
-  const password = await host.readPassword("Password (it stays hidden): ");
+  const password = onePassword(await host.readPassword("Password (it stays hidden): "));
   // Loaded only here, because its word lists take a moment.
   const { createEstimator } = await import("@passtivus/estimate");
   const lines = loadKnownLines(host);

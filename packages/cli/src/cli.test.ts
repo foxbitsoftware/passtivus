@@ -589,13 +589,220 @@ describe("check", () => {
     });
   });
 
-  it("stops quietly when cancelled", async () => {
+  it("stops when cancelled", async () => {
     const readPassword = () => Promise.reject(new CancelledError());
     expect(await capture(["check"], { readPassword })).toMatchObject({
       code: EXIT.error,
       stdout: "",
-      stderr: "passtivus: cancelled\n",
+      stderr: "passtivus: cancelled. Get out!\n",
     });
+    expect((await capture(["check", "--no-tinsel"], { readPassword })).stderr).toBe(
+      "passtivus: cancelled\n",
+    );
+  });
+});
+
+describe("rehearse", () => {
+  /** Answers the prompts one after another, and notes what was asked and how long it waited. */
+  function person(...answers: string[]) {
+    const prompts: string[] = [];
+    const waits: number[] = [];
+    const host: Partial<Host> = {
+      readPassword: async (prompt) => {
+        prompts.push(prompt);
+        const answer = answers.shift();
+        if (answer === undefined) throw new CancelledError();
+        return answer;
+      },
+      pause: async (ms) => {
+        waits.push(ms / 1000);
+      },
+    };
+    return { prompts, waits, host };
+  }
+  const SECRET = "wetsuit-gnome-iron";
+
+  it("asks for it five times, further and further apart", async () => {
+    const { prompts, waits, host } = person(...Array<string>(6).fill(SECRET));
+    const result = await capture(["rehearse"], host);
+    expect(result).toMatchObject({ code: EXIT.ok, stdout: "", copied: [] });
+    expect(prompts).toHaveLength(6);
+    expect(prompts[5]).toBe("From memory, 5 of 5: ");
+    expect(waits).toEqual([5, 15, 30, 60]);
+    expect(result.stderr).toMatch(/That's 5 out of 5\. It's yours now\.\n$/);
+  });
+
+  it("allows two misses in a round, and stops at the third", async () => {
+    const almost = person(SECRET, "no", "", SECRET, "no", "no", SECRET);
+    const cancelled = await capture(["rehearse"], almost.host);
+    expect(cancelled.stderr).not.toContain("misses in a row");
+    expect(almost.prompts.at(-1)).toBe("From memory, 3 of 5: ");
+
+    const stuck = person(SECRET, "no", "", "wetsuit-gnome", SECRET);
+    const { code, stderr } = await capture(["rehearse"], stuck.host);
+    expect(code).toBe(EXIT.ok);
+    expect(stderr).toMatch(/3 misses in a row\. Have another look at it, then start over\.\n$/);
+    expect(stuck.prompts).toHaveLength(4);
+  });
+
+  it("never prints any of it, right or wrong", async () => {
+    const { host } = person(SECRET, "wetsuit-gnome", SECRET, SECRET, SECRET, SECRET, SECRET);
+    const { stdout, stderr } = await capture(["rehearse"], host);
+    expect(stdout + stderr).not.toMatch(/wetsuit|gnome|iron/i);
+  });
+
+  it("needs a passphrase, and a terminal", async () => {
+    expect((await capture(["rehearse"], person("").host)).stderr).toContain("no password there");
+    expect(await capture(["rehearse"], { keyboard: false })).toMatchObject({
+      code: EXIT.error,
+      stderr: "passtivus: rehearse needs a terminal to type in\n",
+    });
+  });
+
+  it.each([[["rehearse", SECRET]], [["rehearse", "-secret"]], [["rehearse", "--wetsuit-gnome"]]])(
+    "doesn't take it from the command line, or repeat it: %j",
+    async (argv) => {
+      const { code, stderr } = await capture(argv);
+      expect(code).toBe(EXIT.error);
+      expect(stderr).toContain(`"rehearse" asks for the password itself.`);
+      expect(stderr).not.toMatch(/wetsuit|gnome|secret/i);
+    },
+  );
+});
+
+describe("--interactive", () => {
+  const CLEAR = "\x1b[H\x1b[J";
+  /** Presses these keys, and splits what was shown into what each of them led to. */
+  async function press(argv: string[], keys: string[], overrides: Partial<Host> = {}) {
+    const left = [...keys];
+    const result = await capture([...argv, "-i"], {
+      readKey: async () => {
+        const key = left.shift();
+        if (key === undefined) throw new CancelledError();
+        return key;
+      },
+      ...overrides,
+    });
+    expect(left).toEqual([]);
+    const [, ...screens] = result.stdout.split(CLEAR);
+    return { ...result, screens };
+  }
+  const phrases = expectedPhrases({}, 12).map(({ passphrase }) => passphrase);
+  const [first = "", second = ""] = phrases;
+
+  it("shows another one with space, and prints the one that's kept", async () => {
+    const { code, screens, stdout, stderr } = await press([], [" ", "\r"]);
+    expect(code).toBe(EXIT.ok);
+    expect(screens).toHaveLength(2);
+    expect(screens[0]).toContain(`${first}\n`);
+    expect(screens[1]).toContain(`${second}\n`);
+    expect(stdout.endsWith(`${second}\n`)).toBe(true);
+    expect(stderr).toContain("22 bits");
+    expect(stderr).not.toContain(first);
+  });
+
+  it("runs on a screen of its own, and prints only after that's closed", async () => {
+    const order: string[] = [];
+    await press([], ["\r"], {
+      fullScreen: async (body) => {
+        order.push("open");
+        const result = await body();
+        order.push("close");
+        return result;
+      },
+      stdout: (text) => {
+        if (text === `${first}\n`) order.push("kept");
+      },
+    });
+    expect(order).toEqual(["open", "close", "kept"]);
+  });
+
+  it.each([["q"], ["Q"], ["\x1b"]])("leaves nothing after %j", async (key) => {
+    const { code, stderr, screens } = await press([], [key]);
+    expect(code).toBe(EXIT.ok);
+    expect(screens).toHaveLength(1);
+    expect(stderr).toBe("");
+  });
+
+  it("says what choosing a favorite costs, and when it's enough", async () => {
+    const { screens } = await press([], [...Array<string>(10).fill(" "), "q"]);
+    expect(screens[0]).not.toContain("favorite");
+    expect(screens[1]).toContain("Picking a favorite of these 2 can cost up to 1.0 bits.");
+    expect(screens[9]).not.toContain("Serenity now! ");
+    expect(screens[10]).toContain("Serenity now! ");
+    expect(screens[10]).toContain("favorite of these 11 can cost up to 3.5 bits.");
+  });
+
+  it("copies with c, and goes on if that fails", async () => {
+    const good = await press([], [" ", "c", "q"]);
+    expect(good.copied).toEqual([second]);
+    expect(good.screens[2]).toContain("It's cleared in 30 seconds");
+    const bad = await press([], ["c", "q"], {
+      copy: async () => {
+        throw new ClipboardError("Couldn't copy");
+      },
+    });
+    expect(bad.code).toBe(EXIT.ok);
+    expect(bad.screens[1]).toContain("Couldn't copy");
+  });
+
+  it("masks with m, credit included, until it's pressed again", async () => {
+    const { screens } = await press([], ["m", " ", "y", "q"]);
+    expect(screens[0]).toContain("m: mask");
+    for (const screen of screens.slice(1, 3)) {
+      expect(screen).toContain("yada yada yada\n");
+      expect(screen).toContain("m: show");
+      expect(screen).not.toContain(" — ");
+    }
+    expect(screens[3]).toContain(`${second}\n`);
+  });
+
+  it("starts masked with --mask, and doesn't print it by accident", async () => {
+    const { screens, stdout, copied } = await press(["--mask"], ["\r", "c", "q"]);
+    expect(screens[1]).toContain("Keeping it would show it.");
+    expect(copied).toEqual([first]);
+    expect(stdout).not.toContain(first);
+  });
+
+  it("rehearses with r, and comes back however that ends", async () => {
+    const good = await press([], ["r", "q"], { readPassword: async () => first });
+    expect(good.screens.at(-1)).toContain("That's 5 out of 5.");
+    const cancelled = await press([], ["r", "q"], {
+      readPassword: () => Promise.reject(new CancelledError()),
+    });
+    expect(cancelled.code).toBe(EXIT.ok);
+    expect(cancelled.screens.at(-1)).toContain(`${first}\n`);
+  });
+
+  it("ignores other keys", async () => {
+    const { screens } = await press([], ["x", "\x1b[A", "q"]);
+    expect(new Set(screens).size).toBe(1);
+  });
+
+  it("works for words, and with the warnings from --force", async () => {
+    const { screens } = await press(["words", "-w", "1", "--force"], ["q"]);
+    expect(screens[0]).toContain(expectedWords({ words: 1, force: true }));
+    expect(screens[0]).toContain("<yellow>Warning: ");
+  });
+
+  it("is cancelled by Ctrl+C", async () => {
+    expect(await press([], [])).toMatchObject({
+      code: EXIT.error,
+      stderr: "passtivus: cancelled. Get out!\n",
+    });
+  });
+
+  it.each([
+    [["--copy"], {}, "press c instead"],
+    [["--count", "2"], {}, "--count doesn't go with it"],
+    [["--json"], {}, "--json doesn't go with it"],
+    [[], { interactive: false }, "needs a terminal"],
+    [[], { keyboard: false }, "needs a terminal"],
+  ])("can't be used with %j and %j", async (argv, overrides, message) => {
+    const { code, stdout, stderr } = await capture(["-i", ...argv], overrides);
+    expect(code).toBe(EXIT.error);
+    expect(stdout).toBe("");
+    expect(stderr).toContain(message);
   });
 });
 

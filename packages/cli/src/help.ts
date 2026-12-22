@@ -28,6 +28,7 @@ Usage
   passtivus check               estimate how strong a password is; asks for one
                                 without showing it, or reads it from a pipe
                                 (alias: airing)
+  passtivus rehearse            practice typing a passphrase from memory
   passtivus pools               what there is to pick from, and who
   passtivus festivus            the pole
 
@@ -63,6 +64,8 @@ Strength
                           random added, with a warning
 
 Output
+  -i, --interactive       show one at a time: space for another, enter to keep
+                          it, c to copy, m to mask, r to rehearse, q to quit
   -n, --count <n>         how many passphrases to make (default 1)
   -s, --sep <text>        what goes between words (default: a space in phrases,
                           "${DEFAULT_WORDS_SEPARATOR}" in words); with "", every word is capitalized
@@ -73,8 +76,8 @@ Output
       --copy              copy to the clipboard instead of printing, and clear
                           that after 30 seconds; leaves out the credit too,
                           since it gives most of a line away
-      --mask              with --copy: show a masked version, in case someone
-                          is watching (alias: --yada)
+      --mask              with --copy or --interactive: show a masked version,
+                          in case someone is watching (alias: --yada)
       --json              print JSON, with the strength and credits; check and
                           pools have it too
       --explain           show what each part adds to the strength
