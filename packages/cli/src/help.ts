@@ -11,16 +11,41 @@ import {
   SUBTITLE,
   TAGLINE,
 } from "@passtivus/core";
+import type { Host } from "./host.ts";
 import { CHARACTER_LENGTH } from "./lines.ts";
+import { page, TITLE, wordmark } from "./look.ts";
 
-export function helpText(tinsel: boolean): string {
-  const header = hatch({ type: "help" }, { tinsel }).map((line) => `${line}\n\n`);
-  const aside = hatch({ type: "tinsel-help" }, { tinsel }).map((line) => `. ${line}`);
+/** The help. With tinsel, it has the name on top, and colors that make it easier to scan. */
+export function helpText(tinsel: boolean, host: Host): string {
+  const text = plainHelp(tinsel);
+  if (!tinsel) return `passtivus: ${TAGLINE}\n${SUBTITLE}\n\n${text}`;
+  const deal = hatch({ type: "help" }, { tinsel }).map((line) => host.style("bold", line));
+  return `${page([wordmark(host), [...deal, TAGLINE, SUBTITLE]], host)}${paint(text, host)}\n`;
+}
+
+/** Goes by how the text below is written: titles at the left, options in a column. */
+function paint(text: string, host: Host): string {
+  return text
+    .replace(/^[A-Z][a-z ]+$/gm, (title) => host.style(TITLE, title))
+    .replace(
+      /^( {2}| {6})((?:-\w, )?--[\w-]+(?: <[^>]+>)?|passtivus(?: [a-z]+)?(?: [[<]\w+[\]>])?)(?= {2})/gm,
+      (_, margin, usage) => margin + host.style("cyan", usage),
+    )
+    .replace(/\((?:default|alias|same as|phrases: )[^()]*\)/g, (aside) =>
+      // Line by line, so that no color runs through the margin.
+      aside
+        .split(/(\n +)/)
+        .map((part) => (part.trim() === "" ? part : host.style("dim", part)))
+        .join(""),
+    );
+}
+
+function plainHelp(tinsel: boolean): string {
+  const aside = hatch({ type: "tinsel-help" }, { tinsel }).map(
+    (line) => `\n${" ".repeat(26)}${line}`,
+  );
   const { digits, symbols } = DEFAULT_PHRASE_EXTRAS;
-  return `${header.join("")}passtivus: ${TAGLINE}
-${SUBTITLE}
-
-Usage
+  return `Usage
   passtivus [options]           a real line from the show, plus random digits
                                 and a symbol (same as: passtivus phrase)
   passtivus words [options]     random words from the show, for more strength
@@ -86,7 +111,7 @@ Output
       --explain           show what each part adds to the strength
                           (alias: --feats-of-strength)
       --defaults          leave out the settings from "passtivus import"
-      --no-tinsel         no color, banner or jokes${aside.join("")}
+      --no-tinsel         no color, graphics, banner or jokes${aside.join("")}
   -h, --help              show this help
   -v, --version           show the version
 

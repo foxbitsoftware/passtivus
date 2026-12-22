@@ -1,7 +1,7 @@
 import { PassThrough } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CancelledError } from "./password.ts";
-import { fullScreen, pause, readKey } from "./terminal.ts";
+import { fullScreen, pause, readKey, redrawOn } from "./terminal.ts";
 
 /** A keyboard that notes when raw mode goes on and off. */
 function keyboard() {
@@ -88,10 +88,35 @@ describe("pause", () => {
     expect(performance.now() - start).toBeLessThan(5000);
   });
 
+  it("counts the seconds that are left", async () => {
+    const { input } = keyboard();
+    const ticks: number[] = [];
+    await pause(1100, input, (left) => ticks.push(left));
+    // Timers can be a little early, and then the same second comes twice.
+    expect([...new Set(ticks)]).toEqual([2, 1]);
+    const { input: other } = keyboard();
+    const paused = pause(60_000, other, (left) => ticks.push(left));
+    other.write("\r");
+    await paused;
+    expect(ticks.at(-1)).toBe(60);
+  });
+
   it("can be cancelled", async () => {
     const { input } = keyboard();
     input.write("\x03");
     await expect(pause(60_000, input)).rejects.toThrow(CancelledError);
+  });
+});
+
+describe("redrawOn", () => {
+  it("writes over the same line, only in a terminal that can", () => {
+    const output = Object.assign(new PassThrough({ encoding: "utf8" }), { isTTY: true });
+    const redraw = redrawOn(output, "xterm-256color");
+    redraw?.("two");
+    redraw?.("one");
+    expect(output.read()).toBe("\r\x1b[Ktwo\r\x1b[Kone");
+    expect(redrawOn(output, "dumb")).toBeUndefined();
+    expect(redrawOn(new PassThrough(), "xterm-256color")).toBeUndefined();
   });
 });
 

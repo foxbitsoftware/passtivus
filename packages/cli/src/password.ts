@@ -1,6 +1,8 @@
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { SettingsError } from "@passtivus/core";
+import type { Host } from "./host.ts";
+import { MARGIN } from "./look.ts";
 
 /** The person pressed Ctrl+C or Ctrl+D instead of typing a password. */
 export class CancelledError extends Error {
@@ -27,6 +29,13 @@ export async function readPassword(
   output: NodeJS.WritableStream,
 ): Promise<string> {
   return input.isTTY ? ask(prompt, input, output) : readAll(input);
+}
+
+/** Asks for something secret. If it comes from a pipe instead, nobody sees the question. */
+export function askFor(what: string, host: Host): Promise<string> {
+  const asks = host.interactive && host.keyboard;
+  if (asks) host.stderr("\n");
+  return host.readPassword(`${asks ? MARGIN : ""}${what} (it stays hidden): `);
 }
 
 /** Makes sure that it is one password: not nothing, and not a whole list of them. */

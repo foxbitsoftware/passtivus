@@ -7,6 +7,7 @@ import type { Host } from "./host.ts";
 import { exportCommand, importCommand } from "./import.ts";
 import { interactive } from "./interactive.ts";
 import { NoLinesError } from "./lines.ts";
+import { page, poster, withCommand, wrap } from "./look.ts";
 import {
   type Command,
   checkOptionsFor,
@@ -78,13 +79,15 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
   const saved = savedSettings(options, outside);
   const plain = options["no-tinsel"] || (!(saved instanceof Error) && saved["no-tinsel"]);
   const tinsel = outside.interactive && !plain;
-  const host: Host = tinsel ? outside : { ...outside, style: (_style, text) => text };
+  const host: Host = tinsel
+    ? outside
+    : { ...outside, style: (_style, text) => text, redraw: undefined };
   if (options.version) {
     host.stdout(`${host.version}\n`);
     return EXIT.ok;
   }
   if (options.help) {
-    host.stdout(helpText(tinsel));
+    host.stdout(helpText(tinsel, host));
     return EXIT.ok;
   }
 
@@ -137,17 +140,22 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
         await check(options, own, tinsel, host);
         break;
       case "rehearse":
-        await rehearseCommand(host);
+        await rehearseCommand(tinsel, host);
         break;
       case "pools":
-        pools(options, own, host);
+        pools(options, own, tinsel, host);
         break;
       case "export":
         exportCommand(saved, tinsel, host);
         break;
       case "festivus":
         // Asked for by name, so it shows even with --no-tinsel. The pole has none anyway.
-        host.stdout(`${hatch({ type: "festivus" }, { tinsel: true }).join("\n")}\n`);
+        host.stdout(
+          page(
+            hatch({ type: "festivus" }, { tinsel: true }).map((pole) => poster(pole, host)),
+            host,
+          ),
+        );
         break;
     }
     return EXIT.ok;
@@ -197,8 +205,13 @@ function blameSettings(blamed: readonly string[], host: Host): void {
 }
 
 function fail(message: string, host: Host): ExitCode {
-  host.stderr(`passtivus: ${message}\n`);
+  host.stderr(`${complaint(message, host)}\n`);
   return EXIT.error;
+}
+
+function complaint(message: string, host: Host): string {
+  const line = `${host.style(["bold", "red"], "passtivus:")} ${withCommand(message, host)}`;
+  return host.interactive ? wrap(line, host.columns).join("\n") : line;
 }
 
 /** What follows `check` or `rehearse` is probably the password, so this never repeats any of it. */
@@ -211,11 +224,15 @@ function passwordTyped(command: string, host: Host): ExitCode {
 }
 
 function refuse(error: RefusedError, command: Command, tinsel: boolean, host: Host): ExitCode {
-  for (const line of hatch({ type: "refused" }, { tinsel })) {
-    host.stderr(`${host.style("red", line)}\n`);
-  }
+  const joke = hatch({ type: "refused" }, { tinsel }).map((line) =>
+    host.style(["bold", "red"], line),
+  );
   const instead = INSTEAD[error.reason] ?? STRONGER[command];
-  host.stderr(`passtivus: ${error.message}. Use ${instead}, or --force to get it anyway.\n`);
+  if (joke.length > 0) host.stderr(page([joke], host));
+  host.stderr(
+    `${complaint(`${error.message}. Use ${instead}, or --force to get it anyway.`, host)}\n`,
+  );
+  if (joke.length > 0) host.stderr("\n");
   return EXIT.refused;
 }
 

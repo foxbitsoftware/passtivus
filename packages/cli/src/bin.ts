@@ -8,11 +8,13 @@ import { readLineFile } from "./lines.ts";
 import { readPassword } from "./password.ts";
 import { exitOnBrokenPipe } from "./pipe.ts";
 import { homeFolder, settingsFile, settingsPath } from "./settings.ts";
-import { fullScreen, pause, readKey } from "./terminal.ts";
+import { fullScreen, pause, readKey, redrawOn } from "./terminal.ts";
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
   version: string;
 };
+
+const { TERM } = process.env;
 
 const exit = () => process.exit(process.exitCode ?? 0);
 exitOnBrokenPipe(process.stdout, exit);
@@ -21,19 +23,23 @@ exitOnBrokenPipe(process.stderr, exit);
 process.exitCode = await run(process.argv.slice(2), {
   version: pkg.version,
   interactive: process.stdout.isTTY === true,
+  // Some terminals inside of others say 0, when nobody told them their size.
+  columns: process.stdout.columns || 80,
+  rows: process.stdout.rows || 24,
   keyboard: process.stdin.isTTY === true,
   now: new Date(),
   random: globalThis.crypto,
   stdout: (text) => process.stdout.write(text),
   stderr: (text) => process.stderr.write(text),
   // Leaves out the color when stderr isn't a terminal, or with NO_COLOR set.
-  style: (style, text) => styleText(style, text, { stream: process.stderr }),
+  style: (style, text) => styleText([style].flat(), text, { stream: process.stderr }),
+  redraw: redrawOn(process.stderr, TERM),
   copy: (text) => copyForAWhile(text),
   lineFile: readLineFile,
   settingsFile: settingsFile(settingsPath(process.platform, process.env, homeFolder())),
   readFile,
   readPassword: (prompt) => readPassword(prompt, process.stdin, process.stderr),
   readKey: () => readKey(process.stdin),
-  pause: (ms) => pause(ms, process.stdin),
+  pause: (ms, tick) => pause(ms, process.stdin, tick),
   fullScreen: (body) => fullScreen(process.stdout, body),
 });

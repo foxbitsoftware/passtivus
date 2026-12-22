@@ -1,6 +1,7 @@
 import {
   CANON,
   CHARACTER_WORDS,
+  DEFAULT_WORDS_SEPARATOR,
   FLOOR_BITS,
   planWords,
   SCRIPT,
@@ -36,6 +37,7 @@ export function wordsPlan(options: Options, own?: WordPool): Plan {
     strength,
     belowFloor,
     together,
+    separator: options.sep ?? DEFAULT_WORDS_SEPARATOR,
     masked: {
       hide: (passphrase, word) => maskEnds(passphrase, word, showsEnds),
       bitsLeft: showsEnds ? withoutEnds : strength.bits,

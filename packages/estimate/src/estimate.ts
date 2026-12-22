@@ -43,7 +43,7 @@ export interface Estimate {
 const GRIEVANCES: Record<GrievanceKind, string> = {
   "famous-line": "It has a famous line from the show in it, and attackers have lists of those.",
   line: "It has a line from the show in it. Anyone who knows you're a fan can try them all.",
-  common: "It's a common password, or close to one. Those are the first that attackers try.",
+  common: "It's a common password, or close to one. Attackers try those first.",
   sentence: "It reads like a sentence. Attackers have lists of quotes, titles and lyrics.",
   "one-word": "It's one word with little added, and attackers try every word there is.",
   short: "It's short. Use 12 characters or more.",
