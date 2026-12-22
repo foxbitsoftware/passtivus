@@ -1,5 +1,4 @@
-import { spawn, spawnSync } from "node:child_process";
-import { once } from "node:events";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -37,6 +36,8 @@ const WINDOWS_CLEAR =
 
 /** Long enough for PowerShell's first start on a slow machine. */
 const TIMEOUT_MS = 15_000;
+/** Long enough for Node to start on a slow machine. */
+const HELPER_TIMEOUT_MS = 5000;
 /** How long a passphrase stays on the clipboard. */
 const CLEAR_AFTER_SECONDS = 30;
 
@@ -97,9 +98,12 @@ export function clipboardTools(
   return env.WAYLAND_DISPLAY ? [wayland, ...x11] : [...x11, wayland];
 }
 
+/** The helper for the last thing that was copied. */
+let lastHelper: ChildProcess | undefined;
+
 /**
  * Copies text, and leaves a helper behind that clears it again. Returns after how many
- * seconds, or undefined if the helper couldn't start, so that the text stays.
+ * seconds, or undefined if the helper didn't get to work, so that the text stays.
  */
 export async function copyForAWhile(
   text: string,
@@ -108,7 +112,11 @@ export async function copyForAWhile(
 ): Promise<number | undefined> {
   const tool = copyToClipboard(text, tools);
   try {
-    await clearLater({ text, tool, seconds });
+    const helper = await clearLater({ text, tool, seconds });
+    // It would clear the same text too early if that has just been copied again. Not any
+    // sooner than this: if copying had failed, it would still have something to clear.
+    lastHelper?.kill();
+    lastHelper = helper;
     return seconds;
   } catch {
     return undefined;
@@ -157,22 +165,37 @@ export interface ClearJob {
 
 /**
  * Starts clear-later.ts, which goes on after this process ends and its terminal closes. It
- * gets the text through stdin as well.
+ * gets the text through stdin as well. Throws unless it answers that it has the job: until
+ * then, it could have died without anybody noticing.
  */
-async function clearLater(job: ClearJob): Promise<void> {
+async function clearLater(job: ClearJob): Promise<ChildProcess> {
   // This file's own extension: tests run the sources, and packages have only .js files.
   const script = new URL(`./clear-later${extname(import.meta.url)}`, import.meta.url);
   const helper = spawn(process.execPath, [fileURLToPath(script)], {
     detached: true,
-    stdio: ["pipe", "ignore", "ignore"],
+    stdio: ["pipe", "pipe", "ignore"],
     windowsHide: true,
   });
-  await once(helper, "spawn"); // throws if it can't start
-  await new Promise<void>((resolve, reject) => {
-    helper.stdin.on("error", reject);
-    helper.stdin.end(JSON.stringify(job), resolve);
-  });
-  helper.unref();
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const fail = () => reject(new Error("The helper didn't answer"));
+      timer = setTimeout(fail, HELPER_TIMEOUT_MS);
+      helper.on("error", fail);
+      helper.on("exit", fail);
+      helper.stdin.on("error", fail);
+      helper.stdout.once("data", () => resolve());
+      helper.stdin.end(JSON.stringify(job));
+    });
+    return helper;
+  } catch (error) {
+    helper.kill(); // or it might still clear what we say will stay
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    helper.stdout?.destroy();
+    helper.unref();
+  }
 }
 
 /** Clears the clipboard if this text is still on it, and says whether it was. */

@@ -236,7 +236,7 @@ It can come out below, because `check` can't tell that spots, capitals and digit
 
 ### Other safeguards
 
-- **Clipboard:** the passphrase reaches the system's clipboard tool through stdin, never as an argument. A small helper process clears it after 30 s, but only if it's still the same: anything copied since then stays. If the helper can't start, `--copy` says that the passphrase stays. Clipboard managers may still keep a history. Tried by hand on macOS only so far; Windows and Linux use their own tools' documented commands.
+- **Clipboard:** the passphrase reaches the system's clipboard tool through stdin, never as an argument. A small helper process clears it after 30 s, but only if it's still the same: anything copied since then stays. The helper answers once it has the job; if it doesn't, `--copy` says that the passphrase stays. Copying again in interactive mode starts the 30 s over. Clipboard managers may still keep a history. Tried by hand on macOS only so far; Windows and Linux use their own tools' documented commands.
 - **Terminal history:** `--interactive` runs on the terminal's second screen, which has no scrollback, so passphrases that weren't kept don't stay behind.
 - **Saved settings:** `import` refuses `--force`, so a settings file can't lower the 20-bit floor. The strength shown is always that of the settings actually used.
 - **Web app:**

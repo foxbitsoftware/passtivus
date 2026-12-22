@@ -90,7 +90,7 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - `tinsel` (a terminal, and no `--no-tinsel`) decides about both jokes and color; `run` hands commands a host that doesn't color without it.
 - `settings.ts` reads and merges what `import` saves. An option can be saved only if it's in `SAVABLE` (`options.ts`): never add `force`. Options that rule each other out go in `RIVALS`, so that typing one drops the other. To try it by hand, set `XDG_CONFIG_HOME` to a scratch folder.
 - `terminal.ts` has raw keys, waiting and the second screen. Leave raw mode after every key, so a crash can't leave the terminal in it.
-- `clipboard.ts` runs the system's own tool and passes the text through stdin. `clear-later.ts` is a separate process that outlives the command and clears it. Nothing imports that file, so `check:package` makes sure it ships. Tests must not touch the real clipboard; to try `pbcopy` by hand, use `-pboard ruler`.
+- `clipboard.ts` runs the system's own tool and passes the text through stdin. `clear-later.ts` is a separate process that outlives the command and clears it. Promise that only after it has answered that it has the job. Nothing imports that file, so `check:package` makes sure it ships. Tests must not touch the real clipboard; to try `pbcopy` by hand, use `-pboard ruler`.
 - `bin.ts` exits quietly on EPIPE (`passtivus | head -1`).
 - Arguments are parsed with `node:util` `parseArgs`.
 

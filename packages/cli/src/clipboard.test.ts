@@ -19,7 +19,10 @@ beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), "passtivus-"));
   file = join(folder, "clipboard");
 });
-afterEach(() => rmSync(folder, { recursive: true, force: true }));
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(folder, { recursive: true, force: true });
+});
 
 const node = (code: string) => ({ command: process.execPath, args: ["-e", code] });
 const SAVE = `fs.writeFileSync(process.env.FAKE_CLIPBOARD, fs.readFileSync(0))`;
@@ -89,6 +92,23 @@ describe("copyForAWhile", () => {
   it("leaves a helper behind that clears it", async () => {
     expect(await copyForAWhile("newman", [script(SAVE)], 1)).toBe(1);
     expect(onClipboard()).toBe("newman");
+    await vi.waitFor(() => expect(onClipboard()).toBe(""), { timeout: 10_000, interval: 50 });
+  });
+
+  it("doesn't promise anything if the helper dies at once", async () => {
+    // Node refuses to start with this, but the stand-in for the clipboard tool doesn't get it.
+    vi.stubEnv("NODE_OPTIONS", "--no-such-option");
+    const tool = script(SAVE);
+    const works = { ...tool, env: { ...tool.env, NODE_OPTIONS: "" } };
+    expect(await copyForAWhile("newman", [works], 1)).toBeUndefined();
+    expect(onClipboard()).toBe("newman");
+  });
+
+  it("starts over when the same text is copied again", async () => {
+    await copyForAWhile("newman", [script(SAVE)], 2);
+    await copyForAWhile("newman", [script(SAVE)], 4);
+    await new Promise((resolve) => setTimeout(resolve, 2800));
+    expect(onClipboard()).toBe("newman"); // the first helper would have cleared it by now
     await vi.waitFor(() => expect(onClipboard()).toBe(""), { timeout: 10_000, interval: 50 });
   });
 
