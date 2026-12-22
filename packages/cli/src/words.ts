@@ -32,6 +32,7 @@ export function words(options: Options, tinsel: boolean, host: Host): void {
   const recipe = planWords({
     words: toNumber(options.words),
     bits: toNumber(options.bits),
+    canon: toNumber(options.canon),
     digits,
     symbols,
     symbolSet: options["symbol-set"],

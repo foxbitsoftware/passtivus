@@ -22,6 +22,8 @@ Usage
 Strength
   -b, --bits <n>          as few words as reach this strength (default ${DEFAULT_WORDS_BITS})
   -w, --words <n>         exactly this many words; overrides --bits
+      --canon <n>         take this many words from the hand-picked show words;
+                          they go first, and add a little less strength each
       --digits <n>        add random digits
       --symbols <n>       add random symbols
       --symbol-set <s>    symbols to pick from (default ${DEFAULT_SYMBOLS})

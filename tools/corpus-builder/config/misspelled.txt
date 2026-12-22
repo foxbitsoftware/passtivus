@@ -1,0 +1,41 @@
+# Words nobody could retype from memory: typos in the transcripts, words that ran together
+# or were cut off, and accents spelled by ear. They're kept out of the script wordlist, and
+# so is any line with one of them in it.
+#
+# Checked against two dictionaries, then by eye. Real words that the dictionaries didn't
+# know ("spandex", "schmear") are left alone.
+
+# Typos
+accpet addre afrais afterwords agains agian alarge alreadyy alri anout apalling aparently
+appartment appologize aprin arguement asprin ayudar backll backwords bamboozaled becasue becau
+beegit beleive bezerk bioflavenoids bisk blousier bonkos bottha bouilla casette cashemere caus
+chear cinnimon cleaing coffeeshop comitment comming communiqu componant comprehens condolitis
+cureth defenitely definetly dessicates dollor doornob dreopped eed eigth embibed enoa
+entrate epicondilitist epiphates everbody everyting exerstential expells fai femenists fianc
+fimty firend flexability flouride frouned furface futo gget gliterratti goood happend havelost
+heheah hime homiga htink humudity iknow immediatly impune independant informacion
+innocentbystanders irresistable isn jeweller jewellers kn knowwork latt lesteinbrenner llover
+loike looser lunchll luss mahk mahtzah maketh maneouver mannquein medibolic miscrient mispelled
+mnage motorctcle mouist muligatawny nave nen nggh nguh nighmare nobodu nthe nure occassions
+offa offere ohf oin ougta ouside overdie oyur pasages peole peope perinasal personnaly
+pesonality phhbt piick poeple poision poisson pousher pragalas pratically precendent prefa
+priveleges propoganda propylparabin protg quailifications rasin realy rediculous reffering
+rephra ridicurous righ rinsteinbrenner roblem sauages scientos seltezer selzer sen shoplifing
+shrude shushee someting sorbitant ssumed stuperstition summersaults supercedes suposed taht
+takented tallk teh temperd thatyou theif theywere thge thingreal thip thisketchup thoise
+throughh throught tle tomarrow tommorow tommorrow tomorra tomr twards uger umeral unfocus
+vaccuming vandetta vasectimy vigilent vommited vulcrability weetie whant whislted wih wnat
+woderfully wt wtih yeuye yoday yourselfdown tassle
+
+# Ran together
+anobody everythings nosejobs notchie somepersonal
+
+# Accents and slang spelled by ear
+aholic beboppin beeyootiful belli breakee brewsky brug catchin chachkis cotchie couldn cwazy
+damndest daughta dochie dotchie dressa fiesty fousher fridgerator gesuntheit getca gidg ginga
+gota goto grap gunna hemm hha hhe hine hoah humm huuge iis imma ish jip jum lista lookee
+luggie meetcha mighta mistah momento muchacho muchachos mysteriouso nauseum nautious numba
+oughtta pre puede quicky sc scal schmomfort shmancy shmanship shmmopy shmoopies
+shmoppy shnitzer shnugly somme sweather swooshy tabe tlike togetha tokomo tsate tsimmis umpf
+une uu uy volgio voo vrrup wabbit wadda wann wanta watchie welp whoopie woahoh woohoho wouldya
+zippo zoomin

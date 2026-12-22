@@ -18,6 +18,7 @@ export type { RandomSource } from "./random.ts";
 export { SUBTITLE, TAGLINE } from "./taglines.ts";
 export { CANON } from "./words/canon.ts";
 export { WordPool } from "./words/pool.ts";
+export { SCRIPT } from "./words/script.ts";
 export {
   DEFAULT_WORDS_BITS,
   DEFAULT_WORDS_SEPARATOR,

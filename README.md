@@ -12,7 +12,7 @@ The jokes are decoration; the numbers are honest. Every random choice comes from
 
 ## Status
 
-Early development, and not on npm yet. The `passtivus` command makes words passphrases; phrases come next, along with the transcripts they need. The plan, the security model and the roadmap are in [PLAN.md](PLAN.md).
+Early development, and not on npm yet. The `passtivus` command makes words passphrases. The line pools for phrases can be built, and phrase mode itself comes next. The plan, the security model and the roadmap are in [PLAN.md](PLAN.md).
 
 ## Try it
 
@@ -32,7 +32,7 @@ Install both files in one command. With only the second, npm would look for the 
 $ passtivus
 Serenity now, breaches never.
 
-shirt-florida-coaster-beefareeno-paris-mickey-negative-newman
+location-surround-aluminum-nectarine-thumb-nightclub
 
 72 bits · Spongeworthy (strong)
 ```
@@ -41,10 +41,11 @@ shirt-florida-coaster-beefareeno-paris-mickey-negative-newman
 
 | Command | What you get |
 |---|---|
-| `passtivus` | 8 random words: 72 bits |
+| `passtivus` | 6 random words: 72 bits |
+| `passtivus --canon 3` | The first 3 words come from a hand-picked list with more of the show in it |
 | `passtivus --bits 80` | As few words as reach 80 bits |
 | `passtivus --words 6 --digits 2 --symbols 1` | 6 words, then 2 random digits and a symbol |
-| `passtivus --words 6 --digits 2 --place random` | The digits land at random spots: 65 bits, instead of 60 with both at the end |
+| `passtivus --words 6 --digits 2 --place random` | The digits land at random spots: 83 bits, instead of 78 with both at the end |
 | `passtivus --sep ""` | `EveryWordCapitalized`, with nothing in between |
 | `passtivus --explain` | What each part adds to the strength |
 | `passtivus --copy` | Copied to the clipboard instead of printed |
@@ -77,6 +78,9 @@ npm run check          # lint, type-check, test, browser and install checks, lea
 | `npm run check:package` | Pack the packages, install them into an empty folder and run the command (needs a build) |
 | `npm run guard` | Make sure no transcripts, line pools, oversized files or personal emails are tracked |
 | `npm run package` | Clean, build and pack every package into a `.tgz` |
+| `npm run corpus:fetch` | Download the transcripts into `corpus/`, which git ignores |
+| `npm run corpus:build` | Build the line pools and the script wordlist from them |
+| `npm run corpus:find -- <words>` | Find a line in the transcripts, to add it to the famous ones |
 
 ### Layout
 
@@ -88,7 +92,7 @@ tools/          the corpus builder, browser and install checks, leak guard and g
 
 ### Transcripts are not included
 
-Phrase mode builds its line pools from fan-made transcripts. They stay out of this repository: `corpus/` and the generated pools are git-ignored, and the leak guard blocks them in the pre-commit hook and in CI.
+Phrase mode builds its line pools from fan-made transcripts. They stay out of this repository: `corpus/` and the generated pools are git-ignored, and the leak guard blocks them in the pre-commit hook and in CI. Famous lines are listed only as pointers into the transcripts, not as text.
 
 ## Disclaimer
 

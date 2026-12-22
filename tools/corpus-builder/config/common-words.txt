@@ -1,0 +1,71 @@
+# The 1,000 most common words in English subtitles, most common first.
+# Numbers are left out, and contractions are split at the apostrophe.
+#
+# A line made only of these is too generic to be worth much. The first 200 are also kept
+# out of the script wordlist, since they are mostly little words like "the" and "would".
+#
+# Contains information from OpenSubtitles 2024 (via OPUS, https://opus.nlpl.eu/), made
+# available under the ODC Attribution License (ODC-BY). Taken from the commonWords list in
+# @zxcvbn-ts/language-en 4.1.2 (MIT license).
+you the to s it t of that and is in me for on this m have was we my re your be know what do not
+are with can don he just like ll here all no out up get about right him oh go at there so her one
+ve yeah got they but want will think if now she from well see as going his time back us did yes an
+them gonna good been were would had come hey how who need okay our when take some say d why didn
+or really could way man too down has let by something more tell make then mean over little never
+said people should look off very love only doing much am thing any where two into even thank
+because still find give sorry work day help life first anything sure again their these other than
+god won away mr before thought home talk must told night call things better around last long
+always feel put years after please those sir place lot name made doesn guys money ever everything
+great nothing keep done guy through leave wanted kind happened new being believe old coming does
+came course wrong left big house might girl bad stop hello own uh hear world someone understand
+else talking isn enough today getting father maybe care found music every ask same another fine
+family kill trying went looking three wait car together show best stay wasn yourself job many nice
+dead already friend real remember mind saw son next hi which mother wanna try thanks room hell
+heard seen fucking woman wouldn may knew live baby bit whole idea head used boy ok morning hard
+without took called also shit saying days most start matter use ready gotta meet door ah yet both
+pretty myself move guess actually while end phone such gone few haven wife person ago brother
+killed problem happy alone friends men face school worry couldn case lost dad play run heart once
+die anyone hope bring wants fuck tonight business true until since each soon says everyone
+tomorrow hand thinking working happen having year part eat mom stuff looks kids later listen huh
+minute second late gave turn water kid knows open change means different minutes inside eyes
+beautiful far police point under probably crazy taking asked hurt chance deal ain making pay
+daughter playing fun times hit side hands makes able body important hold death story comes fight
+supposed least moment rest um set started close young drink against excuse afraid game anymore
+word wish five week though miss easy sleep reason mine waiting dr watch goes exactly gets its
+check hours behind number wow party truth quite husband shot married child between cause fire
+question met telling four brought blood break sister em team trouble tried front sit forget read
+town died couple aren needs line walk children power become office plan almost girls food speak
+yours gun alive cut feeling outside safe trust news ahead save either somebody stand mrs free
+answer hate high months everybody buy hmm whatever full half lose women along seems fact running
+cool dear bed light order whoa country doctor clear boys sent send living war past bye dog john
+taken hot leaving lives pick scared parents funny city promise stupid cannot dinner shouldn ass
+asking company lady win possible himself serious book sort hour anyway sound shall happens six
+lord sick top felt touch jack sense small seem meeting damn special jesus perfect captain luck
+fast control bitch words human laughs hair hospital murder dream shut known sighs cold future glad
+worked drive catch anybody laughing million longer ooh lie calling figure finally looked others
+black shoot fault worried honey somewhere weeks changed boss happening seeing dance secret date
+fall takes loved sign questions weren piece air chuckles choice feet needed turned bet moving
+return voice amazing giving strong learn given sam weird white less worth early christmas beat
+till ones clean eye song sounds straight ship write rather sweet follow missing pain nobody
+picture welcome explain ten coffee works kept ya definitely wonder protect busy caught kidding
+lucky evidence mistake mad wedding meant decided step road building information report alright
+watching careful evening tv ride land worse situation entire pull mm movie tired hurry sex handle
+sometimes system mouth act birthday throw attack law finish dark ma class yesterday message king
+wonderful completely lying michael broke expect month poor joe quiet sell bag using floor talked
+lead ground hasn pass street clothes forever dangerous wear drop red daddy across born single
+thinks speaking hang frank test age table david ms anywhere york history george train ran area
+near during swear paid marry feels i spend box charlie middle strange uncle round bought terrible
+court agree state boat proud quick mike tom space security join sitting accident forgot forward
+totally saved ha relationship list crime station normal suppose fish gentlemen wearing master
+scene charge missed fell stopped key buddy fix offer personal instead short fear ring prison
+simple group american calm difficult fighting mess trip record position angry letter wake finished
+share honest deep fair crying marriage kiss cover seven hide seat present lunch ball smart imagine
+killing dare certain realize respect interested mmm paper sad gold problems majesty hotel peace
+calls involved card fool decision moved standing darling perhaps rock brain soul interesting visit
+broken upset mary smell starting horse tough killer hungry attention quickly president america
+earth peter government lovely spent surprise fly public bar stick tea became cute james english
+appreciate force blow film girlfriend accept lee laugh ben eight ladies prove yep store within
+walking paul sing window likes seconds dude dress contact plane ice camera drunk huge christ
+support continues cry sake gift miles absolutely lived liked wall loves cell afternoon bank truck
+cop officer often partner service general blue stuck chief certainly eating doubt joke enjoy
+experience boyfriend cops lawyer

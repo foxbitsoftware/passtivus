@@ -1,0 +1,389 @@
+# Words that sound like another common word. If you remember "sun" by its sound, you might
+# type "son", so none of these go in the script wordlist.
+#
+# One group per line, in American pronunciation.
+ad add
+aid aide
+ail ale
+air heir
+aisle isle
+allowed aloud
+alter altar
+ant aunt
+arc ark
+ate eight
+aural oral
+away aweigh
+aye eye
+bail bale
+bait bate
+ball bawl
+band banned
+bard barred
+bare bear
+baron barren
+base bass
+bay bey
+bazaar bizarre
+be bee
+bean been
+beat beet
+beau bow
+beer bier
+bell belle
+berry bury
+berth birth
+bight bite byte
+billed build
+blew blue
+boar bore
+board bored
+boarder border
+bold bowled
+bolder boulder
+born borne
+boy buoy
+brake break
+braid brayed
+bread bred
+brews bruise
+bridal bridle
+broach brooch
+brows browse
+bus buss
+but butt
+buy bye
+cache cash
+callous callus
+cannon canon
+canvas canvass
+capital capitol
+carat carrot caret karat
+cast caste
+caught cot
+cede seed
+ceiling sealing
+cell sell
+cellar seller
+censor sensor
+cent scent sent
+cereal serial
+chance chants
+chased chaste
+cheap cheep
+check cheque czech
+chews choose
+chic sheik
+chili chilly
+choir quire
+choral coral
+chord cord cored
+chute shoot
+cite sight site
+clause claws
+clew clue
+click clique
+climb clime
+close clothes cloze
+coal kohl
+coarse course
+coat cote
+coffer cougher
+colonel kernel
+complement compliment
+coop coupe
+core corps
+council counsel
+councilor counselor
+creak creek
+crews cruise
+cue queue
+currant current
+curser cursor
+cymbal symbol
+dam damn
+days daze
+dear deer
+desert dessert
+dew due do
+die dye
+dire dyer
+discreet discrete
+doe dough
+dual duel
+ducked duct
+earn urn
+elicit illicit
+eminent imminent
+ensure insure
+epic epoch
+ewe yew you
+fax facts
+faint feint
+fair fare
+farther father
+feat feet
+ferry fairy
+few phew
+faux foe
+fiance fiancee
+filet fillet
+find fined
+fir fur
+flair flare
+flea flee
+flecks flex
+flew flu flue
+floe flow
+flour flower
+for fore four
+foreword forward
+fort forte
+forth fourth
+foul fowl
+franc frank
+frees freeze frieze
+friar fryer
+gait gate
+gamble gambol
+genes jeans
+gild guild
+gilt guilt
+gnu knew new
+gorilla guerrilla
+grate great
+grays graze
+grease greece
+groan grown
+guessed guest
+guise guys
+hail hale
+hair hare
+hall haul
+halve have
+hangar hanger
+hart heart
+hay hey
+heal heel
+hear here
+heard herd
+heroin heroine
+hew hue
+hi high
+higher hire
+him hymn
+hoard horde whored
+hoarse horse
+hoes hose
+hold holed
+hole whole
+holey holy wholly
+hour our
+humerus humorous
+idle idol idyll
+incite insight
+inn in
+instance instants
+intense intents
+jam jamb
+key quay
+knead need kneed
+knight night
+knit nit
+knob nob
+knot not
+know no
+knows nose
+lacks lax
+lain lane
+lead led
+leak leek
+lean lien
+leased least
+lessen lesson
+levee levy
+liar lyre
+lie lye
+lightening lightning
+links lynx
+load lode
+loan lone
+loot lute
+made maid
+mail male
+main mane maine
+maize maze
+manner manor
+mantel mantle
+marry merry mary
+marshal martial
+massed mast
+mayor mare
+meat meet mete
+medal meddle metal mettle
+might mite
+mind mined
+miner minor
+missed mist
+moan mown
+moat mote
+mode mowed
+mood mooed
+moose mousse
+morning mourning
+mucous mucus
+muscle mussel
+naval navel
+nay neigh
+none nun
+oar ore
+ode owed
+oh owe
+one won
+overseas oversees
+paced paste
+packed pact
+pail pale
+pain pane
+pair pare pear
+palate palette pallet
+passed past
+patience patients
+pause paws
+pea pee
+peace piece
+peak peek pique
+peal peel
+pearl purl
+pedal peddle petal
+peer pier
+pi pie
+plain plane
+plait plate
+pleas please
+plum plumb
+pole poll
+poor pour pore
+populace populous
+praise prays preys
+presence presents
+prince prints
+principal principle
+pride pried
+profit prophet
+quarts quartz
+rabbit rabbet
+rack wrack
+rain reign rein
+raise rays raze
+rap wrap
+rapped rapt wrapped
+read red reed
+real reel
+reek wreak
+rest wrest
+retch wretch
+review revue
+right rite write
+ring wring
+road rode rowed
+roe row
+role roll
+rood rude rued
+root route
+rose rows
+rote wrote
+rough ruff
+rung wrung
+rye wry
+sachet sashay
+sail sale
+sane seine
+sauce source
+saver savor
+sax sacks
+scene seen
+sea see
+seam seem
+sear seer
+seas sees seize
+serf surf
+serge surge
+sew so sow
+shear sheer
+shone shown
+side sighed
+sign sine
+sink sync
+slay sleigh
+sleight slight
+soar sore
+sole soul
+some sum
+son sun
+stair stare
+stake steak
+stationary stationery
+steal steel
+step steppe
+stile style
+straight strait
+suede swayed
+suite sweet
+sundae sunday
+tacks tax
+tail tale
+taper tapir
+taught taut
+tea tee
+team teem
+tear tier
+tears tiers
+teas tease
+tense tents
+tern turn
+their there
+threw through
+throne thrown
+throes throws
+thyme time
+tic tick
+tide tied
+to too two
+toad toed towed
+toe tow
+told tolled
+ton tun
+tough tuff
+tracked tract
+trooper trouper
+troop troupe
+trussed trust
+vain vane vein
+vale veil
+vial vile
+vice vise
+wade weighed
+wail whale
+waist waste
+wait weight
+waive wave
+war wore
+ware wear where
+warn worn
+watt what
+wax whacks
+way weigh whey
+we wee
+weak week
+weather whether
+weld welled
+wet whet
+which witch
+while wile
+whine wine
+whirled world
+whoa woe
+wood would
+yoke yolk
+yore your

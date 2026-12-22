@@ -46,8 +46,8 @@ export async function checkCore(): Promise<string> {
     fileURLToPath(new URL("../../packages/core/dist/index.js", import.meta.url)),
   );
   const words = runInBareContext(code, "Passtivus.planWords().generate(crypto)");
-  if (typeof words !== "string" || !/^[a-z]+(-[a-z]+){7}$/.test(words)) {
-    throw new Error("the bundle ran, but didn't generate an 8-word passphrase");
+  if (typeof words !== "string" || !/^[a-z]+(-[a-z]+){5}$/.test(words)) {
+    throw new Error("the bundle ran, but didn't generate a 6-word passphrase");
   }
   return code;
 }
