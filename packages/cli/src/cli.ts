@@ -18,7 +18,7 @@ export interface Io {
 const HELP = `passtivus: ${TAGLINE}
 ${SUBTITLE}
 
-Nothing to generate yet: this is the Phase 0 skeleton.
+The generator is built, but this command can't run it yet.
 
 Usage: passtivus [options]
 

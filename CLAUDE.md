@@ -16,13 +16,13 @@ Passtivus is a Seinfeld-themed passphrase generator: a CLI now, with a static we
 
 [docs/corpus-spike.md](docs/corpus-spike.md) holds the measured pool sizes and bit counts that the strength math relies on.
 
-Roadmap status: Phase 0 (foundations) is built. Phase 1 (core randomness, entropy math, words mode, the egg registry) is next.
+Roadmap status: Phases 0 (foundations) and 1 (core: randomness, strength math, words mode, extras, eggs) are built. Phase 2 (the CLI's `words` command) is next; the CLI only has `--help` and `--version` so far.
 
 ## Commands
 
 ```bash
 npm ci && npm run setup:hooks   # setup:hooks is needed once per clone (install scripts are off, see below)
-npm run check                   # everything CI runs: lint, typecheck, test, guard
+npm run check                   # everything CI runs: lint, typecheck, test, check:browser, guard
 npm run build                   # tsc -b tsconfig.build.json → packages/*/dist
 npm run clean                   # delete dist/ and build info (tsc -b --clean leaves stale outputs)
 npm run package                 # clean, build, then npm pack every workspace into ./*.tgz
@@ -31,6 +31,7 @@ npm test                        # vitest run (no build needed)
 npx vitest run tools/guards/leaks.test.ts   # one file
 npx vitest run -t "masks addresses"         # one test by name
 npm run lint                    # biome check; `npm run format` applies fixes
+npm run check:browser           # bundle packages/core/dist and run it without Node (build first)
 npm run guard                   # leak guard over all tracked files and commit emails
 node packages/cli/dist/bin.js --help        # run the built CLI
 node tools/corpus-builder/spike.mjs corpus/scripts.csv corpus/episode_info.csv <outDir outside the repo>
@@ -40,11 +41,20 @@ node tools/corpus-builder/spike.mjs corpus/scripts.csv corpus/episode_info.csv <
 
 npm workspaces: `packages/core` (`@passtivus/core`) and `packages/cli` (`passtivus`). PLAN.md §6 also lists `packages/estimate` and `packages/web`; they don't exist yet.
 
-**`core` must run unchanged in Node and browsers.** Two independent checks enforce this:
+**`core` must run unchanged in Node and browsers.** Three independent checks enforce this:
 - `packages/core/tsconfig.json` sets `lib: ["es2024"]` and `types: []`, so Node and DOM globals don't type-check.
 - A Biome override bans `node:*` imports, `process` and `console` in `packages/core/src` (test files excepted).
+- `tools/checks/browser-bundle.ts` bundles the built core with Rolldown and generates a passphrase in a bare `node:vm` context. It also rejects `Math.random`. Keep `rolldown` on the version Vite uses, so only one copy is installed.
 
-Core has zero runtime dependencies. Inject anything host-specific (the RNG, the clock) as a parameter. Never expose a seed from the CLI or web app.
+Core has zero runtime dependencies. Inject anything host-specific (the RNG, the clock) as a parameter. Never expose a seed from the CLI or web app. Predictable random sources for tests live in `packages/core/test/`, outside `src/`, so they can't ship.
+
+**How core generates** (`packages/core/src`):
+- `planWords(options)` checks the settings and returns a recipe: word count, exact strength and a `generate(random)` that goes with them. Phrase mode should follow the same shape, so a number can't be shown for other settings.
+- It throws `SettingsError` (CLI exit 1) or `RefusedError` (exit 2, below 20 bits without `force`).
+- `extras.ts` adds digits, symbols and capitals for every mode, and joins the result.
+- The strength is exact only while different picks always give different strings. If you add an option, add a case to "the strength shown is exact" in `words.test.ts`, which counts every distinct output and compares it with `2^bits`.
+- `WordPool` is the only way to make a word pool, and refuses duplicates. The canon list has exactly 512 words; swap words rather than adding them.
+- `eggs/registry.ts` holds every easter egg. `hatch(event, { tinsel })` returns their text. Events never carry a passphrase.
 
 **Two TypeScript configs, on purpose:**
 - `tsconfig.build.json` is a solution file. Its project references emit `dist/` for each package, with test files excluded.

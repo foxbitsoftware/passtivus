@@ -58,7 +58,7 @@ Pool sizes peak at 4–5 words. Longer lines are rarer, so they are *not* strong
 | Extras at random spots | ~30 | Shrinkage |
 | `--length 4-6` + extras at the end | ~24 | Shrinkage |
 | Two lines + extras at the end | ~36 | Shrinkage |
-| Two lines + extras at random spots | ~46 | Yada yada |
+| Two lines + extras at random spots | ~45 | Yada yada |
 | Words mode, 6 words from ~4,500 | ~73 | Spongeworthy |
 
 ---
