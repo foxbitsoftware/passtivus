@@ -16,13 +16,13 @@ Passtivus is a Seinfeld-themed passphrase generator: a CLI now, with a static we
 
 [docs/corpus-spike.md](docs/corpus-spike.md) holds the measured pool sizes and bit counts that the strength math relies on.
 
-Roadmap status: Phases 0 (foundations) and 1 (core: randomness, strength math, words mode, extras, eggs) are built. Phase 2 (the CLI's `words` command) is next; the CLI only has `--help` and `--version` so far.
+Roadmap status: Phases 0 (foundations), 1 (core: randomness, strength math, words mode, extras, eggs) and 2 (the CLI's `words` command) are built. Phase 3 (corpus: line pools, script wordlist, famous lines) is next.
 
 ## Commands
 
 ```bash
 npm ci && npm run setup:hooks   # setup:hooks is needed once per clone (install scripts are off, see below)
-npm run check                   # everything CI runs: lint, typecheck, test, check:browser, guard
+npm run check                   # everything CI runs: lint, typecheck, test, check:browser, check:package, guard
 npm run build                   # tsc -b tsconfig.build.json → packages/*/dist
 npm run clean                   # delete dist/ and build info (tsc -b --clean leaves stale outputs)
 npm run package                 # clean, build, then npm pack every workspace into ./*.tgz
@@ -32,6 +32,7 @@ npx vitest run tools/guards/leaks.test.ts   # one file
 npx vitest run -t "masks addresses"         # one test by name
 npm run lint                    # biome check; `npm run format` applies fixes
 npm run check:browser           # bundle packages/core/dist and run it without Node (build first)
+npm run check:package           # install the packed tarballs offline in a temp folder and run them (build first)
 npm run guard                   # leak guard over all tracked files and commit emails
 node packages/cli/dist/bin.js --help        # run the built CLI
 node tools/corpus-builder/spike.mjs corpus/scripts.csv corpus/episode_info.csv <outDir outside the repo>
@@ -69,9 +70,12 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess` and `noPropertyAccessFromIndexSignature` are on.
 
 **CLI shape:**
-- `packages/cli/src/cli.ts` exports a pure `run(argv, io, version)` that returns an exit code, and `bin.ts` is the thin process wrapper. Tests call `run` with captured `io`.
-- Exit codes: `0` OK, `1` usage error, `2` refused.
-- When generating, only passphrases go to stdout. Strength, credits, banners and jokes go to stderr, and piped output and `--no-tinsel` drop the decoration. `--help` and `--version` print to stdout, as usual.
+- `packages/cli/src/cli.ts` exports `run(argv, host)`, which returns an exit code. `host.ts` lists everything it needs from outside (streams, whether stdout is a terminal, clock, randomness, color, clipboard), and `bin.ts` is the thin wrapper that supplies the real ones. Tests pass `fakeHost()` from `packages/cli/test/`.
+- `options.ts` holds every option. Mention new ones in `help.ts`, or a test fails. An option that would do nothing on its own (`--place` without extras) is an error, not ignored.
+- `words.ts` is the default command. `run` maps `SettingsError` and `ClipboardError` to exit `1`, and `RefusedError` to `2`.
+- When generating, only passphrases go to stdout. Strength, credits, banners and jokes go to stderr. Piped output drops all of that except errors, the `--force` warning and a requested `--explain`. `--help`, `--version` and `festivus` print to stdout.
+- `tinsel` (a terminal, and no `--no-tinsel`) decides about both jokes and color; `run` hands commands a host that doesn't color without it.
+- `clipboard.ts` runs the system's own tool and passes the text through stdin. Tests must not touch the real clipboard; to try `pbcopy` by hand, use `-pboard ruler`.
 - `bin.ts` exits quietly on EPIPE (`passtivus | head -1`).
 - Arguments are parsed with `node:util` `parseArgs`.
 
@@ -106,7 +110,7 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - **Merge PRs locally** (`git merge --no-ff <branch>` on an up-to-date `main`, then push), until the owner confirms GitHub's "Keep my email addresses private" is on. A merge made on GitHub is authored with the account's commit email. GitHub marks the PR merged once its commits reach `main`.
 - **Pre-commit lint** (`tools/hooks/lint-staged.ts`) checks the staged versions of files, not the working-tree copies. A partly staged file is judged by what will actually be committed.
 - **`.npmrc` sets `ignore-scripts=true`.** Lifecycle and pre/post scripts never run, so don't rely on them; use an explicit `npm run` step instead. Versions are saved exact.
-- **Dependency budget:** core has none. The CLI may add at most a clipboard dependency. zxcvbn-ts, when added for `check`, lives outside core and is lazy-loaded.
+- **Dependency budget:** core has none, and the CLI has only core (it shells out to the system's clipboard tool). zxcvbn-ts, when added for `check`, lives outside core and is lazy-loaded.
 - **Packages:** every package is `"private": true`, and its `files` ships only `dist/`. Leave both until the going-public checklist (PLAN.md §11).
 - **Biome Markdown formatting is off on purpose,** so it doesn't reformat PLAN.md and the docs.
 - **CI** (`.github/workflows/ci.yml`) pins actions by commit SHA, and pins gitleaks by version and SHA-256. Keep both pinned when updating.

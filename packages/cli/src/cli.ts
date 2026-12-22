@@ -1,62 +1,86 @@
-import { parseArgs } from "node:util";
-import { SUBTITLE, TAGLINE } from "@passtivus/core";
+import { hatch, RefusedError, SettingsError } from "@passtivus/core";
+import { ClipboardError } from "./clipboard.ts";
+import { helpText } from "./help.ts";
+import type { Host } from "./host.ts";
+import { type Options, parseOptions } from "./options.ts";
+import { suggest } from "./suggest.ts";
+import { words } from "./words.ts";
 
-/** Exit codes (PLAN.md §6): 0 OK, 1 usage error, 2 refused. */
-export const EXIT = { ok: 0, usage: 1, refused: 2 } as const;
+/** Exit codes (PLAN.md §6): 0 OK, 1 error, 2 refused as too weak. */
+export const EXIT = { ok: 0, error: 1, refused: 2 } as const;
 export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
 
-/**
- * Where output goes. Generated passphrases go to stdout; strength, credits,
- * banners and jokes go to stderr. --help and --version print to stdout, as
- * CLIs usually do, so `passtivus --help | less` works.
- */
-export interface Io {
-  stdout(text: string): void;
-  stderr(text: string): void;
-}
+const COMMANDS = ["words", "gen", "festivus"] as const;
 
-const HELP = `passtivus: ${TAGLINE}
-${SUBTITLE}
-
-The generator is built, but this command can't run it yet.
-
-Usage: passtivus [options]
-
-Options
-  -h, --help       show this help
-  -v, --version    show the version
-`;
-
-export function run(argv: readonly string[], io: Io, version: string): ExitCode {
-  let parsed: ReturnType<typeof parse>;
+/** Runs one command line and returns the exit code. */
+export function run(argv: readonly string[], outside: Host): ExitCode {
+  let options: Options;
+  let positionals: string[];
   try {
-    parsed = parse(argv);
+    ({ values: options, positionals } = parseOptions(argv));
   } catch (error) {
-    io.stderr(`passtivus: ${error instanceof Error ? error.message : String(error)}\n`);
-    return EXIT.usage;
+    // Node's advice after an unknown option is about arguments we don't take. Some of
+    // its other messages end in a period already.
+    const [message = ""] = (error as Error).message.split(/\. To specify a positional|\.$/);
+    return fail(`${message}. Try --help.`, outside);
   }
 
-  const { values, positionals } = parsed;
-  if (values.version) {
-    io.stdout(`${version}\n`);
+  // Tinsel is for people: piped output never has any (PLAN.md §10).
+  const tinsel = outside.interactive && !options["no-tinsel"];
+  const host: Host = tinsel ? outside : { ...outside, style: (_style, text) => text };
+  if (options.version) {
+    host.stdout(`${host.version}\n`);
     return EXIT.ok;
   }
-  if (values.help || positionals.length === 0) {
-    io.stdout(HELP);
+  if (options.help) {
+    host.stdout(helpText(tinsel));
     return EXIT.ok;
   }
-  io.stderr(`passtivus: unknown command "${positionals[0]}". Try --help.\n`);
-  return EXIT.usage;
+
+  const [command = "words", extra] = positionals;
+  if (extra !== undefined) {
+    return fail(`"${command}" doesn't take arguments, but got "${extra}". Try --help.`, host);
+  }
+  try {
+    switch (command) {
+      case "words":
+      case "gen":
+        words(options, tinsel, host);
+        return EXIT.ok;
+      case "festivus":
+        // Asked for by name, so it shows even with --no-tinsel. The pole has none anyway.
+        host.stdout(`${hatch({ type: "festivus" }, { tinsel: true }).join("\n")}\n`);
+        return EXIT.ok;
+      default:
+        return unknownCommand(command, tinsel, host);
+    }
+  } catch (error) {
+    if (error instanceof RefusedError) return refuse(error, tinsel, host);
+    if (error instanceof SettingsError || error instanceof ClipboardError) {
+      return fail(error.message, host);
+    }
+    throw error;
+  }
 }
 
-function parse(argv: readonly string[]) {
-  return parseArgs({
-    args: [...argv],
-    allowPositionals: true,
-    strict: true,
-    options: {
-      help: { type: "boolean", short: "h" },
-      version: { type: "boolean", short: "v" },
-    },
-  });
+function fail(message: string, host: Host): ExitCode {
+  host.stderr(`passtivus: ${message}\n`);
+  return EXIT.error;
+}
+
+function refuse(error: RefusedError, tinsel: boolean, host: Host): ExitCode {
+  for (const line of hatch({ type: "refused" }, { tinsel })) {
+    host.stderr(`${host.style("red", line)}\n`);
+  }
+  host.stderr(
+    `passtivus: ${error.message}. Use more words, digits or symbols, or --force to get it anyway.\n`,
+  );
+  return EXIT.refused;
+}
+
+function unknownCommand(command: string, tinsel: boolean, host: Host): ExitCode {
+  const close = suggest(command, COMMANDS);
+  if (close === undefined) return fail(`unknown command "${command}". Try --help.`, host);
+  const joke = hatch({ type: "mistyped" }, { tinsel }).map((line) => ` ${line}`);
+  return fail(`unknown command "${command}". Did you mean "${close}"?${joke.join("")}`, host);
 }
