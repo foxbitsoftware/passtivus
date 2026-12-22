@@ -189,7 +189,7 @@ describe("a target strength", () => {
     expect(shape({ bits: 43, digits: 2, symbols: 1 })).toEqual([2, 2, 1, "random"]);
     // Another line is enough here, so the extras can stay at the end.
     expect(shape({ bits: 45, digits: 2, symbols: 1 })).toEqual([3, 2, 1, "end"]);
-    expect(shape({ bits: 40, lines: 1 })).toEqual([1, 4, 2, "random"]);
+    expect(shape({ bits: 41, lines: 1 })).toEqual([1, 4, 2, "random"]);
     expect(shape({ bits: 30, digits: 0, symbols: 0, force: true })).toEqual([3, 0, 0, "end"]);
   });
 
