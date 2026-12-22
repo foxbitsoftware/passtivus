@@ -538,7 +538,7 @@ A ✓ marks the eggs that are built: all but one.
 | **Everybody knows that one** | `--famous` | *"That's a famous line. Attackers know it too."* | ✓ |
 | **Airing of Grievances** | `passtivus airing` (alias of `check`) | Lists everything wrong with your password | ✓ |
 | **Bosco** | entering `bosco` in `check` | *"Everyone knows your code is Bosco, George."* | ✓ |
-| **Yada yada** | `--yada` (alias of `--mask`) | Masks the passphrase on screen, a real shoulder-surfing guard. Always three yadas, so it doesn't give the length away. Words mode shows the first and last word if there are at least four; a line is hidden whole, because its ends would give it away. | ✓ |
+| **Yada yada** | `--yada` (alias of `--mask`) | Masks the passphrase on screen, a real shoulder-surfing guard. Always three yadas, so it doesn't give the length away. Words mode shows the first and last word if there are at least four and the others are still worth 20 bits; a line is hidden whole, because its ends would give it away. | ✓ |
 | **Talkers** | `--close-talker` / `--low-talker` | Aliases for no separator / all lowercase. Both at once is refused, since word boundaries would be lost. | ✓ |
 | **No double-dipping** | `--no-double-dip` (alias of `--no-repeats`) | No repeated words in words mode, with exact math | ✓ |
 | **Vandelay Industries** | `import` / `export` | Custom wordlists and config. *"Importer/exporter."* | ✓ |

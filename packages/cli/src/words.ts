@@ -1,6 +1,7 @@
 import {
   CANON,
   CHARACTER_WORDS,
+  FLOOR_BITS,
   planWords,
   SCRIPT,
   SettingsError,
@@ -25,10 +26,11 @@ export function wordsPlan(options: Options, own?: WordPool): Plan {
     noRepeats: options["no-repeats"],
     force: options.force,
   });
-  // The first and last word can stay readable, if there are enough others. What anyone
-  // watching learns from them is one pick from each one's list.
+  // The first and last word can stay readable, if there are enough others, and those are
+  // strong enough on their own. What anyone watching learns is one pick from each one's list.
   const ends = [0, words - 1].map((i) => Math.log2(i < canon ? CANON.size : pool.size));
-  const showsEnds = words >= 4 && !together;
+  const withoutEnds = strength.bits - ends.reduce((sum, bits) => sum + bits, 0);
+  const showsEnds = words >= 4 && !together && withoutEnds >= FLOOR_BITS;
   return {
     mode: "words",
     strength,
@@ -36,7 +38,7 @@ export function wordsPlan(options: Options, own?: WordPool): Plan {
     together,
     masked: {
       hide: (passphrase, word) => maskEnds(passphrase, word, showsEnds),
-      bitsLeft: strength.bits - (showsEnds ? ends.reduce((sum, bits) => sum + bits, 0) : 0),
+      bitsLeft: showsEnds ? withoutEnds : strength.bits,
     },
     make: (random) => ({ passphrase: generate(random) }),
   };

@@ -376,6 +376,8 @@ describe("--mask", () => {
     ["a phrase, since its ends give a line away", []],
     ["three words, since the ends are most of them", ["words", "--words", "3"]],
     ["words that run together", ["words", "--lowercase", "--sep", "", "--force"]],
+    // Estelle's are worth 7.7 bits each, so the other two would be worth only 15.
+    ["words that need all four", ["words", "--words", "4", "--character", "estelle"]],
   ])("hides all of %s", async (_, argv) => {
     const { stderr, copied } = await capture([...argv, "--copy", "--mask"]);
     expect(stderr).toMatch(/\n\nyada yada yada\n\n/);
