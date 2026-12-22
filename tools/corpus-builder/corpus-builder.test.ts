@@ -7,7 +7,13 @@ import { buildLinePools, isHardToRetype, type LineRules, withContractions } from
 import { buildPools, LINES_DIR, SCRIPT_WORDS_FILE } from "./pools.ts";
 import { pickScriptWords, wordFamily } from "./script-words.ts";
 import { sentencesOf, wordsOf } from "./sentences.ts";
-import { readTranscript, type Speech, speakerName, withoutStageDirections } from "./transcript.ts";
+import {
+  readTranscript,
+  repairContractions,
+  type Speech,
+  speakerName,
+  withoutStageDirections,
+} from "./transcript.ts";
 
 const fixture = (name: string) =>
   readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
@@ -87,8 +93,23 @@ describe("transcript", () => {
     ["[Enter Boris] Hello", "Hello"],
     ["Hello (waves", "Hello"],
     ["Hello)", "Hello"],
+    ["Hello (he (Boris) waves) there", "Hello there"],
+    ["Hello [he [a man] (Boris)] there (waves", "Hello there"],
   ])("strips the stage directions from %j", (raw, text) => {
     expect(wordsOf(withoutStageDirections(raw))).toEqual(wordsOf(text));
+  });
+
+  it.each([
+    ["I?m a lamp, and I?ve a ladder", "I'm a lamp, and I've a ladder"],
+    ["That?s it. Don?t! They?re purple", "That's it. Don't! They're purple"],
+    ["I,ll paint. It,s wet. I.m done", "I'll paint. It's wet. I'm done"],
+    ["I&Mac226;m tall", "I'm tall"],
+    ["How 're you? I 've a moth. I' ll wait", "How're you? I've a moth. I'll wait"],
+    ["You re early, I m late", "You're early, I'm late"],
+    ["It's 9 a.m. for Boris's T-shirt, re-dyed", "It's 9 a.m. for Boris's T-shirt, re-dyed"],
+    ["Is it? So I met them, right?", "Is it? So I met them, right?"],
+  ])("repairs the contractions in %j", (broken, text) => {
+    expect(repairContractions(broken)).toBe(text);
   });
 });
 
@@ -170,6 +191,13 @@ describe("line pools", () => {
     ["ooooh a teapot", true],
     ["i i like it", true],
     ["w what is it", true],
+    ["wh what is it", true],
+    ["s a nice lamp", true],
+    ["uhm a teapot", true],
+    ["heh a teapot", true],
+    ["whoah a teapot", true],
+    ["huuh a teapot", true],
+    ["huh whoa yeah hey he", false],
     ["no no no", false],
     ["oh a teapot", false],
     ["a ladder", false],
@@ -182,7 +210,8 @@ describe("famous lines", () => {
   const { speeches } = readTranscript(SCRIPTS, EPISODES, { split: SPLIT });
   const text = "polish the trombone gently";
   const pointer = `5:0+4 ${lineCheck(text)} S01E01 a request`;
-  const resolve = (list: string) => resolveFamous(parsePointers(list), speeches);
+  const resolve = (list: string) =>
+    resolveFamous(parsePointers(list), speeches, ["moth", "whistling"]);
 
   it("looks up the words, the credit and how often it's said", () => {
     expect(resolve(`# a comment\n\n${pointer}`)).toEqual([
@@ -196,11 +225,9 @@ describe("famous lines", () => {
   });
 
   it("finds a line and prints a pointer that resolves to it", () => {
-    const [found] = findLine(wordsOf("Teapot is WHISTLING"), speeches);
+    const [found] = findLine(wordsOf("The TEAPOT is"), speeches);
     if (!found) throw new Error("not found");
-    expect(resolve(`${formatPointer(found.pointer)}  a teapot`)[0]?.text).toBe(
-      "teapot is whistling",
-    );
+    expect(resolve(`${formatPointer(found.pointer)}  a teapot`)[0]?.text).toBe("the teapot is");
     expect(findLine(["zeppelin"], speeches)).toEqual([]);
     expect(findLine([], speeches)).toEqual([]);
   });
@@ -211,6 +238,11 @@ describe("famous lines", () => {
     ["a missing row", `99:0+4 ${lineCheck(text)} S01E01 x`, /isn't where it should be/],
     ["a repeat", `${pointer}\n${pointer}`, /Listed twice/],
     ["a single word", `5:0+1 ${lineCheck("polish")} S01E01 x`, /can't be a passphrase line/],
+    [
+      "a banned word",
+      `0:1+3 ${lineCheck("teapot is whistling")} S01E00 x`,
+      /can't be a passphrase/,
+    ],
     ["a digit", `4:8+3 ${lineCheck("painted 3 lamps")} S01E01 x`, /can't be a passphrase line/],
     ["a quote instead of a pointer", "polish the trombone gently", /Line 1 isn't a pointer/],
   ])("refuses %s", (_, list, message) => {
@@ -273,6 +305,16 @@ describe("script wordlist", () => {
     "kiss kisses kissed kissing",
     "glass glasses",
     "butter buttered buttering",
+    "use uses used user using",
+    "agree agrees agreed agreeing",
+    "free freed freeing",
+    "need needs needed",
+    "serious seriously",
+    "obvious obviously",
+    "focus focused focusing",
+    "bonus bonuses",
+    "menu menus",
+    "lie lied lies",
   ])("sees one word family in: %s", (forms) => {
     expect(new Set(forms.split(" ").map(wordFamily)).size).toBe(1);
   });

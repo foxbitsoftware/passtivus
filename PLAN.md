@@ -169,14 +169,14 @@ Phrase-mode output says this in one line, so nobody has to read the docs to find
 
 | Part | ≈ Bits | Notes |
 |---|---|---|
-| A 5-word line from the default pool | 12.1 | 4,530 distinct lines after every filter in §7 (measured) |
+| A 5-word line from the default pool | 12.1 | 4,505 distinct lines after every filter in §7 (measured) |
 | A famous line (`--famous`, 256 lines) | 8 | Also in public quote lists, so it is just as weak against a generic attacker |
 | Each random digit | +3.3 | 1 of 10 |
 | Each random symbol | +3.3 | 1 of ~10 easy-to-type symbols (`--symbol-set` changes the set) |
 | `--place random` instead of at the end | about +7.4 for the default 2 digits and 1 symbol | 168 distinct layouts around a 5-word line. Fewer than 6 spots × 3 extras suggests, because layouts that look the same count once. |
 | Each random capitalized word (`--caps`) | about +2.3 for one word | 1 of 5 words |
 | A second line (`--lines 2`) | +12.1 | |
-| A wider length range (`--length 4-6`) | about +1.5 | 13,081 lines |
+| A wider length range (`--length 4-6`) | about +1.5 | 13,013 lines |
 
 Longer lines are *not* stronger: the show has fewer of them, so a 10-word line comes from a smaller pool (10.9 bits) than a 5-word line.
 
@@ -188,7 +188,7 @@ Longer lines are *not* stronger: the show has fewer of them, so a 10-word line c
 | **Default:** one line + 2 digits + 1 symbol at the end | 22 | Shrinkage |
 | One line, extras at random spots | 29 | Shrinkage |
 | Two lines, extras at the end | 34 | Shrinkage |
-| Two lines, extras at random spots | 44 | Yada yada |
+| Two lines, extras at random spots | 43 | Yada yada |
 | Famous line + extras | 17 | Refused (`--force` to allow) |
 | **Words mode default:** 6 words from the script wordlist | 72 | Spongeworthy |
 | Words mode, 8 canon words (`--canon 8`) | 72 | Spongeworthy |
@@ -287,11 +287,11 @@ passtivus/
 - Plain JSON, one file per line length (`lines/5.json`, `lines/6.json`, …), plus `famous.json`.
 - Small lookup tables for episodes and characters (`credits.json`).
 - Each entry holds the normalized line, an episode index, a character index and a "said N times" count.
-- Measured: 32,933 lines, 1.47 MB raw (0.51 MB gzip) in total, built in a few seconds.
+- Measured: 32,755 lines, 1.46 MB raw (0.51 MB gzip) in total, built in a few seconds.
 
 **Runtime**
 - The CLI loads only the files the settings need.
-- The 5-word file holds 4,530 lines (173 KB raw, 59 KB gzip) and parses in milliseconds.
+- The 5-word file holds 4,505 lines (173 KB raw, 58 KB gzip) and parses in milliseconds.
 - `--character` narrows the loaded lines before the pick. That is a pool choice, so Rule 3 still holds.
 - `check` loads every file into a set for exact-match lookups.
 
@@ -354,7 +354,8 @@ It has more of the show in it than the script wordlist, but fewer words, so `--c
    - split S01E01 into the pilot and "The Stakeout"
    - drop setting rows (`[Setting, …]`)
    - normalize character names
-   - strip stage directions in parentheses or brackets, including unclosed ones
+   - strip stage directions in parentheses or brackets, including nested and unclosed ones
+   - repair contractions with a garbled apostrophe ("I?m")
 3. **Split into sentences.** Lines never cross a sentence boundary, so they read naturally.
    - An ellipsis counts as a pause, unless a new sentence clearly starts after it.
    - Sentences that are cut off or end on a dangling word ("i", "the", "and") are dropped.
@@ -363,7 +364,7 @@ It has more of the show in it than the script wordlist, but fewer words, so `--c
 6. **Deduplicate** exact repeats. Each distinct line keeps its first credit and a "said N times" count.
 7. **Filter lines:**
    - Remove famous lines (they have their own pool) and offensive content. Famous lines are matched as substrings, since some appear only inside longer sentences. Pieces of a famous line go too.
-   - Remove lines with digits, typos, or words that are hard to retype ("uhh", "i i").
+   - Remove lines with digits, typos, or words that are hard to retype ("uhh", "heh", "i i").
    - Remove generic lines: every word among the 1,000 most common English words, such as "what are you talking about". That's 44% of the remaining 5-word lines, and it costs 0.8 bits. The spike measured less (20%, 0.3 bits) because it missed contractions such as "whats".
 8. **Build the script wordlist** for words mode:
    - The 4,096 words said in the most episodes, so each is worth exactly 12 bits. Canon words said on the show always go in.
@@ -372,7 +373,7 @@ It has more of the show in it than the script wordlist, but fewer words, so `--c
    - Reviewed by hand; what doesn't belong is listed in `config/`.
 9. **Emit** (`npm run corpus:build`): write the pools, and compare their hashes with `pools.lock.json`. A different result is an error unless `--update` accepts it. CI checks the committed wordlist (uniqueness, character set, size, blocklists, hash).
 
-**Famous lines are pointers.** `config/famous.txt` lists each one as a row, a word range, a check hash, an episode and a label in our own words. The build looks up the text and stops if any check fails. `npm run corpus:find -- <some words>` prints the pointer for a line.
+**Famous lines are pointers.** `config/famous.txt` lists each one as a row, a word range, a check hash, an episode and a label in our own words. The build looks up the text and stops if any check fails, or if the line has a kept-out or misspelled word. `npm run corpus:find -- <some words>` prints the pointer for a line.
 
 **Reproducibility.** The builder is deterministic: the same corpus and config always produce the same pools and hashes. All manual curation (blocklists, homophones, typos, famous lines, name fixes) lives in committed text files in `tools/corpus-builder/config/`.
 

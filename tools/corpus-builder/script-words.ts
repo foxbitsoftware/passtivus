@@ -114,10 +114,14 @@ export function wordFamily(word: string): string {
   return stem
     .replace(/(?<=..)e$/, "") // make → mak, like mak(ing)
     .replace(/([a-z])\1$/, "$1") // hopp(ing) → hop
+    .replace(/(?<=.)us$/, "u") // serious(ly) → seriou, like the "plural" serious
     .replace(/y$/, "i");
 }
 
 function withoutEnding(word: string): string {
+  if (/..eed$/.test(word)) return word.slice(0, -1); // agreed → agree
+  if (/^[aeiou][a-z](?:ed|er|ing)$/.test(word)) return word.slice(0, 2); // used → us, like us(e)
+  if (/^[a-z]ied$/.test(word)) return word.slice(0, -1); // lied → lie
   const match = WORD_ENDINGS.find(
     ([ending]) => word.endsWith(ending) && word.length - ending.length >= 3,
   );

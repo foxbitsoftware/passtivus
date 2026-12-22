@@ -95,6 +95,7 @@
 16911:6+9    012f1fa8  S04E19  the answer to a rude question
 17168:0+7    9372cf85  S04E20  a candy in surgery
 17170:7+6    0749dc18  S04E20  George on the candy
+17179:1+7    19b6718a  S04E20  why the candy was accepted
 17181:0+3    2471888d  S04E20  the candy's appeal
 17207:3+5    a63f37c0  S04E20  guessing her name
 17432:0+5    8c9cbd30  S04E21  a smell that stays
@@ -176,7 +177,6 @@
 34229:47+11  99b2be02  S07E05  stress relief
 34315:0+4    d06dea33  S07E06  the ban
 34401:0+4    70093f6a  S07E06  the ban's length
-34628:0+4    52310870  S07E06  Elaine's revenge
 34721:0+4    9f5c8b80  S07E07  the secret code
 34869:21+6   bcc45327  S07E07  the secret code, misread
 35046:13+8   29be7f66  S07E08  George's theory

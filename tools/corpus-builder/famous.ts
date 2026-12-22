@@ -4,7 +4,7 @@
  * says, with its speaker and episode.
  */
 import { createHash } from "node:crypto";
-import { isHardToRetype, type Line } from "./lines.ts";
+import { containsAny, isHardToRetype, type Line } from "./lines.ts";
 import { wordsOf } from "./sentences.ts";
 import type { Speech } from "./transcript.ts";
 
@@ -43,9 +43,15 @@ export function lineCheck(text: string): string {
 
 /**
  * Looks up the text and the credit of every pointer, sorted by text. The credit is the
- * pointer's own, which isn't always who said it first.
+ * pointer's own, which isn't always who said it first. Lines with `banned` words are
+ * refused, so a famous line has to pass the same lists as any other.
  */
-export function resolveFamous(pointers: readonly Pointer[], speeches: readonly Speech[]): Line[] {
+export function resolveFamous(
+  pointers: readonly Pointer[],
+  speeches: readonly Speech[],
+  banned: readonly string[],
+): Line[] {
+  const isBanned = containsAny(banned);
   const byRow = new Map(speeches.map((speech) => [speech.row, speech]));
   const said = speeches.map((speech) => ` ${wordsOf(speech.text).join(" ")} `);
   const lines = new Map<string, Line>();
@@ -59,7 +65,7 @@ export function resolveFamous(pointers: readonly Pointer[], speeches: readonly S
       throw new Error(`This famous line isn't where it should be: ${formatPointer(pointer)}`);
     }
     const words = text.split(" ");
-    if (words.length < 2 || /[0-9]/.test(text) || isHardToRetype(words)) {
+    if (words.length < 2 || /[0-9]/.test(text) || isHardToRetype(words) || isBanned(text)) {
       throw new Error(`This can't be a passphrase line: ${formatPointer(pointer)}`);
     }
     if (lines.has(text)) throw new Error(`Listed twice: ${formatPointer(pointer)}`);

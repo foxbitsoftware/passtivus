@@ -40,7 +40,8 @@ export function buildPools(sources: Sources, config: BuildConfig): Built {
     split: config.split,
     renames: config.speakers,
   });
-  const famous = resolveFamous(config.famous, speeches);
+  const banned = [...config.keptOut, ...config.misspelled];
+  const famous = resolveFamous(config.famous, speeches, banned);
   const { byLength, dropped } = buildLinePools(speeches, {
     common: new Set(config.common),
     offensive: config.keptOut,

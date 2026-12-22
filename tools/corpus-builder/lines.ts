@@ -76,16 +76,18 @@ export function buildLinePools(speeches: Iterable<Speech>, rules: LineRules): Li
   return { byLength, dropped: { ...dropped, ...filtered } };
 }
 
+/** Tests a line for any of these words or phrases, matching whole words only. */
+export function containsAny(phrases: readonly string[]): (text: string) => boolean {
+  const spaced = phrases.map((phrase) => ` ${phrase} `);
+  return (text) => spaced.some((phrase) => ` ${text} `.includes(phrase));
+}
+
 function lineFilters(rules: LineRules): Record<string, (text: string) => boolean> {
   const common = withContractions(rules.common);
-  const has = (phrases: readonly string[]) => {
-    const spaced = phrases.map((phrase) => ` ${phrase} `);
-    return (text: string) => spaced.some((phrase) => ` ${text} `.includes(phrase));
-  };
-  const hasFamous = has(rules.famous);
+  const hasFamous = containsAny(rules.famous);
   return {
-    offensive: has(rules.offensive),
-    misspelled: has(rules.misspelled),
+    offensive: containsAny(rules.offensive),
+    misspelled: containsAny(rules.misspelled),
     // Either way around: a longer line that contains the quote, or a piece of the quote.
     famous: (text) =>
       hasFamous(text) || rules.famous.some((line) => ` ${line} `.includes(` ${text} `)),
@@ -94,8 +96,14 @@ function lineFilters(rules: LineRules): Record<string, (text: string) => boolean
   };
 }
 
-/** Sounds with no agreed spelling: "uh", "umm", "hmm", "argh". */
-const SOUND = /^(u+h+|u+m+|e+r+|e+h+|a+h+|h+m+|m+h*m+|o{2,}h*|u+g+h+|a+r+g+h+|p+f+t+|s+h+|b+r+)$/;
+/** Sounds with no agreed spelling: "uh", "uhm", "hmm", "heh", "argh". */
+const SOUND =
+  /^(u+h*m+|u+h+|e+r+|e+u*h+m*|a+h+|(h+m+)+|m+h*m+|o{2,}h*|u+g+h+|a+r+g+h+|p+f+t+|s+h+|b+r+|h+e+h+(e+h*)*)$/;
+/** Odd spellings of sounds that do have a usual one: "oh", "huh", "yeah", "whoa", "aw". */
+const ODD_SOUND =
+  /^(oh{2,}|hu{2,}h+|huh{2,}|(hu){2,}h*|ye{2,}a+h+|yea{2,}h+|yeah{2,}|w+h*o+a+h+|w+h+o{2,}a+|a+w{2,}h*|a{2,}w+h*)$/;
+/** Pieces of a word that lost the rest: "s a nice lamp", "wh whats that". */
+const FRAGMENT = /^(m|s|ll|re|ve|wh)$/;
 /** Little words that people stumble over: "I, I returned that book." */
 const STUMBLES = new Set(
   `i a an the and or but to of in on he she it we you they im its is are was my your his that
@@ -105,7 +113,8 @@ const STUMBLES = new Set(
 /** You retype a passphrase from memory, so it can't depend on how a noise was spelled. */
 export function isHardToRetype(words: readonly string[]): boolean {
   return words.some((word, i) => {
-    if (/(.)\1\1/.test(word) || SOUND.test(word)) return true;
+    if (/(.)\1\1/.test(word)) return true;
+    if (SOUND.test(word) || ODD_SOUND.test(word) || FRAGMENT.test(word)) return true;
     const before = words[i - 1];
     if (before === undefined) return false;
     if (before === word) return STUMBLES.has(word) || word.length === 1;

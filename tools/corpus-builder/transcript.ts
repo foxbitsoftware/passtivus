@@ -12,7 +12,7 @@ export interface Speech {
   readonly episode: Episode;
   /** Ready to show in a credit line, such as "Jerry" or "Jerry & George". */
   readonly character: string;
-  /** What was said, without stage directions. Case and punctuation are the source's. */
+  /** What was said, without stage directions, and with broken contractions repaired. */
   readonly text: string;
 }
 
@@ -42,7 +42,7 @@ export function readTranscript(
   const table = parseTable(scriptsCsv, ["Character", "Dialogue", "SEID"]);
   for (const [row, { Character, Dialogue, SEID }] of table.entries()) {
     const speaker = speakerName(Character, options.renames);
-    const text = withoutStageDirections(Dialogue);
+    const text = repairContractions(withoutStageDirections(Dialogue));
     // The source splits every script line at its first colon, so notes with a colon in
     // them look like speeches: "[Setting: Night club]", or a paragraph of narration.
     if (/^\s*[[(]/.test(Character)) skipped["stage direction"]++;
@@ -112,10 +112,26 @@ function titleCase(name: string): string {
   return name.toLowerCase().replace(/(?<![a-z0-9'])[a-z]/g, (letter) => letter.toUpperCase());
 }
 
-/** Removes (…) and […]. One that is never closed runs to the end of the text. */
+/** Removes (…) and […], nested ones too. One that is never closed runs to the end of the text. */
 export function withoutStageDirections(text: string): string {
+  let open = text;
+  let before: string;
+  do {
+    before = open;
+    open = open.replace(/\([^()]*\)|\[[^[\]]*\]/g, " "); // the innermost ones
+  } while (open !== before);
+  return open.replace(/[([].*$/s, " ").replace(/[)\]]/g, " ");
+}
+
+/**
+ * Puts back apostrophes that the source garbled or spaced out: "I?m", "that,s", "don?t",
+ * "I&Mac226;m", "how 're", "I' ll", "they re". Leaves "a.m." and "T-shirt" alone.
+ */
+export function repairContractions(text: string): string {
   return text
-    .replace(/\([^()]*\)|\[[^[\]]*\]/g, " ")
-    .replace(/[([].*$/s, " ")
-    .replace(/[)\]]/g, " ");
+    .replaceAll("&Mac226;", "'")
+    .replace(/\b(I)(?:[?,."]+|\s*['’]\s*|\s)(m|ll|ve|d)(?![\w'’-])/g, "$1'$2")
+    .replace(/(n)[?,](t)(?![\w'’-])/gi, "$1'$2")
+    .replace(/([a-z]{2})(?:[?,]|"?\s*['’])(s|ll|re|ve|d)(?![\w'’-])/gi, "$1'$2")
+    .replace(/\b(you|we|they) (re|ve|ll)(?![\w'’-])/gi, "$1'$2");
 }
