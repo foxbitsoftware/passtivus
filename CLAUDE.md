@@ -84,7 +84,7 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - `run` maps the errors in `EXPECTED` to exit `1`, and `RefusedError` to `2`.
 - When generating, only passphrases go to stdout. Strength, credits, banners and jokes go to stderr. Piped output drops all of that except errors, the `--force` warning and a requested `--explain`. `--help`, `--version`, `festivus` and the report from `check` print to stdout.
 - With `--copy`, credits are left out: speaker and episode give most of a line away to anyone who can see the screen.
-- `password.ts` reads a password from a hidden prompt or a pipe. Never print one, or any part of it, not even in an error.
+- `password.ts` reads a password from a hidden prompt or a pipe. Never print one, or any part of it, not even in an error. Whatever follows `check` on the command line is taken for one: `passwordTyped` in `cli.ts` answers without quoting it.
 - `tinsel` (a terminal, and no `--no-tinsel`) decides about both jokes and color; `run` hands commands a host that doesn't color without it.
 - `clipboard.ts` runs the system's own tool and passes the text through stdin. Tests must not touch the real clipboard; to try `pbcopy` by hand, use `-pboard ruler`.
 - `bin.ts` exits quietly on EPIPE (`passtivus | head -1`).

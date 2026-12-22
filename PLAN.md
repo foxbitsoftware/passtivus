@@ -223,11 +223,12 @@ We can't know how someone else's password was made, so we can't compute its true
   - **Lines from the show** (famous ones and every pool) are worth one pick from their pool, however they're joined, capitalized or disguised ("s0up").
   - **Sentences** are worth 24 bits for every ten words. Any sentence might be a quote, and public cracking lists have over 20 million phrases.
   - **Random words** are worth one pick from a word list each: 12 bits for a script word, 9 for a canon word, 12.9 (a diceware list) for the rest.
+  - **Separators** are worth nothing. It works out what they are from what most gaps between the words have in common, digits included.
 - lists concrete "grievances", such as: it's short, it's a common password, it has a famous line in it, it repeats itself
 - never repeats the password, since it was typed where nobody could see it
-- says what a random-looking password is worth if a generator made it, because zxcvbn rates those low
+- says what a random-looking password is worth if a generator made it, because zxcvbn rates those low. Not for a line or a sentence, though: that number would drown out the real one.
 
-Measured against the generator: all 32,755 lines are recognized, and in 28,500 samples over 19 recipes no estimate came out above the real strength. It can come out below, because `check` can't tell that spots, capitals and digits were picked at random.
+Measured against the generator: of the 32,755 lines, all are recognized but five of three letters, which count as letters. In 224,000 samples over 112 recipes, with all kinds of separators, two estimates came out above the real strength: 2-word lines with a two-symbol separator and extras at random spots. It can come out below, because `check` can't tell that spots, capitals and digits were picked at random.
 
 ### Other safeguards
 
@@ -572,7 +573,7 @@ The first release is words mode, so it doesn't wait on phrases.
 | **1 · Core + canon** | `random`, `entropy`, words mode, extras, egg registry; hand-curated canon list | Core tests pass ✓; browser bundle check passes ✓; code review's fixes applied ✓; merged (PR #3) ✓. |
 | **2 · CLI 0.1** | `words`, extras, shared options, MVP eggs, TTY vs. piped output, exit codes | Tarball from `npm pack` installs and prints a ≥ 70-bit passphrase ✓ (`npm run check:package`, in CI); code review's fixes applied ✓; merged (PR #4) ✓. |
 | **3 · Corpus** | Spike, `corpus:fetch`, `corpus:build`, line pools with filters, script wordlist (now the words default) and `--canon`, famous lines | Pools build reproducibly from a pinned source ✓ (`pools.lock.json`); code review's fixes applied ✓; merged (PR #5) ✓. |
-| **4 · Phrase mode** | `phrase`/`regift`, `--lines`, `--length`, extras, credit lines, "good for" guidance, `check`; phrase becomes the default | Default phrases read naturally ✓ and show the guaranteed number ✓; awaiting code review. |
+| **4 · Phrase mode** | `phrase`/`regift`, `--lines`, `--length`, extras, credit lines, "good for" guidance, `check`; phrase becomes the default | Default phrases read naturally ✓ and show the guaranteed number ✓; code review's fixes applied ✓; awaiting merge (PR #6). |
 | **5 · Depth & fun** | Character mode, `rehearse`, remaining eggs, interactive TUI (space rerolls, `c` copies, `q` quits), clipboard auto-clear | CLI 1.0 |
 | **6 · Go public + web** | Going-public checklist, npm publish, static client-side web app on `core`, CSP, offline PWA | Public CLI and site with the same guarantees |
 

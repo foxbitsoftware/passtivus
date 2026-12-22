@@ -1,4 +1,4 @@
-import { LinePool, planPhrase, planWords } from "@passtivus/core";
+import { LinePool, type PhraseOptions, planPhrase, planWords } from "@passtivus/core";
 import { describe, expect, it } from "vitest";
 import { FIVE_WORDS, madeUpLines, numberedLines } from "../../core/test/made-up-lines.ts";
 import { seeded } from "../../core/test/random-sources.ts";
@@ -176,7 +176,7 @@ describe("what Passtivus makes", () => {
   const PAIRS = new LinePool("line", madeUpLines(...numberedLines(4096, 2)));
 
   // The generator knows the real strength. An estimate can fall short of it, but never pass it.
-  it.each([
+  it.each<[Partial<PhraseOptions>]>([
     [{}],
     [{ place: "random" }],
     [{ separator: "" }],
