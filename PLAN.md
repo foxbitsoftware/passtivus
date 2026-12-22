@@ -515,8 +515,9 @@ An option that belongs to another command is an error, not ignored: `passtivus -
 - **The strength meter** has five groups worth 20 bits each, so each tier starts a new group. It's rounded down, like the number next to it.
 - **Bars** show what each part adds (`--explain`) and how large each pool is (`pools`).
 - **The wordmark** has the Festivus pole for an "I". It's on top of `--help`, and of `--interactive` if there are at least 32 rows.
+- **`--interactive` always keeps the passphrase on the screen.** If there are too few rows for everything, it leaves out the header first, then the blank lines, then the end of the details.
 - **`rehearse` counts down** on a single line. Where a line can't be rewritten, it says once how long it takes.
-- Text wraps between words, at 80 columns or less. Under 72 columns, the graphics give way to the text.
+- Text wraps between words, at 80 columns or less. Under 80 columns, the graphics give way to the text. If the terminal is resized, the next thing drawn goes by its new size.
 - Nothing of this is in piped output. Reports such as `check` have the same parts there, without the margin.
 
 **Principle:** every easter egg is an *alias* for a plainly named, discoverable feature. Eggs never hide functionality.
@@ -624,7 +625,7 @@ The first release is words mode, so it doesn't wait on phrases.
 | **3 · Corpus** | Spike, `corpus:fetch`, `corpus:build`, line pools with filters, script wordlist (now the words default) and `--canon`, famous lines | Pools build reproducibly from a pinned source ✓ (`pools.lock.json`); code review's fixes applied ✓; merged (PR #5) ✓. |
 | **4 · Phrase mode** | `phrase`/`regift`, `--lines`, `--length`, extras, credit lines, "good for" guidance, `check`; phrase becomes the default | Default phrases read naturally ✓ and show the guaranteed number ✓; code review's fixes applied ✓; merged (PR #6) ✓. |
 | **5 · Depth & fun** | Character mode, `rehearse`, remaining eggs, interactive mode (space rerolls, `c` copies, `q` quits), clipboard auto-clear, `pools`, `import`/`export` | CLI 1.0: built ✓; code review's fixes applied ✓; merged (PR #7) ✓. |
-| **5.5 · CLI styling** | Room between the parts of the output, color with a meaning, and terminal graphics: a strength meter, bars, a wordmark, key hints, a live countdown (§9) | Every command is easy to scan on light and dark terminals; piped passphrases, settings and errors don't change by a byte; no new dependencies. Built ✓; awaiting code review. |
+| **5.5 · CLI styling** | Room between the parts of the output, color with a meaning, and terminal graphics: a strength meter, bars, a wordmark, key hints, a live countdown (§9) | Every command is easy to scan on light and dark terminals; piped passphrases, settings and errors don't change by a byte; no new dependencies. Built ✓; code review's fixes applied ✓; awaiting merge (PR #8). |
 | **6 · Go public + web** | Going-public checklist, npm publish, static client-side web app on `core`, CSP, offline PWA | Public CLI and site with the same guarantees |
 
 ### Backlog
