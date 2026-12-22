@@ -236,7 +236,9 @@ function restBits(text: string, areWords: boolean): number {
     return piece.slice(start, piece.length - end);
   });
   const rest = extras.join("");
-  return rest === "" ? 0 : toBits(zxcvbn.check(rest).guessesLog10);
+  if (rest === "") return 0;
+  // zxcvbn adds one or two to its counts, which makes a single digit worth 1 in 12.
+  return Math.min(toBits(zxcvbn.check(rest).guessesLog10), rest.length * CHARACTER_BITS);
 }
 
 /** Whatever is around the letters: before the first, between them, and after the last. */

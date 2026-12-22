@@ -201,8 +201,8 @@ describe("lines from the show", () => {
 });
 
 describe("what Passtivus makes", () => {
-  /** zxcvbn counts two digits as 101 guesses, not 100. */
-  const MARGIN = 0.05;
+  /** Words without repeats lose this little, and nothing shows that they can't repeat. */
+  const MARGIN = 0.01;
   const PAIRS = new LinePool("line", madeUpLines(...numberedLines(4096, 2)));
 
   // The generator knows the real strength. An estimate can fall short of it, but never pass it.
@@ -244,6 +244,8 @@ describe("what Passtivus makes", () => {
     [{ separator: "_*" }],
     [{ separator: "'" }],
     [{ noRepeats: true }],
+    [{ digits: 1 }],
+    [{ symbols: 1 }],
     [{ separator: "", lowercase: true, force: true }],
     [{ separator: "", lowercase: true, digits: 2, symbols: 1, force: true }],
     [{ separator: "", lowercase: true, digits: 2, place: "random", force: true }],
