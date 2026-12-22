@@ -1,6 +1,6 @@
 {
   "name": "@passtivus/core",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Passphrase generation and strength math for Passtivus. Runs in Node and in browsers.",
   "license": "MIT",
