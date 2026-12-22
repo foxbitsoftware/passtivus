@@ -7,6 +7,7 @@ import {
   MAX_LINE_WORDS,
   MIN_LINE_WORDS,
   SCRIPT,
+  type WordPool,
 } from "@passtivus/core";
 import type { Host } from "./host.ts";
 import { CHARACTER_LENGTH, lengthsFrom, loadLines, NoLinesError } from "./lines.ts";
@@ -43,15 +44,16 @@ interface Pools {
 }
 
 /** The pools command: how much there is to pick from, and what each pick is worth. */
-export function pools(options: Options, host: Host): void {
-  const all = findPools(host);
+export function pools(options: Options, own: WordPool | undefined, host: Host): void {
+  const all = findPools(own, host);
   host.stdout(options.json ? toJson(all, host) : toText(all, host));
 }
 
-function findPools(host: Host): Pools {
+function findPools(own: WordPool | undefined, host: Host): Pools {
   const words: Pool[] = [
     { name: "script", size: SCRIPT.size },
     { name: "canon", option: "--canon <n>", size: CANON.size },
+    ...(own ? [{ name: own.name, option: "--imported", size: own.size }] : []),
   ];
   try {
     const { source } = host.lineFile("credits") as CreditsFile;

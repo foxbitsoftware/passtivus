@@ -1,12 +1,19 @@
-import { CANON, CHARACTER_WORDS, planWords, SCRIPT, type WordPool } from "@passtivus/core";
+import {
+  CANON,
+  CHARACTER_WORDS,
+  planWords,
+  SCRIPT,
+  SettingsError,
+  type WordPool,
+} from "@passtivus/core";
 import { findCharacter } from "./characters.ts";
 import type { Plan } from "./generate.ts";
 import { maskEnds } from "./mask.ts";
 import { extrasFrom, type Options, toNumber } from "./options.ts";
 
-/** The words command: random words from the show. */
-export function wordsPlan(options: Options): Plan {
-  const pool = poolFor(options);
+/** The words command: random words from the show, or from `own`, the person's own list. */
+export function wordsPlan(options: Options, own?: WordPool): Plan {
+  const pool = poolFor(options, own);
   const canon = toNumber(options.canon) ?? 0;
   const { words, strength, belowFloor, together, generate } = planWords({
     ...extrasFrom(options, { digits: 0, symbols: 0 }),
@@ -35,7 +42,18 @@ export function wordsPlan(options: Options): Plan {
   };
 }
 
-function poolFor({ character }: Options): WordPool {
+function poolFor({ character, imported }: Options, own: WordPool | undefined): WordPool {
+  if (imported) {
+    if (character !== undefined) {
+      throw new SettingsError("--imported and --character are two lists, so pick one");
+    }
+    if (own === undefined) {
+      throw new SettingsError(
+        "There's no word list of your own yet. To add one, use: passtivus import <file>",
+      );
+    }
+    return own;
+  }
   if (character === undefined) return SCRIPT;
   const names = [...CHARACTER_WORDS.keys()];
   const name = findCharacter(character, names, {

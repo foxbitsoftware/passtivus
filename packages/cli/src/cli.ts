@@ -4,6 +4,7 @@ import { ClipboardError } from "./clipboard.ts";
 import { generate } from "./generate.ts";
 import { helpText } from "./help.ts";
 import type { Host } from "./host.ts";
+import { exportCommand, importCommand } from "./import.ts";
 import { interactive } from "./interactive.ts";
 import { NoLinesError } from "./lines.ts";
 import {
@@ -17,6 +18,7 @@ import { CancelledError } from "./password.ts";
 import { phrasePlan } from "./phrase.ts";
 import { pools } from "./pools.ts";
 import { rehearseCommand } from "./rehearse.ts";
+import { loadSettings, type Settings, withSaved } from "./settings.ts";
 import { suggest } from "./suggest.ts";
 import { wordsPlan } from "./words.ts";
 
@@ -34,6 +36,8 @@ const COMMANDS: ReadonlyMap<string, Command> = new Map([
   ["airing", "check"],
   ["rehearse", "rehearse"],
   ["pools", "pools"],
+  ["import", "import"],
+  ["export", "export"],
   ["festivus", "festivus"],
 ]);
 
@@ -71,7 +75,9 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
   }
 
   // Tinsel is for people: piped output never has any (PLAN.md §10).
-  const tinsel = outside.interactive && !options["no-tinsel"];
+  const saved = savedSettings(options, outside);
+  const plain = options["no-tinsel"] || (!(saved instanceof Error) && saved["no-tinsel"]);
+  const tinsel = outside.interactive && !plain;
   const host: Host = tinsel ? outside : { ...outside, style: (_style, text) => text };
   if (options.version) {
     host.stdout(`${host.version}\n`);
@@ -82,18 +88,34 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
     return EXIT.ok;
   }
 
-  const [typed = "phrase", extra] = positionals;
+  const [typed = "phrase", extra, more] = positionals;
   const command = COMMANDS.get(typed);
   if (command === undefined) return unknownCommand(typed, tinsel, host);
   // They take no option with a value, so "-secret" isn't one, though it reads as --sep.
   const hasValue = Object.values(options).some((value) => typeof value === "string");
   if (ASKS.has(command) && (extra !== undefined || hasValue)) return passwordTyped(typed, host);
-  if (extra !== undefined) {
-    return fail(`"${typed}" doesn't take arguments, but got "${extra}". Try --help.`, host);
+  if (command === "import" ? more !== undefined : extra !== undefined) {
+    return command === "import"
+      ? fail('"import" takes one file at a time. Try --help.', host)
+      : fail(`"${typed}" doesn't take arguments, but got "${extra}". Try --help.`, host);
   }
+  /** Which options come from the settings, in case they're what goes wrong. */
+  let used: readonly string[] = [];
   try {
     checkOptionsFor(command, options);
     options = withAliases(options);
+    if (command === "import") {
+      if (extra === undefined) throw new SettingsError("import what? Name a file after it");
+      importCommand(extra, tinsel, host);
+      return EXIT.ok;
+    }
+    if (saved instanceof Error) {
+      throw new SettingsError(`${saved.message}, or add --defaults to leave them out`);
+    }
+    if (command === "phrase" || command === "words") {
+      ({ options, used } = withSaved(options, saved[command]));
+    }
+    const own = saved["word-list"];
     const make = options.interactive ? interactive : generate;
     switch (command) {
       case "phrase": {
@@ -102,16 +124,19 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
         break;
       }
       case "words":
-        await make(wordsPlan(options), options, tinsel, host);
+        await make(wordsPlan(options, own), options, tinsel, host);
         break;
       case "check":
-        await check(options, tinsel, host);
+        await check(options, own, tinsel, host);
         break;
       case "rehearse":
         await rehearseCommand(host);
         break;
       case "pools":
-        pools(options, host);
+        pools(options, own, host);
+        break;
+      case "export":
+        exportCommand(saved, tinsel, host);
         break;
       case "festivus":
         // Asked for by name, so it shows even with --no-tinsel. The pole has none anyway.
@@ -120,13 +145,38 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
     }
     return EXIT.ok;
   } catch (error) {
-    if (error instanceof RefusedError) return refuse(error, command, tinsel, host);
+    if (error instanceof RefusedError) {
+      const code = refuse(error, command, tinsel, host);
+      blameSettings(used, host);
+      return code;
+    }
     if (error instanceof CancelledError) {
       return fail(["cancelled", ...hatch({ type: "cancelled" }, { tinsel })].join(". "), host);
     }
-    if (EXPECTED.some((type) => error instanceof type)) return fail((error as Error).message, host);
+    if (!EXPECTED.some((type) => error instanceof type)) throw error;
+    const code = fail((error as Error).message, host);
+    if (error instanceof SettingsError) blameSettings(used, host);
+    return code;
+  }
+}
+
+/** Broken settings shouldn't get in the way of --help, or of importing better ones. */
+function savedSettings({ defaults }: Options, host: Host): Settings | SettingsError {
+  try {
+    const { "word-list": list, ...others } = loadSettings(host);
+    // Even with --defaults the list is there, for whoever asks for it with --imported.
+    return { ...(defaults ? {} : others), ...(list ? { "word-list": list } : {}) };
+  } catch (error) {
+    if (error instanceof SettingsError) return defaults ? {} : error;
     throw error;
   }
+}
+
+/** Without this, a complaint about an option that nobody typed would make no sense. */
+function blameSettings(used: readonly string[], host: Host): void {
+  if (used.length === 0) return;
+  const names = used.map((name) => `--${name}`).join(", ");
+  host.stderr(`Your saved settings count too (${names}). To leave them out, add --defaults.\n`);
 }
 
 function fail(message: string, host: Host): ExitCode {

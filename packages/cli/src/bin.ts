@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { styleText } from "node:util";
 import { run } from "./cli.ts";
 import { copyForAWhile } from "./clipboard.ts";
+import { readFile } from "./import.ts";
 import { readLineFile } from "./lines.ts";
 import { readPassword } from "./password.ts";
 import { exitOnBrokenPipe } from "./pipe.ts";
+import { settingsFile, settingsPath } from "./settings.ts";
 import { fullScreen, pause, readKey } from "./terminal.ts";
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
@@ -28,6 +31,8 @@ process.exitCode = await run(process.argv.slice(2), {
   style: (style, text) => styleText(style, text, { stream: process.stderr }),
   copy: (text) => copyForAWhile(text),
   lineFile: readLineFile,
+  settingsFile: settingsFile(settingsPath(process.platform, process.env, homedir())),
+  readFile,
   readPassword: (prompt) => readPassword(prompt, process.stdin, process.stderr),
   readKey: () => readKey(process.stdin),
   pause: (ms) => pause(ms, process.stdin),

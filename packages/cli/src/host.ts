@@ -1,4 +1,5 @@
 import type { RandomSource } from "@passtivus/core";
+import type { SettingsFile } from "./settings.ts";
 
 /** The few text styles the CLI uses, named as in `util.styleText`. */
 export type Style = "dim" | "red" | "yellow" | "green" | "cyan";
@@ -32,6 +33,10 @@ export interface Host {
    * Throws a `NoLinesError` if this copy of Passtivus was built without them.
    */
   lineFile(name: string): unknown;
+  /** Where the settings from `import` are kept. */
+  readonly settingsFile: SettingsFile;
+  /** Reads a file that the person named. Throws a `SettingsError` if it can't. */
+  readFile(path: string): string;
   /**
    * Asks for a password without showing it, or reads it from a pipe. Returns whatever comes:
    * `onePassword` checks it. Throws a `CancelledError` if the person backs out.

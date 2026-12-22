@@ -26,6 +26,8 @@ export type EggEvent =
   | { readonly type: "mask" }
   /** Asking for another one, again and again. */
   | { readonly type: "rerolled"; readonly times: number }
+  /** Bringing settings in, or taking them out. */
+  | { readonly type: "import-export" }
   /** Ctrl+C, where there's something to back out of. */
   | { readonly type: "cancelled" }
   /** No separator, asked for as a close talker. */
@@ -153,6 +155,11 @@ export const EGGS: readonly Egg[] = [
       event.type === "rerolled" && event.times >= 10
         ? "Serenity now! It's a passphrase, you don't have to love it."
         : undefined,
+  },
+  {
+    id: "vandelay",
+    trigger: "passtivus import or export",
+    react: on("import-export", "Vandelay Industries, importer/exporter."),
   },
   {
     id: "get-out",

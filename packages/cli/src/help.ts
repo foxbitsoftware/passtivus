@@ -30,6 +30,8 @@ Usage
                                 (alias: airing)
   passtivus rehearse            practice typing a passphrase from memory
   passtivus pools               what there is to pick from, and who
+  passtivus import <file>       save your own word list, or settings as JSON
+  passtivus export              print the saved settings, to import elsewhere
   passtivus festivus            the pole
 
   "passtivus regift" is "passtivus phrase" with another credit line.
@@ -48,6 +50,7 @@ Words
   -w, --words <n>         exactly this many words; overrides --bits
       --canon <n>         take this many words from the hand-picked show words;
                           they go first, and add a little less strength each
+      --imported          use your own word list, from "passtivus import"
       --no-repeats        never use the same word twice (alias: --no-double-dip)
 
 Strength
@@ -82,6 +85,7 @@ Output
                           pools have it too
       --explain           show what each part adds to the strength
                           (alias: --feats-of-strength)
+      --defaults          leave out the settings from "passtivus import"
       --no-tinsel         no color, banner or jokes${aside.join("")}
   -h, --help              show this help
   -v, --version           show the version

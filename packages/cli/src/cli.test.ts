@@ -11,6 +11,7 @@ import {
   planWords,
   readLines,
   SCRIPT,
+  WordPool,
   type WordsOptions,
 } from "@passtivus/core";
 import { describe, expect, it } from "vitest";
@@ -668,6 +669,219 @@ describe("rehearse", () => {
       expect(stderr).not.toMatch(/wetsuit|gnome|secret/i);
     },
   );
+});
+
+describe("import and export", () => {
+  const made = Array.from({ length: 150 }, (_, i) => `zz${spell(i)}`);
+  function spell(n: number): string {
+    return [...String(n)].map((digit) => "abcdefghij"[Number(digit)]).join("");
+  }
+  const LIST = made.join("\n");
+
+  /** A computer that remembers its settings from one command to the next. */
+  function computer(settings?: string) {
+    const disk = { settings };
+    const type = (argv: string[], file = "", overrides: Partial<Host> = {}) =>
+      capture(argv, {
+        settingsFile: {
+          path: "/home/art/settings.json",
+          read: () => disk.settings,
+          write: (text) => {
+            disk.settings = text;
+          },
+        },
+        readFile: () => file,
+        ...overrides,
+      });
+    return { disk, type };
+  }
+
+  it("saves a word list, and --imported picks from it", async () => {
+    const { type } = computer();
+    const result = await type(["import", "list.txt"], LIST);
+    expect(result).toMatchObject({
+      code: EXIT.ok,
+      stdout:
+        "Imported 150 words, worth 7.2 bits each.\nTo use them: passtivus words --imported\n" +
+        "Saved in /home/art/settings.json\n",
+      stderr: "<dim>Vandelay Industries, importer/exporter.</dim>\n\n",
+    });
+    const own = new WordPool("imported", made);
+    const { stdout, stderr } = await type(["words", "--imported", "--explain"]);
+    expect(stdout).toBe(expectedWords({ pool: own }));
+    expect(stderr).toContain("10 random imported words, each 1 of 150");
+    // Only when asked for.
+    expect((await type(["words"])).stdout).toBe(expectedWords());
+    expect((await type(["pools"])).stdout).toMatch(/imported +150 +7\.2 bits +--imported/);
+  });
+
+  it("tells check about the list", async () => {
+    const { type } = computer();
+    const readPassword = async () => made.slice(3, 9).join("-");
+    const bits = async () =>
+      JSON.parse((await type(["check", "--json"], "", { readPassword })).stdout).bits;
+    const before = await bits();
+    await type(["import", "list.txt"], LIST);
+    expect(await bits()).toBe(43); // 6 × 7.2
+    expect(before).toBeGreaterThan(43);
+  });
+
+  it("reads Diceware lists, and says what it left out", async () => {
+    const dice = made.map((word, i) => `${11111 + i}\t${word.toUpperCase()}`).join("\r\n");
+    const { type, disk } = computer();
+    const { stdout } = await type(
+      ["import", "x"],
+      `\uFEFF# mine\n\n${dice}\nt-shirt\n1 ${made[0]}\n`,
+    );
+    expect(stdout).toContain("Imported 150 words");
+    expect(stdout).toContain("lines that aren't one word of letters a to z (1), repeats (1).");
+    expect(JSON.parse(disk.settings ?? "")).toEqual({ "word-list": made.join(" ") });
+  });
+
+  it("uses saved settings, unless something else is typed", async () => {
+    const { type } = computer();
+    const file = { phrase: { digits: 4 }, words: { bits: 90, sep: "." }, "no-tinsel": true };
+    expect((await type(["import", "x"], JSON.stringify(file))).code).toBe(EXIT.ok);
+    expect((await type([])).stdout).toBe(expectedPhrase({ digits: 4 }));
+    expect((await type(["regift"])).stdout).toBe(expectedPhrase({ digits: 4 }));
+    expect((await type([])).stderr).not.toContain("Serenity");
+    expect((await type(["words"])).stdout).toBe(expectedWords({ bits: 90, separator: "." }));
+    expect((await type(["words", "-b", "50"])).stdout).toBe(
+      expectedWords({ bits: 50, separator: "." }),
+    );
+    // Not 90 bits' worth of words, nor an error about having both.
+    expect((await type(["words", "-w", "3"])).stdout).toBe(
+      expectedWords({ words: 3, separator: "." }),
+    );
+    expect((await type(["words", "--defaults"])).stdout).toBe(expectedWords());
+  });
+
+  it("exports what it can import again", async () => {
+    const file = {
+      phrase: { length: "4-6", sep: "007", place: "random", digits: 3 },
+      words: { imported: true, "no-repeats": true, "symbol-set": "12", symbols: 1 },
+      "word-list": made.join(" "),
+    };
+    const first = computer();
+    // Digits as symbols aren't allowed, so this fails, and nothing is saved.
+    expect((await first.type(["import", "x"], JSON.stringify(file))).stderr).toMatch(
+      /settings for "words" don't work: .*symbols?/i,
+    );
+    expect(first.disk.settings).toBeUndefined();
+
+    file.words["symbol-set"] = "!?";
+    await first.type(["import", "x"], JSON.stringify(file));
+    const { stdout, stderr } = await first.type(["export"], "", piped);
+    expect(JSON.parse(stdout)).toEqual(file);
+    expect(stderr).toBe("");
+    const second = computer();
+    await second.type(["import", "x"], stdout);
+    expect(second.disk.settings).toBe(first.disk.settings);
+    expect((await second.type(["words"])).stdout).toBe((await first.type(["words"])).stdout);
+  });
+
+  it("replaces all of the settings with a file of them, and only the list with a list", async () => {
+    const { type, disk } = computer();
+    await type(["import", "x"], '{ "phrase": { "digits": 3 } }');
+    await type(["import", "x"], LIST);
+    expect(Object.keys(JSON.parse(disk.settings ?? ""))).toEqual(["phrase", "word-list"]);
+    expect((await type(["import", "x"], "{}")).stdout).toContain("back to how it was at first");
+    expect(disk.settings).toBe("{}\n");
+    expect((await type(["export"])).stderr).toContain("nothing has been imported yet");
+  });
+
+  it.each([
+    ['{ "words": { "force": true } }', `"force" can't be saved for "words"`],
+    ['{ "words": { "yada": true } }', `"yada" can't be saved`],
+    ['{ "words": { "__proto__": 1 } }', `"__proto__" can't be saved`],
+    ['{ "words": { "lines": 2 } }', `"lines" can't be saved for "words"`],
+    ['{ "phrase": { "canon": 2 } }', `"canon" can't be saved for "phrase"`],
+    ['{ "words": { "words": 1 } }', `settings for "words" don't work: That's only 12 bits`],
+    ['{ "words": { "imported": true } }', "no word list of your own yet"],
+    ['{ "words": { "lowercase": "yes" } }', '"lowercase" must be true or false'],
+    ['{ "words": { "bits": [90] } }', '"bits" must be a number or text'],
+    ['{ "words": { "bits": -4 } }', `settings for "words" don't work`],
+    ['{ "words": { "sep": "\\u001b[2J" } }', "can't contain letters or control characters"],
+    ['{ "words": 5 }', '"words" must be a JSON object'],
+    ['{ "seed": 5 }', `there's no setting called "seed"`],
+    ['{ "no-tinsel": "please" }', '"no-tinsel" must be true or false'],
+    ['{ "word-list": ["a"] }', '"word-list" must be text'],
+    ['{ "word-list": "a b c" }', "at least 128 different words, but this has 3"],
+    [`{ "word-list": "${made.join(" ")} ${made[0]}" }`, "twice"],
+    ["[]", "must be a JSON object"],
+    ['{ "words": ', "isn't valid JSON"],
+    ["", "at least 128 different words, but this has 0"],
+    ["one\ntwo", "at least 128 different words, but this has 2"],
+    ["# Notes\nThis is prose.\nIt has no list.\nword", "doesn't look like a word list"],
+  ])("refuses %j, and saves nothing", async (file, message) => {
+    const { type, disk } = computer();
+    const { code, stdout, stderr } = await type(["import", "x"], file);
+    expect(code).toBe(EXIT.error);
+    expect(stdout).toBe("");
+    expect(stderr).toContain(message);
+    expect(disk.settings).toBeUndefined();
+  });
+
+  it("refuses a list that's too short for the saved settings", async () => {
+    const { type, disk } = computer(
+      `{ "words": { "imported": true, "words": 2 }, "word-list": "${Array.from({ length: 1100 }, (_, i) => `yy${spell(i)}`).join(" ")}" }`,
+    );
+    const before = disk.settings;
+    expect((await type(["import", "x"], LIST)).stderr).toContain(`settings for "words" don't work`);
+    expect(disk.settings).toBe(before);
+  });
+
+  it("can't check phrase settings without the lines, but saves them", async () => {
+    const lineFile = () => {
+      throw new NoLinesError();
+    };
+    const { type, disk } = computer();
+    const { code } = await type(["import", "x"], '{ "phrase": { "digits": 3 } }', { lineFile });
+    expect(code).toBe(EXIT.ok);
+    expect(JSON.parse(disk.settings ?? "")).toEqual({ phrase: { digits: 3 } });
+  });
+
+  it("says so when saved settings are part of the problem", async () => {
+    const { type } = computer('{ "words": { "caps": 1, "digits": 2 } }');
+    const hint = "Your saved settings count too (--caps, --digits). To leave them out, add --def";
+    expect((await type(["words", "--sep", ""])).stderr).toContain(hint);
+    expect((await type(["words", "-w", "1", "--digits", "0"])).stderr).toContain(
+      "Your saved settings count too (--caps).",
+    );
+    expect((await type(["words", "--bits", "x", "--defaults"])).stderr).not.toContain("saved");
+  });
+
+  it("gets past broken settings with --defaults, --help or better settings", async () => {
+    const { type, disk } = computer("{");
+    for (const argv of [["words"], ["check"], ["pools"], ["export"]]) {
+      const { code, stdout, stderr } = await type(argv);
+      expect([code, stdout]).toEqual([EXIT.error, ""]);
+      expect(stderr).toContain("Fix or delete /home/art/settings.json, or add --defaults");
+    }
+    expect((await type(["words", "--defaults"])).stdout).toBe(expectedWords());
+    expect((await type(["--help"])).code).toBe(EXIT.ok);
+    // A list goes with the other settings, so those have to be readable.
+    expect((await type(["import", "x"], LIST)).stderr).toMatch(/Fix or delete \S+\n$/);
+    expect(disk.settings).toBe("{");
+    expect((await type(["import", "x"], "{}")).code).toBe(EXIT.ok);
+    expect((await type(["words"])).stdout).toBe(expectedWords());
+  });
+
+  it("finds the list for --imported, even with --defaults", async () => {
+    const { type } = computer();
+    await type(["import", "x"], LIST);
+    expect((await type(["words", "--imported", "--defaults"])).code).toBe(EXIT.ok);
+    expect((await type(["words", "--imported", "--character", "Jerry"])).stderr).toContain(
+      "two lists, so pick one",
+    );
+  });
+
+  it("needs exactly one file", async () => {
+    expect((await capture(["import"])).stderr).toContain("Name a file after it");
+    expect((await capture(["import", "a", "b"])).stderr).toContain("one file at a time");
+    expect((await capture(["export", "a"])).stderr).toContain("doesn't take arguments");
+    expect((await capture(["import", "a", "--json"])).stderr).toContain("doesn't take --json");
+  });
 });
 
 describe("--interactive", () => {

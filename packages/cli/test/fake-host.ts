@@ -21,7 +21,12 @@ export function fakeLineFile(name: string): CreditsFile | LineFile {
 
 /** A host for tests: predictable, and it records everything the CLI does. */
 export function fakeHost(overrides: Partial<Host> = {}) {
-  const seen = { stdout: "", stderr: "", copied: [] as string[] };
+  const seen = {
+    stdout: "",
+    stderr: "",
+    copied: [] as string[],
+    settings: undefined as string | undefined,
+  };
   const host: Host = {
     version: "1.2.3",
     interactive: true,
@@ -40,6 +45,14 @@ export function fakeHost(overrides: Partial<Host> = {}) {
       return 30;
     },
     lineFile: fakeLineFile,
+    settingsFile: {
+      path: "/home/art/settings.json",
+      read: () => seen.settings,
+      write: (text) => {
+        seen.settings = text;
+      },
+    },
+    readFile: () => "",
     readPassword: async () => "kX9#vQ2$mL7p",
     readKey: async () => "q",
     pause: async () => {},

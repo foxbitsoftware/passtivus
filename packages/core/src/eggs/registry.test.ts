@@ -21,6 +21,7 @@ const EVENTS: EggEvent[] = [
   { type: "credit", episode: "S09E10" },
   { type: "mask" },
   { type: "rerolled", times: 10 },
+  { type: "import-export" },
   { type: "cancelled" },
   { type: "close-talker" },
   { type: "low-talker" },
@@ -56,6 +57,7 @@ describe("egg registry", () => {
       "soup-nazi",
       "strength-tiers",
       "thats-gold",
+      "vandelay",
       "whats-the-deal",
       "yada-yada",
     ]);
