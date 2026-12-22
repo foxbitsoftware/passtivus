@@ -782,8 +782,17 @@ describe("--copy", () => {
     expect(result.stderr).toContain("Copied all 3");
   });
 
+  it("says when it's cleared, or that it isn't", async () => {
+    expect((await capture(["--copy"])).stderr).toContain(
+      "Copied it to the clipboard. It's cleared in 30 seconds, unless you copy something else",
+    );
+    expect((await capture(["--copy"], { copy: async () => undefined })).stderr).toContain(
+      "Copied it to the clipboard. It stays there until you copy something else.\n",
+    );
+  });
+
   it("reports a failure without printing the passphrase", async () => {
-    const copy = () => {
+    const copy = async () => {
       throw new ClipboardError("Couldn't copy");
     };
     expect(await capture(["--copy"], { copy })).toEqual({

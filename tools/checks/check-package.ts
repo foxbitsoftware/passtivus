@@ -99,6 +99,11 @@ function check(folder: string): string {
   assert.match(phrase.stdout, /^[a-z]+( [a-z]+){4} \d\d[^\w\s]\n$/);
   assert.equal(phrase.stderr, "");
 
+  // Trying --copy would overwrite the clipboard. Its helper is a file that nothing imports,
+  // so make sure that it's there.
+  const helper = join(prefix, "lib/node_modules/passtivus/dist/clear-later.js");
+  assert(existsSync(helper), "the helper that clears the clipboard is missing");
+
   const check = passtivusWith(phrase.stdout, "check", "--json");
   assert.equal(check.status, 0, check.stderr);
   const { grievances } = JSON.parse(check.stdout) as { grievances: { kind: string }[] };

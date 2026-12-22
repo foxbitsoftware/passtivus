@@ -91,11 +91,11 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
     switch (command) {
       case "phrase": {
         const plan = phrasePlan(options, { regifted: typed === "regift", tinsel }, host);
-        generate(plan, options, tinsel, host);
+        await generate(plan, options, tinsel, host);
         break;
       }
       case "words":
-        generate(wordsPlan(options), options, tinsel, host);
+        await generate(wordsPlan(options), options, tinsel, host);
         break;
       case "check":
         await check(options, tinsel, host);

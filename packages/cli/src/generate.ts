@@ -45,7 +45,12 @@ export interface Plan {
 }
 
 /** Makes passphrases, then says how strong they are. The same for every mode. */
-export function generate(plan: Plan, options: Options, tinsel: boolean, host: Host): void {
+export async function generate(
+  plan: Plan,
+  options: Options,
+  tinsel: boolean,
+  host: Host,
+): Promise<void> {
   if (options.json && options.copy) {
     throw new SettingsError("--json prints the passphrase and --copy doesn't, so pick one");
   }
@@ -56,7 +61,7 @@ export function generate(plan: Plan, options: Options, tinsel: boolean, host: Ho
   const made = Array.from({ length: count }, () => plan.make(host.random));
 
   if (options.json) host.stdout(toJson(plan, made));
-  else show(plan, made, options, tinsel, host);
+  else await show(plan, made, options, tinsel, host);
 
   // Even when piped: whoever used --force should know what it let through.
   for (const warning of warnings(plan)) {
@@ -72,15 +77,16 @@ function warnings({ belowFloor, bare, together }: Plan): string[] {
   ].flat();
 }
 
-function show(
+async function show(
   plan: Plan,
   made: readonly Made[],
   options: Options,
   tinsel: boolean,
   host: Host,
-): void {
+): Promise<void> {
   // Copy first: if that fails, nothing should look as if it had worked.
-  if (options.copy) host.copy(made.map(({ passphrase }) => passphrase).join("\n"));
+  const all = made.map(({ passphrase }) => passphrase).join("\n");
+  const seconds = options.copy ? await host.copy(all) : undefined;
   const banner = hatch({ type: "start", now: host.now }, { tinsel }).join("\n");
   if (banner !== "") host.stderr(`${host.style("dim", banner)}\n\n`);
   if (!options.copy) {
@@ -91,7 +97,7 @@ function show(
   } else if (host.interactive) {
     // No credits: who says it and where gives most of a line away to anyone watching.
     if (options.mask) host.stderr(`${maskedLines(plan, made, tinsel).join("\n")}\n\n`);
-    host.stderr(copiedLine(made.length, tinsel));
+    host.stderr(copiedLine(made.length, seconds, tinsel));
   }
 
   if (host.interactive) host.stderr("\n");
@@ -124,8 +130,12 @@ function maskedLines({ masked, strength }: Plan, made: readonly Made[], tinsel: 
   return [...lines, `Anyone who sees that still has ${left} to guess.`];
 }
 
-function copiedLine(count: number, tinsel: boolean): string {
+function copiedLine(count: number, seconds: number | undefined, tinsel: boolean): string {
   const what = count === 1 ? "it" : `all ${count}`;
   const cheer = hatch({ type: "copied" }, { tinsel }).map((line) => `${line} `);
-  return `${cheer.join("")}Copied ${what} to the clipboard, where it stays until you copy something else.\n`;
+  const next =
+    seconds === undefined
+      ? "It stays there until you copy something else."
+      : `It's cleared in ${seconds} seconds, unless you copy something else first.`;
+  return `${cheer.join("")}Copied ${what} to the clipboard. ${next}\n`;
 }

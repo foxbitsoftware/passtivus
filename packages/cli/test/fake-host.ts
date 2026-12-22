@@ -34,8 +34,9 @@ export function fakeHost(overrides: Partial<Host> = {}) {
       seen.stderr += text;
     },
     style: (style, text) => `<${style}>${text}</${style}>`,
-    copy: (text) => {
+    copy: async (text) => {
       seen.copied.push(text);
+      return 30;
     },
     lineFile: fakeLineFile,
     readPassword: async () => "kX9#vQ2$mL7p",

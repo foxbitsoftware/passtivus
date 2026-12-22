@@ -70,8 +70,9 @@ Output
       --lowercase         no capitals at all; refused with --sep "", since
                           nothing would show where a word ends
                           (alias: --low-talker)
-      --copy              copy to the clipboard instead of printing; leaves out
-                          the credit too, since it gives most of a line away
+      --copy              copy to the clipboard instead of printing, and clear
+                          that after 30 seconds; leaves out the credit too,
+                          since it gives most of a line away
       --mask              with --copy: show a masked version, in case someone
                           is watching (alias: --yada)
       --json              print JSON, with the strength and credits; check and
