@@ -5,8 +5,10 @@ import {
   type PhraseOptions,
   planPhrase,
   planWords,
+  SCRIPT,
   WordPool,
   type WordsOptions,
+  waysToRead,
 } from "@passtivus/core";
 import { describe, expect, it } from "vitest";
 import { FIVE_WORDS, madeUpLines, numberedLines } from "../../core/test/made-up-lines.ts";
@@ -265,7 +267,55 @@ describe("what Passtivus makes", () => {
     const typical = estimates.sort((a, b) => a - b)[50];
     expect(typical).toBeGreaterThan(recipe.strength.bits * 0.85);
   });
+
+  describe("from a list of the person's own", () => {
+    /** 2,000 words that no dictionary has, such as "zbabeq". */
+    const STRANGE = new WordPool("imported", strangeWords(2000));
+    /** Many of these start with others, so there are more ways to read them run together. */
+    const CHAINS = new WordPool(
+      "imported",
+      new Set([
+        ...strangeWords(300).flatMap((word) => [word, `${word}ko`, `${word}kona`, `${word}konavi`]),
+        ...["ko", "kona", "konavi", "na", "navi", "vi"],
+      ]),
+    );
+
+    it.each<[WordsOptions]>([
+      [{}],
+      [{ words: 2 }],
+      [{ words: 2, separator: "_*" }],
+      [{ words: 2, separator: "1" }],
+      [{ words: 2, separator: " " }],
+      [{ words: 2, separator: "" }],
+      [{ words: 2, digits: 2, symbols: 1 }],
+      [{ words: 3, digits: 2, place: "random" }],
+      [{ words: 1, digits: 3, symbols: 1 }],
+      [{ words: 2, canon: 1, force: true }],
+      [{ separator: "", lowercase: true, force: true }],
+      [{ pool: CHAINS }],
+      [{ pool: CHAINS, words: 6, separator: "", lowercase: true, force: true }],
+      [{ pool: CHAINS, words: 6, canon: 1, separator: "", lowercase: true, force: true }],
+    ])("is never overrated: %j", (options) => {
+      const recipe = planWords({ pool: STRANGE, ...options });
+      const by = createEstimator(undefined, options.pool ?? STRANGE);
+      const random = seeded(47);
+      const estimates = Array.from({ length: 100 }, () => by(recipe.generate(random)).bits);
+      expect(Math.max(...estimates)).toBeLessThanOrEqual(recipe.strength.bits + MARGIN);
+    });
+
+    it("has a case where more readings cost more than the show's own words do", () => {
+      expect(waysToRead(CHAINS.words, 2)).toBeGreaterThan(waysToRead(SCRIPT.words, 2));
+    });
+  });
 });
+
+function strangeWords(count: number): string[] {
+  const [consonants, vowels] = [[..."bcdfghjklmnpqrstvwxz"], [..."aeiou"]];
+  const syllables = consonants.flatMap((first) => vowels.map((second) => first + second));
+  return syllables
+    .flatMap((first) => syllables.map((second) => `z${first}${second}q`))
+    .slice(0, count);
+}
 
 it("never quotes the password", () => {
   for (const password of ["letmein", "festivus", "nobody irons a wetsuit twice", "19871223"]) {

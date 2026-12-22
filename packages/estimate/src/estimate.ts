@@ -83,8 +83,14 @@ const zxcvbn = new ZxcvbnFactory({
 });
 const canon = new Set(CANON.words);
 const script = new Set(SCRIPT.words);
-/** What it costs, at worst, that nothing shows where one word ends and the next begins. */
-const GLUE_BITS = Math.log2(waysToRead(new Set([...CANON.words, ...SCRIPT.words]), 2));
+/**
+ * What it costs, at worst, that nothing shows where one word ends and the next begins, if
+ * every word is from this list or the canon one.
+ */
+const glueBits = (words: readonly string[]) =>
+  Math.log2(waysToRead(new Set([...CANON.words, ...words]), 2));
+/** The same for the script words, and so for the characters' lists, which are parts of that. */
+const GLUE_BITS = glueBits(SCRIPT.words);
 
 /** A word list that all of the words in a password might come from. */
 interface List {
@@ -92,13 +98,19 @@ interface List {
   readonly bits: number;
   /** Letters in the longest word, here or on the canon list. */
   readonly longest: number;
+  readonly glueBits: number;
+  /** How many words it takes to tell that they're from this list. */
+  readonly fewest: number;
 }
-const listOf = ({ words, size }: WordPool): List => ({
+const listOf = ({ words, size }: WordPool): Omit<List, "glueBits" | "fewest"> => ({
   words: new Set(words),
   bits: Math.log2(size),
   longest: [...CANON.words, ...words].reduce((longest, word) => Math.max(longest, word.length), 0),
 });
-const LISTS = [SCRIPT, ...CHARACTER_WORDS.values()].map(listOf);
+/** A single word could be on any of these, so that proves nothing. */
+const LISTS = [SCRIPT, ...CHARACTER_WORDS.values()].map(
+  (pool): List => ({ ...listOf(pool), glueBits: GLUE_BITS, fewest: 2 }),
+);
 
 /**
  * Without `known`, lines from the show are only taken for sentences. `own` is a word list
@@ -109,7 +121,10 @@ export function createEstimator(
   own?: WordPool,
 ): (password: string) => Estimate {
   const finder = known && new LineFinder(known);
-  const lists = own ? [...LISTS, listOf(own)] : LISTS;
+  // Whoever brought a list along may well have picked a single word from it.
+  const lists = own
+    ? [...LISTS, { ...listOf(own), glueBits: glueBits(own.words), fewest: 1 }]
+    : LISTS;
   return (password) => {
     const text = password.slice(0, MAX_LENGTH);
     // "s0up" is "soup" to an attacker, so it is here too.
@@ -143,14 +158,16 @@ function read(
   const words = wordsOf(text);
   const runs = runsOf(text);
   const found = finder?.find(words, CHARACTER_BITS);
-  const rest = restBits(text, found !== undefined || words.every(isWord));
+  const fromList = Math.min(...lists.map((list) => listBits(runs, list)));
+  const areWords = found !== undefined || Number.isFinite(fromList) || words.every(isWord);
+  const rest = restBits(text, areWords);
   const kinds = patternsIn(sequence, text);
 
   // What the letters are worth, going by the reading that makes them weakest. Whatever is
   // between and around them counts the same in every reading.
   let letters = Math.min(
     words.reduce((sum, word) => sum + wordBits(word), 0) - (words.length - runs.length) * GLUE_BITS,
-    ...lists.map((list) => listBits(runs, list)),
+    fromList,
   );
   const lower = (bits: number, kind: GrievanceKind) => {
     if (bits >= letters) return false;
@@ -213,15 +230,14 @@ function listBits(runs: readonly string[], list: List): number {
             list.words.has(word) ? list.bits : Number.POSITIVE_INFINITY,
             canon.has(word) ? Math.log2(CANON.size) : Number.POSITIVE_INFINITY,
           ) -
-          (start > 0 ? GLUE_BITS : 0);
+          (start > 0 ? list.glueBits : 0);
         if (bits < cheapest.bits) cheapest = { bits, words: before.words + 1 };
       }
       best.push(cheapest);
     }
     total = best.at(-1) as typeof total;
   }
-  // A single word could be on any list, so that proves nothing either.
-  return total.words < 2 ? Number.POSITIVE_INFINITY : total.bits;
+  return total.words < list.fewest ? Number.POSITIVE_INFINITY : total.bits;
 }
 
 /** What's left without the letters and whatever separates the words. */
