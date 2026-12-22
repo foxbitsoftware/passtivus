@@ -1,0 +1,163 @@
+import { describe, expect, it } from "vitest";
+import { chiSquaredZ, scripted, seeded } from "../../test/random-sources.ts";
+import { RefusedError, SettingsError } from "../errors.ts";
+import { CANON } from "./canon.ts";
+import { WordPool } from "./pool.ts";
+import { planWords, type WordsOptions } from "./words.ts";
+
+const TRICKY = new WordPool("tricky", ["pen", "dant", "pendant"]);
+const kinds = (options: WordsOptions) => planWords(options).strength.parts.map((p) => p.kind);
+
+describe("words mode", () => {
+  it("defaults to at least 70 bits: 8 canon words", () => {
+    const recipe = planWords();
+    expect(recipe.words).toBe(8);
+    expect(recipe.strength.bits).toBe(72);
+    expect(recipe.belowFloor).toBe(false);
+  });
+
+  it("makes dash-separated canon words with the real random source", () => {
+    const words = planWords().generate(globalThis.crypto).split("-");
+    expect(words).toHaveLength(8);
+    expect(words.every((word) => CANON.words.includes(word))).toBe(true);
+  });
+
+  it("picks each word by its own index, repeats included", () => {
+    const recipe = planWords({ pool: TRICKY, words: 3, force: true });
+    expect(recipe.generate(scripted(2, 0, 2))).toBe("pendant-pen-pendant");
+  });
+
+  it("uses as few words as reach the target, counting the extras", () => {
+    expect(planWords({ bits: 72 }).words).toBe(8);
+    expect(planWords({ bits: 72.1 }).words).toBe(9);
+    expect(planWords({ bits: 70, digits: 2, symbols: 1 }).words).toBe(7); // 63 + 9.97
+    expect(planWords({ bits: 40, caps: 6 }).words).toBe(6);
+  });
+
+  it("lets an exact word count override the target", () => {
+    const recipe = planWords({ words: 4, bits: 200 });
+    expect(recipe.words).toBe(4);
+    expect(recipe.strength.bits).toBe(36);
+  });
+
+  it("lists only the parts that add a choice", () => {
+    expect(kinds({})).toEqual(["words"]);
+    expect(kinds({ digits: 1, symbols: 1 })).toEqual(["words", "digits", "symbols"]);
+    expect(kinds({ digits: 1, symbols: 1, caps: 1, place: "random" })).toEqual([
+      "words",
+      "digits",
+      "symbols",
+      "spots",
+      "caps",
+    ]);
+    expect(kinds({ place: "random" })).toEqual(["words"]);
+  });
+
+  it("counts layouts that look the same only once", () => {
+    const spots = planWords({ words: 5, digits: 2, symbols: 1, place: "random" }).strength.parts;
+    // 3 orders of digit/digit/symbol × C(8, 3) ways to spread them, not 6 × 6 × 6.
+    expect(spots.find((p) => p.kind === "spots")?.bits).toBeCloseTo(Math.log2(168), 10);
+  });
+});
+
+describe("the strength shown is exact", () => {
+  // Generate until every possible output has turned up. If two different picks
+  // could give the same string, or some output were likelier, the count or the
+  // spread would be off.
+  const cases: [string, WordsOptions][] = [
+    ["extras at the end", { digits: 1, symbols: 2, symbolSet: "!#" }],
+    ["random spots", { digits: 2, place: "random" }],
+    ["everything at once", { digits: 1, symbols: 1, symbolSet: "!#", caps: 1, place: "random" }],
+    ["symbols that match the separator", { symbols: 2, symbolSet: "-+", place: "random" }],
+    ["a digit as separator", { separator: "1", digits: 1, place: "random" }],
+    ["a space", { separator: " ", digits: 1, caps: 2, place: "random" }],
+    ["no separator", { separator: "", digits: 1, symbols: 1, symbolSet: "!#", place: "random" }],
+  ];
+
+  it.each(cases)("with %s", (_, options) => {
+    const recipe = planWords({ pool: TRICKY, words: 2, force: true, ...options });
+    const outcomes = Math.round(2 ** recipe.strength.bits);
+    const random = seeded(815);
+    const counts = new Map<string, number>();
+    for (let i = 0; i < outcomes * 30; i++) {
+      const passphrase = recipe.generate(random);
+      counts.set(passphrase, (counts.get(passphrase) ?? 0) + 1);
+    }
+    expect(counts.size).toBe(outcomes);
+    expect(Math.abs(chiSquaredZ([...counts.values()]))).toBeLessThan(5);
+  });
+});
+
+describe("output format", () => {
+  const all = { pool: TRICKY, words: 2, digits: 2, symbols: 1, force: true } as const;
+
+  it("puts digits, then symbols, at the end by default", () => {
+    expect(planWords(all).generate(scripted(0, 1, 4, 9, 1))).toBe("pen-dant-49@");
+  });
+
+  it("puts them anywhere around the words on request", () => {
+    // digit slots {0, 1} of 3; places {0, 2, 4} of 5 → before, between and after.
+    const random = scripted(0, 1, /* slots */ 0, 0, /* places */ 0, 1, 2, /* picks */ 4, 9, 1);
+    expect(planWords({ ...all, place: "random" }).generate(random)).toBe("4-pen-9-dant-@");
+  });
+
+  it("capitalizes every word when there is no separator", () => {
+    const text = planWords({ separator: "" }).generate(globalThis.crypto);
+    expect(text).toMatch(/^([A-Z][a-z]{2,11}){8}$/);
+  });
+
+  it("capitalizes exactly the requested number of words", () => {
+    const text = planWords({ caps: 3 }).generate(globalThis.crypto);
+    expect(text.split("-").filter((word) => /^[A-Z][a-z]+$/.test(word))).toHaveLength(3);
+  });
+});
+
+describe("refusals", () => {
+  it("refuses anything below 20 bits and says how strong it was", () => {
+    const refuse = () => planWords({ words: 2 });
+    expect(refuse).toThrow(RefusedError);
+    expect(refuse).toThrow("That's only 18 bits; the minimum is 20");
+    try {
+      refuse();
+    } catch (error) {
+      expect((error as RefusedError).strength.bits).toBe(18);
+    }
+  });
+
+  it("allows it with force, and flags it", () => {
+    const recipe = planWords({ words: 2, force: true });
+    expect(recipe.belowFloor).toBe(true);
+    expect(recipe.strength.bits).toBe(18);
+  });
+
+  it("doesn't flag force when it wasn't needed", () => {
+    expect(planWords({ force: true }).belowFloor).toBe(false);
+  });
+});
+
+describe("settings that don't make sense", () => {
+  it.each<[string, WordsOptions, RegExp]>([
+    ["no words", { words: 0 }, /Words must be a whole number from 1 to 64/],
+    ["half a word", { words: 2.5 }, /Words must be/],
+    ["negative digits", { digits: -1 }, /Digits must be/],
+    ["NaN symbols", { symbols: Number.NaN }, /Symbols must be/],
+    ["too many extras", { digits: 65 }, /Digits must be/],
+    ["more capitals than words", { words: 3, caps: 4 }, /Can't capitalize 4 of 3 words/],
+    ["capitals without a separator", { separator: "", caps: 1 }, /need a separator/],
+    ["a zero target", { bits: 0 }, /above 0/],
+    ["a NaN target", { bits: Number.NaN }, /above 0/],
+    ["an unreachable target", { bits: 1000 }, /out of reach/],
+    ["letters in the separator", { separator: "x" }, /separator/],
+    ["accented letters in the separator", { separator: "é" }, /separator/],
+    ["a newline in the separator", { separator: "\n" }, /separator/],
+    ["letters in the symbol set", { symbolSet: "!a" }, /symbol set/],
+    ["digits in the symbol set", { symbolSet: "!1" }, /symbol set/],
+    ["a space in the symbol set", { symbolSet: "! " }, /symbol set/],
+    ["an empty symbol set", { symbolSet: "" }, /symbol set/],
+    ["a repeated symbol", { symbolSet: "!!" }, /more than once/],
+    ["an unknown place", { place: "middle" as "end" }, /Place must be/],
+  ])("rejects %s", (_, options, message) => {
+    expect(() => planWords(options)).toThrow(SettingsError);
+    expect(() => planWords(options)).toThrow(message);
+  });
+});
