@@ -14,6 +14,7 @@ export {
 } from "./entropy.ts";
 export { type RefusalReason, RefusedError, SettingsError, wholeNumber } from "./errors.ts";
 export { DEFAULT_SYMBOLS, type ExtrasOptions, type Place } from "./extras.ts";
+export { waysToRead } from "./glue.ts";
 export {
   DEFAULT_LINE_WORDS,
   DEFAULT_PHRASE_EXTRAS,

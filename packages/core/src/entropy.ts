@@ -55,6 +55,13 @@ export function combinations(size: number, count: number): number {
   return result;
 }
 
+/** What it costs that up to `ways` different picks give the same result. */
+export function overlapPart(ways: number, things: string): StrengthPart | undefined {
+  if (ways === 1) return undefined;
+  const label = `up to ${ways.toLocaleString("en-US")} sets of ${things} can read the same`;
+  return { kind: "overlap", label, bits: -Math.log2(ways) };
+}
+
 /** Adds up independent parts, leaving out any that contribute no choice at all. */
 export function totalStrength(parts: readonly (StrengthPart | undefined)[]): Strength {
   const present = parts.filter((part) => part !== undefined);

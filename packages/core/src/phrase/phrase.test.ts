@@ -189,6 +189,15 @@ describe("a target strength", () => {
     expect(shape({ bits: 10, caps: 7 })[0]).toBe(2);
   });
 
+  it("is refused like any other, when even the lowest is out of reach", () => {
+    const few = new LinePool("line", madeUpLines(...numberedLines(20, 5)));
+    const set = { pool: few, lines: 1, digits: 2, symbols: 1, place: "end" } as const;
+    expect(() => plan({ ...set, bits: 20 })).toThrow(RefusedError);
+    expect(() => plan({ ...set, bits: 21 })).toThrow(SettingsError);
+    // Without those settings, random spots are enough.
+    expect(shape({ pool: few, bits: 20 })).toEqual([1, 2, 1, "random"]);
+  });
+
   it("says so when it's out of reach", () => {
     expect(() => plan({ bits: 60, lines: 1 })).toThrow(/60 bits is out of reach with these/);
     expect(() => plan({ bits: 1000 })).toThrow(SettingsError);
@@ -209,6 +218,23 @@ describe("phrase refusals", () => {
     expect(plan(bare)).toMatchObject({ bare: true, belowFloor: true });
     expect(plan({ ...bare, lines: 2 })).toMatchObject({ bare: true, belowFloor: false });
     expect(plan({ force: true })).toMatchObject({ bare: false, belowFloor: false });
+  });
+
+  it("refuses lines with nothing to tell the words apart, unless forced", () => {
+    const together = { lines: 2, separator: "", lowercase: true };
+    expect(() => plan(together)).toThrow(/nothing shows where one word ends/);
+    expect(plan({ ...together, force: true })).toMatchObject({ together: true });
+    expect(plan({ ...together, lowercase: false }).together).toBe(false);
+  });
+
+  it("counts lowercase lines that read the same without spaces", () => {
+    const pool = new LinePool("line", madeUpLines("ban it all", "bani tall", "soup pez"));
+    const { strength } = plan({ pool, separator: "", lowercase: true, force: true });
+    expect(strength.parts.find(({ kind }) => kind === "overlap")).toEqual({
+      kind: "overlap",
+      label: "up to 2 sets of lines can read the same",
+      bits: -1,
+    });
   });
 
   it("refuses anything below 20 bits, as 256 famous lines are", () => {

@@ -1,5 +1,19 @@
-import { pickBits, type Strength, type StrengthPart, totalStrength } from "../entropy.ts";
-import { checkFloor, checkTarget, RefusedError, SettingsError, wholeNumber } from "../errors.ts";
+import {
+  FLOOR_BITS,
+  overlapPart,
+  pickBits,
+  type Strength,
+  type StrengthPart,
+  totalStrength,
+} from "../entropy.ts";
+import {
+  checkFloor,
+  checkTarget,
+  checkTogether,
+  RefusedError,
+  SettingsError,
+  wholeNumber,
+} from "../errors.ts";
 import {
   assemble,
   checkSeparator,
@@ -9,7 +23,9 @@ import {
   picksLabel,
   plural,
   resolveExtras,
+  runsTogether,
 } from "../extras.ts";
+import { waysToRead } from "../glue.ts";
 import { checkSource, type RandomSource, randomItem } from "../random.ts";
 import type { Credit, LinePool } from "./pool.ts";
 
@@ -25,12 +41,16 @@ export interface PhraseOptions extends ExtrasOptions {
   readonly lines?: number | undefined;
   /**
    * Reach at least this strength, by changing whatever `lines`, `digits`, `symbols` and
-   * `place` leave open. Default: the plain recipe, whatever its strength.
+   * `place` leave open. Default: the plain recipe, whatever its strength. A target that
+   * is no higher than the floor and out of reach is refused, as the plain recipe would be.
    */
   readonly bits?: number | undefined;
   /** Goes between words. Without one (""), every word is capitalized. Default " ". */
   readonly separator?: string | undefined;
-  /** Allow results below the 20-bit floor, and lines with nothing random added. */
+  /**
+   * Allow results below the 20-bit floor, lines with nothing random added, and lowercase
+   * words with no separator.
+   */
   readonly force?: boolean | undefined;
 }
 
@@ -52,6 +72,8 @@ export interface PhraseRecipe {
   readonly belowFloor: boolean;
   /** True only when `force` allowed a line with no random digit or symbol; warn about it. */
   readonly bare: boolean;
+  /** True only when `force` allowed words with nothing to tell them apart. */
+  readonly together: boolean;
   /** Makes one passphrase. Pass `globalThis.crypto`. */
   generate(random: RandomSource): Phrase;
 }
@@ -72,15 +94,21 @@ interface Shape {
  */
 export function planPhrase(options: PhraseOptions): PhraseRecipe {
   const { pool, force = false } = options;
-  const shape = options.bits === undefined ? plainShape(options) : reach(options.bits, options);
+  const separator = checkSeparator(
+    options.separator ?? DEFAULT_PHRASE_SEPARATOR,
+    resolveExtras(options),
+  );
+  const together = runsTogether(separator, resolveExtras(options));
+  const strengthOf = (shape: Shape) => strengthFor(shape, pool, together);
+  const shape =
+    options.bits === undefined ? plainShape(options) : reach(options.bits, options, strengthOf);
   const { lines, extras } = shape;
-  const separator = checkSeparator(options.separator ?? DEFAULT_PHRASE_SEPARATOR, extras);
   const fewest = fewestWords(pool, lines);
   if (extras.caps > fewest) {
     throw new SettingsError(`Can't capitalize ${extras.caps} of ${plural(fewest, "word")}`);
   }
 
-  const strength = strengthFor(shape, pool);
+  const strength = strengthOf(shape);
   const bare = extras.digits + extras.symbols === 0;
   if (bare && !force) {
     throw new RefusedError(
@@ -89,12 +117,14 @@ export function planPhrase(options: PhraseOptions): PhraseRecipe {
       "bare",
     );
   }
+  checkTogether(together, strength, force);
 
   return {
     lines,
     strength,
     belowFloor: checkFloor(strength, force),
     bare,
+    together,
     generate: (random) => {
       checkSource(random);
       const picks = Array.from({ length: lines }, () => randomItem(pool.lines, random));
@@ -115,13 +145,18 @@ function plainShape(options: PhraseOptions): Shape {
 }
 
 /** The first shape that is strong enough, going from easiest to remember to hardest. */
-function reach(bits: number, options: PhraseOptions): Shape {
+function reach(
+  bits: number,
+  options: PhraseOptions,
+  strengthOf: (shape: Shape) => Strength,
+): Shape {
   checkTarget(bits);
   for (const shape of shapes(options)) {
     // More lines may still have enough words to capitalize.
     if (shape.extras.caps > fewestWords(options.pool, shape.lines)) continue;
-    if (strengthFor(shape, options.pool).bits >= bits) return shape;
+    if (strengthOf(shape).bits >= bits) return shape;
   }
+  if (bits <= FLOOR_BITS) return plainShape(options);
   throw new SettingsError(`${bits} bits is out of reach with these settings`);
 }
 
@@ -146,25 +181,21 @@ function* shapes(options: PhraseOptions): Generator<Shape> {
  * different numbers of places for extras, and can run together: "one two" + "three" reads
  * the same as "one" + "two three", so an attacker gets both with one guess.
  */
-function strengthFor({ lines, extras }: Shape, pool: LinePool): Strength {
+function strengthFor({ lines, extras }: Shape, pool: LinePool, together: boolean): Strength {
   const picked: StrengthPart = {
     kind: "lines",
     label: picksLabel(lines, `random ${pool.noun}`, pool.size),
     bits: pickBits(pool.size, lines),
   };
+  const allWays = together && waysToRead(withoutSpaces(pool), lines);
   const cases = [...waysToSplit(pool, lines)].map(([words, ways]) =>
-    totalStrength([picked, overlapPart(ways), ...extrasParts(extras, words)]),
+    totalStrength([picked, overlapPart(allWays || ways, "lines"), ...extrasParts(extras, words)]),
   );
   return cases.reduce((weakest, next) => (next.bits < weakest.bits ? next : weakest));
 }
 
-function overlapPart(ways: number): StrengthPart | undefined {
-  if (ways === 1) return undefined;
-  return {
-    kind: "overlap",
-    label: `up to ${ways} sets of lines can read the same`,
-    bits: -Math.log2(ways),
-  };
+function withoutSpaces(pool: LinePool): string[] {
+  return pool.lines.map(({ text }) => text.replaceAll(" ", ""));
 }
 
 /**
