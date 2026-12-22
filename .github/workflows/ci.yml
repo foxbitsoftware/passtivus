@@ -39,6 +39,8 @@ jobs:
         run: npm run typecheck
       - name: Test
         run: npm test
+      - name: Browser bundle
+        run: npm run check:browser
       - name: Leak guard
         run: npm run guard
 

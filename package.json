@@ -19,7 +19,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "guard": "node tools/guards/guard.ts --all",
-    "check": "npm run lint && npm run typecheck && npm test && npm run guard",
+    "check:browser": "node tools/checks/browser-bundle.ts",
+    "check": "npm run lint && npm run typecheck && npm test && npm run check:browser && npm run guard",
     "setup:hooks": "node tools/hooks/install.ts",
     "clean": "node tools/clean.ts",
     "package": "npm run clean && npm run build && npm pack --workspaces --pack-destination ."
@@ -27,6 +28,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "@types/node": "24.19.5",
+    "rolldown": "1.5.1",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
   }
