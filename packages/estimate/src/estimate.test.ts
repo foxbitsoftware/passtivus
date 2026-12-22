@@ -1,4 +1,13 @@
-import { LinePool, type PhraseOptions, planPhrase, planWords } from "@passtivus/core";
+import {
+  CANON,
+  CHARACTER_WORDS,
+  LinePool,
+  type PhraseOptions,
+  planPhrase,
+  planWords,
+  WordPool,
+  type WordsOptions,
+} from "@passtivus/core";
 import { describe, expect, it } from "vitest";
 import { FIVE_WORDS, madeUpLines, numberedLines } from "../../core/test/made-up-lines.ts";
 import { seeded } from "../../core/test/random-sources.ts";
@@ -75,10 +84,31 @@ describe("words and sentences", () => {
   });
 
   it("splits words that only the show has, short ones too", () => {
-    for (const password of ["souppezmarble", "soup'pez'marble", "SoupPezMarble"]) {
+    for (const password of ["soup'pez'marble", "SoupPezMarble"]) {
       expect(estimate(password).bits).toBeLessThanOrEqual(3 * 12);
       expect(estimate(password).bits).toBeCloseTo(estimate("soup pez marble").bits, 5);
     }
+  });
+
+  it("takes something off when nothing shows where the words end", () => {
+    const apart = estimate("soup pez marble").bits;
+    expect(estimate("souppezmarble").bits).toBeCloseTo(apart - 2 * Math.log2(3), 5);
+  });
+
+  it("finds a character's words behind a canon word, however long", () => {
+    const { words } = CHARACTER_WORDS.get("Newman") as WordPool;
+    const long = CANON.words.find((word) => word.length === 12);
+    const made = [long, words[5], words[100], words[200], words[300]].join("");
+    const most = 9 + 4 * Math.log2(553) - 4 * Math.log2(3);
+    expect(estimate(made).bits).toBeLessThanOrEqual(most + 0.01);
+  });
+
+  it("knows a list of the person's own", () => {
+    const own = new WordPool("imported", ["zorp", "quux", "blarg", "wibblet"]);
+    const by = createEstimator(undefined, own);
+    expect(by("zorp-blarg-quux-zorp").bits).toBe(4 * 2);
+    expect(by("ZorpBlargQuuxZorp").bits).toBe(4 * 2);
+    expect(estimate("zorp-blarg-quux-zorp").bits).toBeGreaterThan(20);
   });
 
   it.each([
@@ -201,7 +231,7 @@ describe("what Passtivus makes", () => {
     }
   });
 
-  it.each([
+  it.each<[WordsOptions]>([
     [{}],
     [{ separator: "" }],
     [{ digits: 2, symbols: 1, place: "random" }],
@@ -213,7 +243,17 @@ describe("what Passtivus makes", () => {
     [{ separator: "!" }],
     [{ separator: "_*" }],
     [{ separator: "'" }],
-  ] as const)("is never overrated: words with %j", (options) => {
+    [{ noRepeats: true }],
+    [{ separator: "", lowercase: true, force: true }],
+    [{ separator: "", lowercase: true, digits: 2, symbols: 1, force: true }],
+    [{ separator: "", lowercase: true, digits: 2, place: "random", force: true }],
+    ...["Jerry", "Kramer", "Newman", "Estelle"].map((name): [WordsOptions] => [
+      { pool: CHARACTER_WORDS.get(name) },
+    ]),
+    [{ pool: CHARACTER_WORDS.get("Kramer"), canon: 2, separator: "" }],
+    [{ pool: CHARACTER_WORDS.get("Elaine"), separator: "", lowercase: true, force: true }],
+    [{ pool: CHARACTER_WORDS.get("Newman"), digits: 2, place: "random", separator: "1" }],
+  ])("is never overrated: words with %j", (options) => {
     const recipe = planWords(options);
     const random = seeded(47);
     const estimates = Array.from({ length: 100 }, () => estimate(recipe.generate(random)).bits);
