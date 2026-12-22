@@ -19,8 +19,9 @@ export function run(argv: readonly string[], outside: Host): ExitCode {
   try {
     ({ values: options, positionals } = parseOptions(argv));
   } catch (error) {
-    // Node's advice after an unknown option is about arguments we don't take.
-    const [message] = (error as Error).message.split(". To specify a positional");
+    // Node's advice after an unknown option is about arguments we don't take. Some of
+    // its other messages end in a period already.
+    const [message = ""] = (error as Error).message.split(/\. To specify a positional|\.$/);
     return fail(`${message}. Try --help.`, outside);
   }
 
