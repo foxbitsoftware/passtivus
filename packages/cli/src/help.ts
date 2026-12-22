@@ -11,6 +11,7 @@ import {
   SUBTITLE,
   TAGLINE,
 } from "@passtivus/core";
+import { CHARACTER_LENGTH } from "./lines.ts";
 
 export function helpText(tinsel: boolean): string {
   const header = hatch({ type: "help" }, { tinsel }).map((line) => `${line}\n\n`);
@@ -27,6 +28,10 @@ Usage
   passtivus check               estimate how strong a password is; asks for one
                                 without showing it, or reads it from a pipe
                                 (alias: airing)
+  passtivus rehearse            practice typing a passphrase from memory
+  passtivus pools               what there is to pick from, and who
+  passtivus import <file>       save your own word list, or settings as JSON
+  passtivus export              print the saved settings, to import elsewhere
   passtivus festivus            the pole
 
   "passtivus regift" is "passtivus phrase" with another credit line.
@@ -37,10 +42,16 @@ Phrases
                           (default ${DEFAULT_LINE_WORDS})
       --famous            use the famous lines, which attackers know too
 
+Phrases and words
+      --character <name>  only what one character says: lines of ${CHARACTER_LENGTH} words, or
+                          favorite words. "passtivus pools" lists who there is
+
 Words
   -w, --words <n>         exactly this many words; overrides --bits
       --canon <n>         take this many words from the hand-picked show words;
                           they go first, and add a little less strength each
+      --imported          use your own word list, from "passtivus import"
+      --no-repeats        never use the same word twice (alias: --no-double-dip)
 
 Strength
   -b, --bits <n>          reach at least this strength. Words: with as few words
@@ -56,15 +67,25 @@ Strength
                           random added, with a warning
 
 Output
+  -i, --interactive       show one at a time: space for another, enter to keep
+                          it, c to copy, m to mask, r to rehearse, q to quit
   -n, --count <n>         how many passphrases to make (default 1)
   -s, --sep <text>        what goes between words (default: a space in phrases,
                           "${DEFAULT_WORDS_SEPARATOR}" in words); with "", every word is capitalized
-      --copy              copy to the clipboard instead of printing; leaves out
-                          the credit too, since it gives most of a line away
-      --json              print JSON, with the strength and credits; check has
-                          it too
+                          (alias for --sep "": --close-talker)
+      --lowercase         no capitals at all; refused with --sep "", since
+                          nothing would show where a word ends
+                          (alias: --low-talker)
+      --copy              copy to the clipboard instead of printing, and clear
+                          that after 30 seconds; leaves out the credit too,
+                          since it gives most of a line away
+      --mask              with --copy or --interactive: show a masked version,
+                          in case someone is watching (alias: --yada)
+      --json              print JSON, with the strength and credits; check and
+                          pools have it too
       --explain           show what each part adds to the strength
                           (alias: --feats-of-strength)
+      --defaults          leave out the settings from "passtivus import"
       --no-tinsel         no color, banner or jokes${aside.join("")}
   -h, --help              show this help
   -v, --version           show the version

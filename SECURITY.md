@@ -12,7 +12,7 @@ Include what you found, how to reproduce it, and what an attacker could do with 
 
 - **Randomness:** any bias in how words, lines, digits or symbols are picked, or any use of a non-cryptographic random source.
 - **Strength math:** a strength figure that overstates what an attacker faces (§5 of [PLAN.md](PLAN.md) defines it).
-- **Leaks:** a generated passphrase, or a password given to `passtivus check`, written anywhere it shouldn't be, such as logs, telemetry, shell history or crash reports. One known gap: `--copy` doesn't clear the clipboard yet, and says so when it copies.
+- **Leaks:** a generated passphrase, or a password given to `passtivus check` or `rehearse`, written anywhere it shouldn't be, such as logs, telemetry, shell history or crash reports. `--copy` clears the clipboard after 30 seconds; a clipboard manager that keeps a history is outside its reach.
 - **Network:** any network request the documentation doesn't call out as opt-in.
 - **Supply chain:** a dependency or build step that could change what gets generated.
 

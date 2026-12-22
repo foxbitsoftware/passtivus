@@ -158,9 +158,9 @@ Phrase-mode output says this in one line, so nobody has to read the docs to find
    - The one exception is `--no-double-dip` in words mode. It is a defined rule (drawing without replacement) with its own exact math.
 4. **Word boundaries must survive.** Without separators, "pen" + "dant" and "pendant" produce the same string.
    - Output without a separator always capitalizes each word.
-   - All lowercase *and* no separator is refused unless `--force` is given. Core doesn't offer that combination at all yet; it arrives with the Talkers flags (Phase 5), along with a floor that counts the ambiguity.
+   - All lowercase *and* no separator is refused unless `--force` is given. The strength then allows for the ambiguity: it assumes that every result can be read in as many ways as the worst one.
    - Separators and symbol sets can't contain letters, so the words always stand out. Different picks therefore always give different strings, which is what makes the count exact.
-5. **Secrets never go on the command line.** `check` and `rehearse` read from a hidden TTY prompt or stdin, never from arguments, which end up in shell history and in `ps`.
+5. **Secrets never go on the command line.** `check` reads from a hidden prompt or a pipe, and `rehearse` from a hidden prompt, never from arguments, which end up in shell history and in `ps`. The helper that clears the clipboard gets the passphrase through stdin too.
 6. **No network, no telemetry, no logs** of generated output.
 7. **A bare line is a quote, not a password.** Phrase output always includes at least one random digit or symbol; a bare line needs `--force`.
 8. **Only generated changes count.** Digits, symbols and capitals add strength only when Passtivus picks them at random. Adding "1!" yourself adds about nothing, because cracking rules try that first.
@@ -169,14 +169,14 @@ Phrase-mode output says this in one line, so nobody has to read the docs to find
 
 | Part | ≈ Bits | Notes |
 |---|---|---|
-| A 5-word line from the default pool | 12.1 | 4,505 distinct lines after every filter in §7 (measured) |
+| A 5-word line from the default pool | 12.1 | 4,504 distinct lines after every filter in §7 (measured) |
 | A famous line (`--famous`, 256 lines) | 8 | Also in public quote lists, so it is just as weak against a generic attacker |
 | Each random digit | +3.3 | 1 of 10 |
 | Each random symbol | +3.3 | 1 of ~10 easy-to-type symbols (`--symbol-set` changes the set) |
 | `--place random` instead of at the end | about +7.4 for the default 2 digits and 1 symbol | 168 distinct layouts around a 5-word line. Fewer than 6 spots × 3 extras suggests, because layouts that look the same count once. |
 | Each random capitalized word (`--caps`) | about +2.3 for one word | 1 of 5 words |
 | A second line (`--lines 2`) | +12.1 | |
-| A wider length range (`--length 4-6`) | about +1.5 | 13,013 lines |
+| A wider length range (`--length 4-6`) | about +1.5 | 13,008 lines |
 
 Longer lines are *not* stronger: the show has fewer of them, so a 10-word line comes from a smaller pool (10.9 bits) than a 5-word line.
 
@@ -222,17 +222,23 @@ We can't know how someone else's password was made, so we can't compute its true
 - starts from zxcvbn-ts instead of homemade scoring, then lowers that where the spike showed it overrates:
   - **Lines from the show** (famous ones and every pool) are worth one pick from their pool, however they're joined, capitalized or disguised ("s0up").
   - **Sentences** are worth 24 bits for every ten words. Any sentence might be a quote, and public cracking lists have over 20 million phrases.
-  - **Random words** are worth one pick from a word list each: 12 bits for a script word, 9 for a canon word, 12.9 (a diceware list) for the rest.
+  - **Random words** are worth one pick from a word list each: 12 bits for a script word, 9 for a canon word, 12.9 (a diceware list) for the rest. If all of them are on one character's list, or on a list of your own, they're worth picks from that. Run together in lowercase, they lose a little for every word that could end elsewhere.
   - **Separators** are worth nothing. It works out what they are from what most gaps between the words have in common, digits included.
 - lists concrete "grievances", such as: it's short, it's a common password, it has a famous line in it, it repeats itself
 - never repeats the password, since it was typed where nobody could see it
 - says what a random-looking password is worth if a generator made it, because zxcvbn rates those low. Not for a line or a sentence, though: that number would drown out the real one.
 
-Measured against the generator: of the 32,755 lines, all are recognized but five of three letters, which count as letters. In 224,000 samples over 112 recipes, with all kinds of separators, two estimates came out above the real strength: 2-word lines with a two-symbol separator and extras at random spots. It can come out below, because `check` can't tell that spots, capitals and digits were picked at random.
+Measured against the generator: of the 32,742 lines, all are recognized but five of three letters, which count as letters. In 330,000 samples over 660 recipes, with all kinds of separators, no estimate came out above the real strength. Two known exceptions:
+- **2-word lines with a two-symbol separator and extras at random spots:** about 1 in 7,500 comes out up to 7 bits too high.
+- **Lines picked with `--character`:** they look like any other line, so they're rated as one. `check` can't know that someone chose from Kramer's 1,804 lines and not from all of them.
+
+It can come out below, because `check` can't tell that spots, capitals and digits were picked at random.
 
 ### Other safeguards
 
-- **Clipboard:** the passphrase reaches the system's clipboard tool through stdin, never as an argument. For now it stays on the clipboard until something else is copied, and `--copy` says so. From Phase 5, it's cleared after 30 s if it hasn't changed. Clipboard managers may still keep a history.
+- **Clipboard:** the passphrase reaches the system's clipboard tool through stdin, never as an argument. A small helper process clears it after 30 s, but only if it's still the same: anything copied since then stays. The helper answers once it has the job; if it doesn't, `--copy` says that the passphrase stays. Copying again in interactive mode starts the 30 s over. Clipboard managers may still keep a history. Tried by hand on macOS only so far; Windows and Linux use their own tools' documented commands.
+- **Terminal history:** `--interactive` runs on the terminal's second screen, which has no scrollback, so passphrases that weren't kept don't stay behind.
+- **Saved settings:** `import` refuses `--force`, so a settings file can't lower the 20-bit floor. The strength shown is always that of the settings actually used.
 - **Web app:**
   - Generation runs entirely in the browser.
   - Strict CSP, no third-party scripts, no analytics on the generator.
@@ -256,7 +262,7 @@ passtivus/
 │   │   └── data/
 │   │       └── lines/         # gitignored: generated line pools, famous lines and credits
 │   ├── estimate/              # check: zxcvbn-ts plus line, word and sentence detection, lazy-loaded
-│   ├── cli/                   # args, output, clipboard, check, rehearse, TUI
+│   ├── cli/                   # args, output, clipboard, check, rehearse, interactive mode, settings
 │   └── web/                   # Phase 6: static site built on core
 ├── tools/
 │   ├── checks/                # browser bundle check, tarball install check
@@ -294,11 +300,11 @@ passtivus/
 - Plain JSON, one file per line length (`lines/5.json`, `lines/6.json`, …), plus `famous.json`.
 - Small lookup tables for episodes and characters (`credits.json`).
 - Each entry holds the normalized line, an episode index, a character index and a "said N times" count.
-- Measured: 32,755 lines, 1.46 MB raw (0.51 MB gzip) in total, built in a few seconds.
+- Measured: 32,742 lines, 1.46 MB raw (0.51 MB gzip) in total, built in a few seconds.
 
 **Runtime**
 - The CLI loads only the files the settings need.
-- The 5-word file holds 4,505 lines (173 KB raw, 58 KB gzip) and parses in milliseconds.
+- The 5-word file holds 4,504 lines (173 KB raw, 58 KB gzip) and parses in milliseconds.
 - `--character` narrows the loaded lines before the pick. That is a pool choice, so Rule 3 still holds.
 - `check` loads every file and looks lines up by their letters alone. Loading zxcvbn's word lists and all the lines takes about 0.1 s.
 
@@ -342,6 +348,7 @@ The builder fixes each one. All 173 episode IDs have dialogue.
 |---|---|---|
 | **Canon words** (512, hand-curated) | Hand-written | Yes |
 | **Script wordlist** (4,096 words) | Corpus, reviewed by hand | Yes (single words only) |
+| **Character words** (11 lists, 210 to 1,921 words) | The script words that a character uses more than others do | Yes (single words only) |
 | **Famous lines** (256, each with speaker and episode) | Hand-picked from the corpus | Pointers only, not the text |
 | **Line pools**, by length, each line with its credit | Corpus | No: generated locally, bundled at build time |
 
@@ -378,7 +385,8 @@ It has more of the show in it than the script wordlist, but fewer words, so `--c
    - 3–9 letters, ASCII.
    - No little words ("the"), names, homophones, or two forms of one word ("pretzel" and "pretzels").
    - Reviewed by hand; what doesn't belong is listed in `config/`.
-9. **Emit** (`npm run corpus:build`): write the pools, and compare their hashes with `pools.lock.json`. A different result is an error unless `--update` accepts it. CI checks the committed wordlist (uniqueness, character set, size, blocklists, hash).
+9. **Pick each character's words:** the script words that they say more than their share of. Someone with 13% of the dialogue gets the words they say more than 13% of the time. Only the 11 characters with at least 200 of them get a list: Jerry (1,921), George, Kramer, Elaine, Newman, Frank, Morty, Peterman, Steinbrenner, Helen and Estelle (210).
+10. **Emit** (`npm run corpus:build`): write the pools, and compare their hashes with `pools.lock.json`. A different result is an error unless `--update` accepts it. CI checks the committed wordlist (uniqueness, character set, size, blocklists, hash).
 
 **Famous lines are pointers.** `config/famous.txt` lists each one as a row, a word range, a check hash, an episode and a label in our own words. The build looks up the text and stops if any check fails, or if the line has a kept-out or misspelled word. `npm run corpus:find -- <some words>` prints the pointer for a line.
 
@@ -416,7 +424,17 @@ N random words, for example `giddyup-pendant-velvet-bania-pretzel-sponge`. Defau
 
 ### 3. Character (`--character kramer`)
 
-Works in both modes: Kramer's vocabulary in words mode, lines Kramer actually said in phrase mode. Draws are uniform, and the reported bits reflect the smaller pool.
+Works in both modes: Kramer's favorite words in words mode, lines Kramer actually said in phrase mode. Draws are uniform, and the reported bits reflect the smaller pool.
+
+| | Lines of 4–6 words | A phrase | Favorite words | `words` |
+|---|---|---|---|---|
+| Jerry | 3,426 | 21 bits | 1,921 | 7 words, 76 bits |
+| Kramer | 1,804 | 20 bits | 1,485 | 7 words, 73 bits |
+| Newman | 190 | 24 bits, extras at random spots | 553 | 8 words, 72 bits |
+| Uncle Leo | 35 | 21 bits, extras at random spots | – | – |
+
+- **Lines have 4 to 6 words,** not 5, because one character says far fewer of them. When that still isn't enough for the 20-bit floor, the digits and the symbol move to random spots.
+- Any character with lines works. `passtivus pools` lists the top 20 and everyone with a word list.
 
 ### 4. Episode (later)
 
@@ -431,8 +449,10 @@ passtivus                          # phrase mode
 passtivus phrase [options]         # alias: regift
 passtivus words [options]          # alias: gen
 passtivus check                    # hidden prompt, or: pbpaste | passtivus check (alias: airing)
-passtivus rehearse                 # practice typing a passphrase from memory (Phase 5)
-passtivus pools --stats            # pool sizes, bits per pick, versions (Phase 5)
+passtivus rehearse                 # practice typing a passphrase from memory
+passtivus pools                    # pool sizes, bits per pick, characters, versions
+passtivus import <file>            # save a word list of your own, or settings as JSON
+passtivus export                   # print the saved settings
 passtivus festivus                 # the pole
 
 Phrase options
@@ -443,6 +463,8 @@ Phrase options
 Words options
   -w, --words <n>        exact word count (overrides --bits)
       --canon <n>        take the first n words from the canon list
+      --imported         use your own word list, from import
+      --no-repeats       never the same word twice               (alias: --no-double-dip)
 
 Extras (both modes)
       --digits <n>       random digits                 (default: 2 phrases, 0 words)
@@ -455,8 +477,12 @@ Shared options
   -n, --count <n>        how many results                         (default 1)
   -b, --bits <n>         minimum targeted strength
   -s, --sep <str>        separator          (default: space for phrases, "-" for words)
-      --character <c>    one character's words or lines       (Phase 5)
-      --copy             copy instead of printing             (auto-clears from Phase 5)
+      --character <c>    one character's words or lines
+      --lowercase        no capitals at all                      (alias: --low-talker)
+  -i, --interactive      one at a time, with keys to choose
+      --copy             copy instead of printing; cleared after 30 s
+      --mask             show a masked version, with --copy or -i  (alias: --yada)
+      --defaults         leave out the saved settings
       --json             machine-readable output, including credits and bits
       --explain          per-part strength breakdown          (always part of --json)
       --no-tinsel        plain output: no color, banner or jokes
@@ -465,11 +491,22 @@ Shared options
 
 An option that belongs to another command is an error, not ignored: `passtivus --words 5` points to `passtivus words`.
 
+**`--interactive`** shows one passphrase at a time, for either mode:
+- Space gets another, Enter keeps this one (it's printed as usual), `c` copies, `m` masks, `r` rehearses and `q` quits.
+- It says what choosing a favorite costs: up to log₂ of how many you've seen.
+- While it's masked, Enter doesn't print it: whoever is watching would see it.
+
 **`rehearse`** helps you memorize a passphrase:
-- It asks you to type the phrase from memory, with hidden input.
-- It tells you whether you got it right.
-- It repeats a few times over a couple of minutes.
+- It asks you to type the phrase from memory five times, with hidden input, and with waits of 5, 15, 30 and 60 s in between (Enter skips one).
+- It tells you whether you got it right. After three misses in a row it stops, so you can look it up.
 - Nothing is stored; the phrase lives only in the running process.
+
+**`import` and `export`** keep settings between runs, in `~/.config/passtivus/settings.json` (or `$XDG_CONFIG_HOME`, or `%APPDATA%` on Windows):
+- **A word list** has one word per line; Diceware's dice numbers are fine. Lines that aren't one word of letters a–z are left out and counted. It needs at least 128 words.
+- **A JSON file** has default options for `phrase` and `words`, `no-tinsel`, and maybe a word list. It replaces the settings from before, but a saved word list stays unless the file has one of its own. An empty one, `{}`, clears everything. A word list replaces only the list.
+- Options that are typed win. A typed option also drops a saved one that it rules out: `--words 5` drops a saved `bits`.
+- Import tries the settings out first, and saves nothing if they can't work. If saving fails half way, the old settings stay. `--force` and one-off options such as `--copy` can't be saved.
+- When saved settings are part of an error, the message says so.
 
 **Principle:** every easter egg is an *alias* for a plainly named, discoverable feature. Eggs never hide functionality.
 
@@ -484,7 +521,7 @@ An option that belongs to another command is an error, not ignored: `passtivus -
 - It never weakens security.
 - It lives in one tested registry (`core/src/eggs`).
 
-A ✓ marks the eggs that are built. The rest come in Phase 5.
+A ✓ marks the eggs that are built: all but one.
 
 | Egg | Trigger | Behavior | Built |
 |---|---|---|---|
@@ -501,14 +538,14 @@ A ✓ marks the eggs that are built. The rest come in Phase 5.
 | **Everybody knows that one** | `--famous` | *"That's a famous line. Attackers know it too."* | ✓ |
 | **Airing of Grievances** | `passtivus airing` (alias of `check`) | Lists everything wrong with your password | ✓ |
 | **Bosco** | entering `bosco` in `check` | *"Everyone knows your code is Bosco, George."* | ✓ |
-| **Yada yada** | `--yada` | Masks the middle words on screen, a real shoulder-surfing guard | |
-| **Talkers** | `--close-talker` / `--low-talker` | Aliases for no separator / all lowercase. Both at once is refused, since word boundaries would be lost. | |
-| **No double-dipping** | `--no-double-dip` | No repeated words in words mode, with exact math | |
-| **Vandelay Industries** | `import` / `export` | Custom wordlists and config. *"Importer/exporter."* | |
-| **Festivus miracle** | the line's credit falls on Festivus ("The Strike") by chance | *"It's a Festivus miracle!"* | |
-| **That's gold!** | requesting ≥ 100 bits | Kenny Bania cameo. The trigger is the request, because strength belongs to the settings, not the string. | |
-| **Serenity now!** | 10+ rerolls in interactive mode | Frank's reminder to relax, plus the reminder that picking your favorite costs bits | |
-| **Get out!** | Ctrl+C in interactive mode or a hidden prompt | Elaine-style shove | |
+| **Yada yada** | `--yada` (alias of `--mask`) | Masks the passphrase on screen, a real shoulder-surfing guard. Always three yadas, so it doesn't give the length away. Words mode shows the first and last word if there are at least four and the others are still worth 20 bits; a line is hidden whole, because its ends would give it away. | ✓ |
+| **Talkers** | `--close-talker` / `--low-talker` | Aliases for no separator / all lowercase. Both at once is refused, since word boundaries would be lost. | ✓ |
+| **No double-dipping** | `--no-double-dip` (alias of `--no-repeats`) | No repeated words in words mode, with exact math | ✓ |
+| **Vandelay Industries** | `import` / `export` | Custom wordlists and config. *"Importer/exporter."* | ✓ |
+| **Festivus miracle** | the line's credit falls on Festivus ("The Strike") by chance | *"It's a Festivus miracle!"* | ✓ |
+| **That's gold!** | requesting ≥ 100 bits | Kenny Bania cameo. The trigger is the request, because strength belongs to the settings, not the string. | ✓ |
+| **Serenity now!** | 10+ rerolls in interactive mode | Frank's reminder to relax, plus the reminder that picking your favorite costs bits | ✓ |
+| **Get out!** | Ctrl+C in interactive mode or a hidden prompt | Elaine-style shove | ✓ |
 | *(later)* **Peterman** | `--peterman` | Describes your passphrase in catalog prose | |
 
 ---
@@ -520,6 +557,7 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
 **Done**
 - ✓ This repo's commits use the GitHub no-reply address.
 - ✓ The GitHub repo exists and is private: `foxbitsoftware/passtivus`. Work happens on a branch per milestone and lands through a reviewed PR.
+- ✓ The npm organization `passtivus` exists, so only its members can publish under `@passtivus`. That covers `@passtivus/core` and `@passtivus/estimate`, but not the CLI's own name, `passtivus` (see "While private").
 
 **Your side (GitHub settings → Emails)**
 - Turn on "Keep my email addresses private". Until it's on, PRs are merged locally rather than on GitHub, because a merge made on GitHub is authored with the account's commit email.
@@ -545,11 +583,11 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
   - `npm run package` cleans before packing, so stale build output never ships.
 
 **While private**
-- Install and test with `npm run package` plus a global install of **all three** tarballs in one command (see the README). With the CLI's tarball alone, npm would look for `@passtivus/core` and `@passtivus/estimate` in the public registry, where nobody has claimed those names yet.
+- Install and test with `npm run package` plus a global install of **all three** tarballs in one command (see the README). With the CLI's tarball alone, npm would look for `@passtivus/core` and `@passtivus/estimate` in the public registry, where they aren't published yet.
 - **Don't pass the tarballs on.** Once the line pools are built, core's tarball has them in it. Git ignores `*.tgz`.
 - `npm run check:package` tests this install in CI. `npx passtivus` arrives when the project goes public.
 - GitHub Actions has a monthly minutes quota on private repos; that's plenty for a project this size.
-- **Claim the npm names before anyone else installs the tarballs.** `npm update --global` looks installed packages up by name, so whoever publishes `passtivus`, `@passtivus/core` or `@passtivus/estimate` first could replace them. Creating a free npm organization claims the `@passtivus` scope without publishing anything; `passtivus` itself can only be claimed by publishing. The README warns about this until then.
+- **One npm name is still open: `passtivus`, the CLI itself.** `npm update --global` looks installed packages up by name, so whoever publishes `passtivus` first could replace the installed CLI. The organization doesn't cover a name without a scope; only publishing claims it. The README warns about this until then.
 
 **Going-public checklist** (Phase 6)
 - **Decide how lines ship.** Choose between bundling the line pools (as now) and having users point Passtivus at their own copy of the transcripts (backlog). This is the deferred copyright decision. *Not legal advice*: consider a real review then.
@@ -573,8 +611,8 @@ The first release is words mode, so it doesn't wait on phrases.
 | **1 · Core + canon** | `random`, `entropy`, words mode, extras, egg registry; hand-curated canon list | Core tests pass ✓; browser bundle check passes ✓; code review's fixes applied ✓; merged (PR #3) ✓. |
 | **2 · CLI 0.1** | `words`, extras, shared options, MVP eggs, TTY vs. piped output, exit codes | Tarball from `npm pack` installs and prints a ≥ 70-bit passphrase ✓ (`npm run check:package`, in CI); code review's fixes applied ✓; merged (PR #4) ✓. |
 | **3 · Corpus** | Spike, `corpus:fetch`, `corpus:build`, line pools with filters, script wordlist (now the words default) and `--canon`, famous lines | Pools build reproducibly from a pinned source ✓ (`pools.lock.json`); code review's fixes applied ✓; merged (PR #5) ✓. |
-| **4 · Phrase mode** | `phrase`/`regift`, `--lines`, `--length`, extras, credit lines, "good for" guidance, `check`; phrase becomes the default | Default phrases read naturally ✓ and show the guaranteed number ✓; code review's fixes applied ✓; awaiting merge (PR #6). |
-| **5 · Depth & fun** | Character mode, `rehearse`, remaining eggs, interactive TUI (space rerolls, `c` copies, `q` quits), clipboard auto-clear | CLI 1.0 |
+| **4 · Phrase mode** | `phrase`/`regift`, `--lines`, `--length`, extras, credit lines, "good for" guidance, `check`; phrase becomes the default | Default phrases read naturally ✓ and show the guaranteed number ✓; code review's fixes applied ✓; merged (PR #6) ✓. |
+| **5 · Depth & fun** | Character mode, `rehearse`, remaining eggs, interactive mode (space rerolls, `c` copies, `q` quits), clipboard auto-clear, `pools`, `import`/`export` | CLI 1.0: built ✓; code review's fixes applied ✓; awaiting merge (PR #7). |
 | **6 · Go public + web** | Going-public checklist, npm publish, static client-side web app on `core`, CSP, offline PWA | Public CLI and site with the same guarantees |
 
 ### Backlog
@@ -605,11 +643,12 @@ The first release is words mode, so it doesn't wait on phrases.
   - duplicate lines counted once
   - the worst-case floor across length ranges
   - extras at the end vs. at random spots
-  - `--lines 2`, `--canon` and `--no-double-dip`
+  - `--lines 2`, `--canon`, `--no-double-dip` and all lowercase with no separator
   - lines that run together
-- **Estimates:** never above the generator's own number for anything Passtivus makes.
+- **Estimates:** never above the generator's own number for anything Passtivus makes, apart from the exceptions in §5.
 - **Corpus builder:** runs on a made-up fixture corpus checked into the repo. The real build is checked against `pools.lock.json`, locally only.
-- **CLI golden tests:** TTY vs. piped output, `--json` schema, exit codes, `--no-tinsel`.
+- **CLI golden tests:** TTY vs. piped output, `--json` schema, exit codes, `--no-tinsel`, every key of the interactive mode.
+- **Clipboard:** stand-in tools and a file, never the real clipboard.
 - **Pool integrity:** uniqueness, character set, sizes, blocklist, hash.
 
 ---

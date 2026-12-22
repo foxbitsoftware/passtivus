@@ -1,10 +1,12 @@
 /** Checks the committed files against each other. CI has no transcripts, so it can't rebuild. */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { CHARACTER_WORDS } from "../../packages/core/src/words/characters.ts";
 import { SCRIPT } from "../../packages/core/src/words/script.ts";
+import { FEWEST_CHARACTER_WORDS } from "./character-words.ts";
 import { readConfig } from "./config.ts";
 import { sha256 } from "./download.ts";
-import { type Lock, SCRIPT_WORDS_FILE } from "./pools.ts";
+import { CHARACTER_WORDS_FILE, type Lock, SCRIPT_WORDS_FILE } from "./pools.ts";
 import { SCRIPT_WORDS, wordFamily } from "./script-words.ts";
 import { SOURCE } from "./source.ts";
 
@@ -40,6 +42,29 @@ describe("the committed script wordlist", () => {
       (word) => !canon.has(word) && families.has(wordFamily(word)),
     );
     expect(slipped).toEqual([]);
+  });
+});
+
+describe("the committed character words", () => {
+  it("are what the last build made", () => {
+    expect(lock.pools[CHARACTER_WORDS_FILE]).toEqual({
+      size: CHARACTER_WORDS.size,
+      sha256: sha256(read(CHARACTER_WORDS_FILE)),
+    });
+  });
+
+  it("are script words, enough of them for each character", () => {
+    const script = new Set(SCRIPT.words);
+    expect([...CHARACTER_WORDS.keys()].slice(0, 4)).toEqual([
+      "Jerry",
+      "George",
+      "Kramer",
+      "Elaine",
+    ]);
+    for (const [name, { size, words }] of CHARACTER_WORDS) {
+      expect(size, name).toBeGreaterThanOrEqual(FEWEST_CHARACTER_WORDS);
+      expect(words.filter((word) => !script.has(word))).toEqual([]);
+    }
   });
 });
 

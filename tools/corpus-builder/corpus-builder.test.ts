@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { pickCharacterWords } from "./character-words.ts";
 import { type BuildConfig, parsePhrases, parseRenames, parseWords } from "./config.ts";
 import { parseCsv, parseTable } from "./csv.ts";
 import { findLine, formatPointer, lineCheck, parsePointers, resolveFamous } from "./famous.ts";
 import { buildLinePools, isHardToRetype, type LineRules, withContractions } from "./lines.ts";
-import { buildPools, LINES_DIR, SCRIPT_WORDS_FILE } from "./pools.ts";
+import { buildPools, CHARACTER_WORDS_FILE, LINES_DIR, SCRIPT_WORDS_FILE } from "./pools.ts";
 import { pickScriptWords, wordFamily } from "./script-words.ts";
 import { sentencesOf, wordsOf } from "./sentences.ts";
 import {
@@ -339,6 +340,30 @@ describe("config files", () => {
   });
 });
 
+describe("character words", () => {
+  const speeches = [
+    ["Alma", "The teapot! The teapot and the ladder."],
+    ["Boris", "A ladder, a ladder and a trombone."],
+    ["Clive", "A penguin?"],
+  ].map(([character = "", text = ""], row) => ({ row, episode: EPISODE, character, text }));
+  const script = ["ladder", "penguin", "teapot", "trombone"];
+
+  it("are the ones that someone says more than their share of", () => {
+    // Alma and Boris each say 3 of the 7 script words. A third of the ladders is less.
+    expect([...pickCharacterWords(speeches, script, 1)]).toEqual([
+      ["Boris", ["ladder", "trombone"]],
+      ["Alma", ["teapot"]],
+      ["Clive", ["penguin"]],
+    ]);
+  });
+
+  it("leave out characters with too few, and words that aren't on the script list", () => {
+    const lists = pickCharacterWords(speeches, script, 2);
+    expect([...lists.keys()]).toEqual(["Boris"]);
+    expect(lists.get("Boris")).not.toContain("a");
+  });
+});
+
 describe("the whole build", () => {
   const config: BuildConfig = {
     split: SPLIT,
@@ -351,6 +376,7 @@ describe("the whole build", () => {
     famous: parsePointers(`5:0+4 ${lineCheck("polish the trombone gently")} S01E01 a request`),
     canon: ["trombone"],
     scriptWords: 8,
+    characterWords: 2,
   };
   const build = () => buildPools({ id: "made up", scripts: SCRIPTS, episodes: EPISODES }, config);
   const { files, lock } = build();
@@ -377,5 +403,6 @@ describe("the whole build", () => {
     expect(build().lock).toEqual(lock);
     expect(Object.keys(lock.pools)).toEqual([...files.keys()]);
     expect(lock.pools[SCRIPT_WORDS_FILE]?.size).toBe(8);
+    expect(files.get(CHARACTER_WORDS_FILE)).toMatch(/^ {2}Alma: `$/m);
   });
 });

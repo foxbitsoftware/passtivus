@@ -16,7 +16,7 @@ Passtivus is a Seinfeld-themed passphrase generator: a CLI now, with a static we
 
 `tools/corpus-builder/pools.lock.json` holds the real pool sizes. [docs/corpus-spike.md](docs/corpus-spike.md) is the early measurement behind the plan, and its numbers are out of date.
 
-Roadmap status: Phases 0 (foundations), 1 (core: randomness, strength math, words mode, extras, eggs), 2 (the CLI's `words` command), 3 (corpus: line pools, script wordlist, famous lines) and 4 (phrase mode, now the default, and `check`) are built. Phase 5 (depth and fun) is next.
+Roadmap status: Phases 0 (foundations), 1 (core: randomness, strength math, words mode, extras, eggs), 2 (the CLI's `words` command), 3 (corpus: line pools, script wordlist, famous lines), 4 (phrase mode, now the default, and `check`) and 5 (character mode, interactive mode, `rehearse`, `import`/`export`, a clipboard that clears itself: CLI 1.0) are built. Phase 6 (going public, and the web app) is next.
 
 ## Commands
 
@@ -60,8 +60,9 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - `generate` calls `checkSource(random)` before the first pick, so a source that does nothing throws instead of repeating one passphrase. New modes must do the same.
 - When lines vary in length, results aren't equally likely, and the strength is that of the likeliest one. `strengthFor` in `phrase.ts` takes the weakest of every possible word count, and counts lines that run together ("one two" + "three" = "one" + "two three").
 - Core ships no lines and can't read files. A host loads the JSON, and `readLines` and `LinePool` turn it into a pool.
-- `WordPool` and `LinePool` are the only ways to make a pool. They refuse duplicates, and their lists are frozen. The canon list has exactly 512 words; swap words rather than adding them. The script wordlist (`words/script.ts`, exactly 4,096) is generated, so never edit it by hand.
+- `WordPool` and `LinePool` are the only ways to make a pool. They refuse duplicates, and their lists are frozen. The canon list has exactly 512 words; swap words rather than adding them. The script wordlist (`words/script.ts`, exactly 4,096) and the characters' word lists (`words/characters.ts`) are generated, so never edit them by hand.
 - With `canon: n`, the first n places draw from the canon list and the rest from the script wordlist. The lists overlap, so the places must stay fixed or the count stops being exact.
+- `glue.ts` counts how many ways a result can be read when words run together in lowercase. `runsTogether` in `extras.ts` says when that applies, and the strength then loses that much.
 - `eggs/registry.ts` holds every easter egg. `hatch(event, { tinsel })` returns their text. Events never carry a passphrase.
 
 **Two TypeScript configs, on purpose:**
@@ -70,7 +71,7 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - Both the root tsconfig `paths` and the vitest `resolve.alias` map `@passtivus/core` to `packages/core/src/index.ts`. Tests therefore run against sources without a build, while the CLI's real build resolves core through the workspace symlink to `dist/`.
 - If you add a package, update all three places: the build references, `paths`, and the vitest alias.
 
-**`estimate`** (`packages/estimate`) reads a password in several ways and goes by the weakest: zxcvbn's score, lines from the show, sentences and random words. Tests hold it to two rules: it never rates anything Passtivus makes above its real strength, and it never repeats the password.
+**`estimate`** (`packages/estimate`) reads a password in several ways and goes by the weakest: zxcvbn's score, lines from the show, sentences and random words. Tests hold it to two rules: it never rates anything Passtivus makes above its real strength, and it never repeats the password. A new word list or option needs a case there. Lines from `--character` are the exception: they're rated like any line (PLAN.md §5).
 
 **TypeScript style that the config enforces:**
 - Relative imports use `.ts` extensions; `rewriteRelativeImportExtensions` rewrites them to `.js` on emit, and Biome's `useImportExtensions` requires them.
@@ -78,15 +79,18 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess` and `noPropertyAccessFromIndexSignature` are on.
 
 **CLI shape:**
-- `packages/cli/src/cli.ts` exports `run(argv, host)`, which resolves to an exit code. `host.ts` lists everything it needs from outside (streams, whether stdout is a terminal, clock, randomness, color, clipboard, line files, a typed password), and `bin.ts` is the thin wrapper that supplies the real ones. Tests pass `fakeHost()` from `packages/cli/test/`.
+- `packages/cli/src/cli.ts` exports `run(argv, host)`, which resolves to an exit code. `host.ts` lists everything it needs from outside (streams, terminal, keys, clock, randomness, color, clipboard, line files, saved settings, a typed password), and `bin.ts` is the thin wrapper that supplies the real ones. Tests pass `fakeHost()` from `packages/cli/test/`.
 - `options.ts` holds every option, and which command takes it. Mention new ones in `help.ts`, or a test fails. An option that would do nothing (`--place` without extras, or `--words` for a phrase) is an error, not ignored.
-- `phrase.ts` (the default command) and `words.ts` each turn options into a `Plan`, and `generate.ts` does the rest the same way for both. `check.ts` loads the estimate package only when it runs.
+- The show's names for options (`--yada`) are in `ALIASES`. `withAliases` sets the plain one (`--mask`), so check only that one.
+- `phrase.ts` (the default command) and `words.ts` each turn options into a `Plan`, and `generate.ts`, or `interactive.ts` with `-i`, does the rest the same way for both. `check.ts` loads the estimate package only when it runs.
 - `run` maps the errors in `EXPECTED` to exit `1`, and `RefusedError` to `2`.
 - When generating, only passphrases go to stdout. Strength, credits, banners and jokes go to stderr. Piped output drops all of that except errors, the `--force` warning and a requested `--explain`. `--help`, `--version`, `festivus` and the report from `check` print to stdout.
 - With `--copy`, credits are left out: speaker and episode give most of a line away to anyone who can see the screen.
-- `password.ts` reads a password from a hidden prompt or a pipe. Never print one, or any part of it, not even in an error. Whatever follows `check` on the command line is taken for one: `passwordTyped` in `cli.ts` answers without quoting it.
+- `password.ts` reads a password from a hidden prompt or a pipe. Never print one, or any part of it, not even in an error. Whatever follows `check` or `rehearse` on the command line is taken for one: `passwordTyped` in `cli.ts` answers without quoting it.
 - `tinsel` (a terminal, and no `--no-tinsel`) decides about both jokes and color; `run` hands commands a host that doesn't color without it.
-- `clipboard.ts` runs the system's own tool and passes the text through stdin. Tests must not touch the real clipboard; to try `pbcopy` by hand, use `-pboard ruler`.
+- `settings.ts` reads and merges what `import` saves. An option can be saved only if it's in `SAVABLE` (`options.ts`): never add `force`. Options that rule each other out go in `RIVALS`, so that typing one drops the other. Saving writes a new file and renames it, so that a failure leaves the old settings alone. To try it by hand, set `XDG_CONFIG_HOME` to a scratch folder.
+- `terminal.ts` has raw keys, waiting and the second screen. Leave raw mode after every key, so a crash can't leave the terminal in it.
+- `clipboard.ts` runs the system's own tool and passes the text through stdin. `clear-later.ts` is a separate process that outlives the command and clears it. Promise that only after it has answered that it has the job. Nothing imports that file, so `check:package` makes sure it ships. Tests must not touch the real clipboard; to try `pbcopy` by hand, use `-pboard ruler`.
 - `bin.ts` exits quietly on EPIPE (`passtivus | head -1`).
 - Arguments are parsed with `node:util` `parseArgs`.
 
@@ -94,8 +98,8 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 
 **Corpus builder** (`tools/corpus-builder/`):
 - `buildPools(sources, config)` in `pools.ts` is a pure function from the two CSVs and the config to file contents. `build.ts` is the entry file that reads, compares with the lock and writes.
-- The steps run in this order: `transcript.ts` (rows to speeches) → `sentences.ts` → `lines.ts` (filters and dedup), with `famous.ts` and `script-words.ts` alongside.
-- Every judgment call is a word list in `config/`, not code. After changing one, run `corpus:build -- --update` and commit `pools.lock.json` and `script.ts` with it.
+- The steps run in this order: `transcript.ts` (rows to speeches) → `sentences.ts` → `lines.ts` (filters and dedup), with `famous.ts`, `script-words.ts` and `character-words.ts` alongside.
+- Every judgment call is a word list in `config/`, not code. After changing one, run `corpus:build -- --update` and commit `pools.lock.json`, `script.ts` and `characters.ts` with it.
 - `config/famous.txt` holds pointers (row, word range, check hash, episode, label), never the lines' text. Labels are in our own words. There are exactly 256.
 - `bundle.ts` is the last step of `npm run build`: it copies the pools into core's `dist/lines/`, and fails if they don't match the lock. Without pools it only prints a note, and phrase mode throws `NoLinesError`.
 - CI can't rebuild, because it has no transcripts. `corpus-builder.test.ts` uses made-up fixtures, and `committed.test.ts` checks the committed files against each other and the lock.

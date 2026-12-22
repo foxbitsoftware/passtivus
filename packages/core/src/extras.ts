@@ -6,7 +6,8 @@
  * strings. That holds because words are letters only, while digits, symbols and
  * separators never contain letters: the letters show where each word starts and
  * ends, and between two words there is either one separator, or a separator, some
- * extras and another separator.
+ * extras and another separator. The exception is all lowercase without a separator, which
+ * has a price: see glue.ts.
  */
 
 import { combinations, pickBits, type StrengthPart } from "./entropy.ts";
@@ -30,6 +31,8 @@ export interface ExtrasOptions {
   /** How many randomly chosen words to capitalize. */
   readonly caps?: number | undefined;
   readonly place?: Place | undefined;
+  /** No capitals at all, not even where there's no separator. */
+  readonly lowercase?: boolean | undefined;
 }
 
 export interface Extras {
@@ -38,6 +41,7 @@ export interface Extras {
   readonly symbolSet: string;
   readonly caps: number;
   readonly place: Place;
+  readonly lowercase: boolean;
 }
 
 /** Fills in defaults and checks every setting. */
@@ -46,12 +50,18 @@ export function resolveExtras(options: ExtrasOptions, defaults: Partial<Extras> 
   if (place !== "end" && place !== "random") {
     throw new SettingsError(`Place must be "end" or "random"`);
   }
+  const caps = wholeNumber("Capitals", options.caps ?? defaults.caps ?? 0, 0, MAX_EXTRAS);
+  const lowercase = options.lowercase ?? defaults.lowercase ?? false;
+  if (lowercase && caps > 0) {
+    throw new SettingsError("Random capitals can't be all lowercase, so pick one");
+  }
   return {
     digits: wholeNumber("Digits", options.digits ?? defaults.digits ?? 0, 0, MAX_EXTRAS),
     symbols: wholeNumber("Symbols", options.symbols ?? defaults.symbols ?? 0, 0, MAX_EXTRAS),
     symbolSet: checkSymbolSet(options.symbolSet ?? defaults.symbolSet ?? DEFAULT_SYMBOLS),
-    caps: wholeNumber("Capitals", options.caps ?? defaults.caps ?? 0, 0, MAX_EXTRAS),
+    caps,
     place,
+    lowercase,
   };
 }
 
@@ -77,6 +87,11 @@ export function checkSeparator(separator: string, { caps }: Extras): string {
     );
   }
   return separator;
+}
+
+/** Whether nothing shows where one word ends and the next begins. */
+export function runsTogether(separator: string, { lowercase }: Extras): boolean {
+  return separator === "" && lowercase;
 }
 
 /** The strength each extra adds to a passphrase of `wordCount` words. */
@@ -125,7 +140,9 @@ export function assemble(
 ): string {
   // With no separator, capitals are what keeps "pen" + "dant" from being "pendant".
   const capitals = new Set(
-    separator === "" ? words.keys() : randomSubset(words.length, extras.caps, random),
+    separator === "" && !extras.lowercase
+      ? words.keys()
+      : randomSubset(words.length, extras.caps, random),
   );
 
   // spots[i] holds the extras before word i; the last one, those after every word.

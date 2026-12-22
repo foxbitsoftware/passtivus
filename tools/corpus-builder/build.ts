@@ -9,7 +9,7 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readConfig } from "./config.ts";
 import { readSource } from "./download.ts";
-import { type Built, buildPools, LINES_DIR, type Lock } from "./pools.ts";
+import { type Built, buildPools, CHARACTER_WORDS_FILE, LINES_DIR, type Lock } from "./pools.ts";
 import { SOURCE } from "./source.ts";
 
 const root = new URL("../../", import.meta.url);
@@ -64,6 +64,10 @@ function write({ files, lock }: Built): void {
 function report({ lock, leftOut }: Built): void {
   for (const [path, { size }] of Object.entries(lock.pools)) {
     if (path.endsWith("credits.json")) continue;
+    if (path === CHARACTER_WORDS_FILE) {
+      console.log(`${path}: ${size} characters`);
+      continue;
+    }
     console.log(`${path}: ${size.toLocaleString("en-US")}, ${Math.log2(size).toFixed(2)} bits`);
   }
   const reasons = Object.entries(leftOut).map(([why, n]) => `${why} ${n.toLocaleString("en-US")}`);

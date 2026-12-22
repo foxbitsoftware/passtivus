@@ -1,4 +1,5 @@
 import type { RandomSource } from "@passtivus/core";
+import type { SettingsFile } from "./settings.ts";
 
 /** The few text styles the CLI uses, named as in `util.styleText`. */
 export type Style = "dim" | "red" | "yellow" | "green" | "cyan";
@@ -12,6 +13,8 @@ export interface Host {
    */
   readonly interactive: boolean;
   readonly now: Date;
+  /** Whether someone can type: stdin is a terminal, not a pipe. */
+  readonly keyboard: boolean;
   /** Always `globalThis.crypto` outside tests. Never build an option that sets it. */
   readonly random: RandomSource;
   /** Passphrases, and output that was asked for, such as --help. */
@@ -20,16 +23,29 @@ export interface Host {
   stderr(text: string): void;
   /** Styles text for the terminal, or returns it as is where color is off. */
   style(style: Style, text: string): string;
-  /** Puts text on the clipboard, or throws a `ClipboardError`. */
-  copy(text: string): void;
+  /**
+   * Puts text on the clipboard, or throws a `ClipboardError`. Returns after how many seconds
+   * it will be cleared, or undefined if it stays.
+   */
+  copy(text: string): Promise<number | undefined>;
   /**
    * Reads a generated line file that ships with core: "2" to "12", "famous" or "credits".
    * Throws a `NoLinesError` if this copy of Passtivus was built without them.
    */
   lineFile(name: string): unknown;
+  /** Where the settings from `import` are kept. */
+  readonly settingsFile: SettingsFile;
+  /** Reads a file that the person named. Throws a `SettingsError` if it can't. */
+  readFile(path: string): string;
   /**
-   * Asks for a password without showing it, or reads it from a pipe. Throws a
-   * `CancelledError` if the person backs out.
+   * Asks for a password without showing it, or reads it from a pipe. Returns whatever comes:
+   * `onePassword` checks it. Throws a `CancelledError` if the person backs out.
    */
   readPassword(prompt: string): Promise<string>;
+  /** Waits for a single key, without showing it. Throws a `CancelledError` on Ctrl+C. */
+  readKey(): Promise<string>;
+  /** Waits, unless the person presses Enter. What they type meanwhile isn't shown. */
+  pause(ms: number): Promise<void>;
+  /** Runs something on a screen of its own, which leaves nothing behind. */
+  fullScreen<T>(body: () => Promise<T>): Promise<T>;
 }

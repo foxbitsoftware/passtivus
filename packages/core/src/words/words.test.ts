@@ -114,6 +114,9 @@ describe("the strength shown is exact", () => {
     ["a space", { separator: " ", digits: 1, caps: 2, place: "random" }],
     // "pendant" is on both lists, so the canon word has to stay in its place.
     ["a canon word", { canon: 1 }],
+    ["all lowercase", { lowercase: true, digits: 1, place: "random" }],
+    ["no repeats", { noRepeats: true, digits: 1 }],
+    ["no repeats, and as many words as there are", { noRepeats: true, words: 3 }],
     ["no separator", { separator: "", digits: 1, symbols: 1, symbolSet: "!#", place: "random" }],
   ];
 
@@ -128,6 +131,68 @@ describe("the strength shown is exact", () => {
     }
     expect(counts.size).toBe(outcomes);
     expect(Math.abs(chiSquaredZ([...counts.values()]))).toBeLessThan(5);
+  });
+});
+
+describe("the strength shown is that of the likeliest result", () => {
+  /** How likely each result is, from every combination of picks. All `values` are equally likely. */
+  function chances(options: WordsOptions, ...values: number[]): Map<string, number> {
+    const recipe = planWords({ pool: TRICKY, force: true, ...options });
+    let all: number[][] = [[]];
+    for (const size of values) {
+      all = all.flatMap((start) => Array.from({ length: size }, (_, i) => [...start, i]));
+    }
+    const chance = new Map<string, number>();
+    for (const values of all) {
+      const passphrase = recipe.generate(picks(...values));
+      chance.set(passphrase, (chance.get(passphrase) ?? 0) + 1 / all.length);
+    }
+    return chance;
+  }
+  const likeliest = (chance: Map<string, number>) => -Math.log2(Math.max(...chance.values()));
+
+  it("when canon words can use up some of the others", () => {
+    // After "pendant" there are two words left, after any other canon word three.
+    const options = { canon: 1, words: 2, noRepeats: true };
+    const chance = chances(options, 512, 6); // 6 goes evenly into both
+    expect(chance.has("pendant-pendant")).toBe(false);
+    expect(chance.size).toBe(511 * 3 + 2);
+    expect(planWords({ pool: TRICKY, force: true, ...options }).strength.bits).toBe(9 + 1);
+    expect(likeliest(chance)).toBeCloseTo(9 + 1, 10);
+  });
+
+  it.each([3, 4])("or lower, for %i lowercase words with no separator", (words) => {
+    const options = { words, separator: "", lowercase: true };
+    const { strength, together } = planWords({ pool: TRICKY, force: true, ...options });
+    const chance = chances(options, ...Array(words).fill(3));
+    expect(together).toBe(true);
+    expect(chance.size).toBeLessThan(3 ** words); // some do read the same
+    expect(strength.bits).toBeLessThanOrEqual(likeliest(chance));
+    expect(strength.bits).toBeGreaterThan(0);
+  });
+});
+
+describe("no repeats", () => {
+  it("costs next to nothing, but never rounds up", () => {
+    const { words, strength } = planWords({ noRepeats: true });
+    expect(words).toBe(6);
+    expect(strength.bits).toBeLessThan(72);
+    expect(strength.bits).toBeCloseTo(72, 1);
+    expect(strength.parts.map(({ label }) => label)).toEqual([
+      "6 random words from 4,096, no repeats",
+    ]);
+  });
+
+  it("can use every word there is, but not more", () => {
+    const all = planWords({ pool: TRICKY, words: 3, noRepeats: true, force: true });
+    const made = all.generate(globalThis.crypto).split("-").sort();
+    expect(made).toEqual(["dant", "pen", "pendant"]);
+    expect(() => planWords({ pool: TRICKY, words: 4, noRepeats: true, force: true })).toThrow(
+      "There are only 3 different words, so 4 can't all differ",
+    );
+    expect(() => planWords({ pool: TRICKY, noRepeats: true })).toThrow(
+      "70 bits is out of reach, even with 3 words",
+    );
   });
 });
 
@@ -147,6 +212,11 @@ describe("output format", () => {
   it("capitalizes every word when there is no separator", () => {
     const text = planWords({ separator: "" }).generate(globalThis.crypto);
     expect(text).toMatch(/^([A-Z][a-z]{2,8}){6}$/);
+  });
+
+  it("has no capitals at all on request", () => {
+    const options = { separator: "", lowercase: true, force: true };
+    expect(planWords(options).generate(globalThis.crypto)).toMatch(/^[a-z]+$/);
   });
 
   it("capitalizes exactly the requested number of words", () => {
@@ -174,7 +244,15 @@ describe("refusals", () => {
   });
 
   it("doesn't flag force when it wasn't needed", () => {
-    expect(planWords({ force: true }).belowFloor).toBe(false);
+    expect(planWords({ force: true })).toMatchObject({ belowFloor: false, together: false });
+  });
+
+  it("refuses words with nothing to tell them apart, however strong", () => {
+    const refuse = () => planWords({ words: 20, separator: "", lowercase: true });
+    expect(refuse).toThrow(RefusedError);
+    expect(refuse).toThrow(/nothing shows where one word ends/);
+    expect(planWords({ separator: "", force: true }).together).toBe(false); // capitals show it
+    expect(planWords({ lowercase: true }).together).toBe(false); // so do separators
   });
 });
 
@@ -189,6 +267,7 @@ describe("settings that don't make sense", () => {
     ["more canon words than words", { words: 3, canon: 4 }, /Can't pick 4 canon words/],
     ["half a canon word", { canon: 0.5 }, /Canon words must be a whole number from 0 to 64/],
     ["capitals without a separator", { separator: "", caps: 1 }, /need a separator/],
+    ["capitals in all lowercase", { lowercase: true, caps: 1 }, /can't be all lowercase/],
     ["a zero target", { bits: 0 }, /above 0/],
     ["a NaN target", { bits: Number.NaN }, /above 0/],
     ["an unreachable target", { bits: 1000 }, /out of reach/],

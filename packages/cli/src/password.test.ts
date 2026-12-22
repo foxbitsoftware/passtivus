@@ -1,6 +1,6 @@
 import { PassThrough } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
-import { CancelledError, readPassword } from "./password.ts";
+import { CancelledError, onePassword, readPassword } from "./password.ts";
 
 function streams(isTTY: boolean) {
   const input = Object.assign(new PassThrough(), { isTTY });
@@ -17,7 +17,7 @@ async function typing(...keys: string[]) {
   const { input, output, shown } = streams(true);
   const password = readPassword("Password: ", input, output);
   for (const key of keys) input.write(key);
-  return { password: await password, shown: shown() };
+  return { password: onePassword(await password), shown: shown() };
 }
 
 describe("a typed password", () => {
@@ -43,7 +43,7 @@ describe("a typed password", () => {
   });
 
   it("can't be empty", async () => {
-    await expect(typing("\r")).rejects.toThrow("no password to check");
+    await expect(typing("\r")).rejects.toThrow("no password there");
   });
 
   it.each([
@@ -84,7 +84,7 @@ describe("a piped password", () => {
     const password = readPassword("Password: ", input, output);
     for (const chunk of chunks) input.write(chunk);
     input.end();
-    return { password: await password, shown: shown() };
+    return { password: onePassword(await password), shown: shown() };
   };
 
   it("is read whole, without asking for it", async () => {
@@ -106,7 +106,7 @@ describe("a piped password", () => {
   it("must be exactly one", async () => {
     await expect(piping("babka\npez\n")).rejects.toThrow("one password at a time");
     await expect(piping("babka\n\n")).rejects.toThrow("one password at a time");
-    await expect(piping("\n")).rejects.toThrow("no password to check");
-    await expect(piping()).rejects.toThrow("no password to check");
+    await expect(piping("\n")).rejects.toThrow("no password there");
+    await expect(piping()).rejects.toThrow("no password there");
   });
 });

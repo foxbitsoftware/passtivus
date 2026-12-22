@@ -39,16 +39,21 @@ function isLittle(word: string): boolean {
   );
 }
 
-/** Splits at everything but letters, at capitals ("TwoWords"), and inside "twowords". */
-export function wordsOf(password: string): string[] {
+/** Splits at everything but letters, and at capitals ("TwoWords"). */
+export function runsOf(password: string): string[] {
   const runs = password
     // Only the ones in "don't" and "they're": elsewhere, they show where a word ends.
     .replace(/(?<=\p{L})['’](?=(?:s|t|m|re|ll|ve|d)(?!\p{L}))/giu, "")
     // The last part is for scripts without capitals, such as Japanese.
     .match(/\p{Lu}?\p{Ll}+|\p{Lu}+(?!\p{Ll})|[^\P{L}\p{Lu}\p{Ll}]+/gu);
-  return (runs ?? [])
-    .map((run) => run.toLowerCase())
-    .flatMap((run) => (isWord(run) || isLittle(run) ? run : (split(run) ?? run)));
+  return (runs ?? []).map((run) => run.toLowerCase());
+}
+
+/** The same, and inside "twowords" as well. */
+export function wordsOf(password: string): string[] {
+  return runsOf(password).flatMap((run) =>
+    isWord(run) || isLittle(run) ? run : (split(run) ?? run),
+  );
 }
 
 /** At least four different words, a third of them little, and hardly any that aren't words. */

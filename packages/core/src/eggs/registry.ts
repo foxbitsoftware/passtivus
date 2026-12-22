@@ -18,6 +18,24 @@ export type EggEvent =
   | { readonly type: "refused" }
   | { readonly type: "explain" }
   | { readonly type: "copied" }
+  /** Settings this strong. It goes by the settings, since that's what strength belongs to. */
+  | { readonly type: "asked"; readonly bits: number }
+  /** A line's credit is on screen. Send this only where the credit itself is shown. */
+  | { readonly type: "credit"; readonly episode: string }
+  /** The word to show instead of a hidden one. */
+  | { readonly type: "mask" }
+  /** Asking for another one, again and again. */
+  | { readonly type: "rerolled"; readonly times: number }
+  /** Bringing settings in, or taking them out. */
+  | { readonly type: "import-export" }
+  /** Ctrl+C, where there's something to back out of. */
+  | { readonly type: "cancelled" }
+  /** No separator, asked for as a close talker. */
+  | { readonly type: "close-talker" }
+  /** All lowercase, asked for as a low talker. */
+  | { readonly type: "low-talker" }
+  /** No repeated words, asked for as no double-dipping. */
+  | { readonly type: "no-double-dip" }
   /** A phrase asked for as a regift. */
   | { readonly type: "regift" }
   /** A line that everyone quotes, attackers included. */
@@ -45,6 +63,9 @@ const BANNERS = [
   "Strong enough for the Feats of Strength.",
   "Giddy-up.",
 ] as const;
+
+/** "The Strike", the one with the pole. */
+const FESTIVUS_EPISODE = "S09E10";
 
 const TIER_NAMES: Record<Tier, string | undefined> = {
   refused: undefined, // the Soup Nazi handles it
@@ -105,6 +126,60 @@ export const EGGS: readonly Egg[] = [
     id: "giddy-up",
     trigger: "a passphrase copied to the clipboard",
     react: on("copied", "Giddy-up!"),
+  },
+  {
+    id: "thats-gold",
+    trigger: "asking for 100 bits or more",
+    react: (event) =>
+      event.type === "asked" && event.bits >= 100
+        ? "That's gold! Kenny Bania would trade you a whole dinner for it."
+        : undefined,
+  },
+  {
+    id: "festivus-miracle",
+    trigger: "a line that turns out to be from the Festivus episode",
+    react: (event) =>
+      event.type === "credit" && event.episode === FESTIVUS_EPISODE
+        ? "It's a Festivus miracle!"
+        : undefined,
+  },
+  {
+    id: "yada-yada",
+    trigger: "hidden words, with --mask or --yada",
+    react: on("mask", "yada"),
+  },
+  {
+    id: "serenity-now",
+    trigger: "asking for another one 10 times or more",
+    react: (event) =>
+      event.type === "rerolled" && event.times >= 10
+        ? "Serenity now! It's a passphrase, you don't have to love it."
+        : undefined,
+  },
+  {
+    id: "vandelay",
+    trigger: "passtivus import or export",
+    react: on("import-export", "Vandelay Industries, importer/exporter."),
+  },
+  {
+    id: "get-out",
+    trigger: "Ctrl+C at a hidden prompt or in interactive mode",
+    react: on("cancelled", "Get out!"),
+  },
+  {
+    id: "close-talker",
+    trigger: "--close-talker",
+    react: on("close-talker", "Close talker: these words are right up in each other's faces."),
+  },
+  {
+    id: "low-talker",
+    trigger: "--low-talker",
+    react: on("low-talker", "Low talker: no capitals. Listen closely, or agree to a puffy shirt."),
+  },
+  {
+    id: "no-double-dipping",
+    trigger: "--no-double-dip",
+    react: on("no-double-dip", "No double-dipping: once a word is in, nobody dips it again."),
   },
   {
     id: "regift",

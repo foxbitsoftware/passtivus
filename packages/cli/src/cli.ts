@@ -1,13 +1,24 @@
-import { hatch, RefusedError, SettingsError } from "@passtivus/core";
+import { hatch, type RefusalReason, RefusedError, SettingsError } from "@passtivus/core";
 import { check } from "./check.ts";
 import { ClipboardError } from "./clipboard.ts";
-import { generate } from "./generate.ts";
+import { generate, type Plan } from "./generate.ts";
 import { helpText } from "./help.ts";
 import type { Host } from "./host.ts";
+import { exportCommand, importCommand } from "./import.ts";
+import { interactive } from "./interactive.ts";
 import { NoLinesError } from "./lines.ts";
-import { type Command, checkOptionsFor, type Options, parseOptions } from "./options.ts";
+import {
+  type Command,
+  checkOptionsFor,
+  type Options,
+  parseOptions,
+  withAliases,
+} from "./options.ts";
 import { CancelledError } from "./password.ts";
 import { phrasePlan } from "./phrase.ts";
+import { pools } from "./pools.ts";
+import { rehearseCommand } from "./rehearse.ts";
+import { loadSettings, type Settings, withSaved } from "./settings.ts";
 import { suggest } from "./suggest.ts";
 import { wordsPlan } from "./words.ts";
 
@@ -23,16 +34,29 @@ const COMMANDS: ReadonlyMap<string, Command> = new Map([
   ["gen", "words"],
   ["check", "check"],
   ["airing", "check"],
+  ["rehearse", "rehearse"],
+  ["pools", "pools"],
+  ["import", "import"],
+  ["export", "export"],
   ["festivus", "festivus"],
 ]);
 
+/** These ask for a password, so whatever is typed after them is probably that. */
+const ASKS: ReadonlySet<Command | undefined> = new Set<Command>(["check", "rehearse"]);
+
 /** Mistakes and missing pieces that a message can explain. Anything else is a bug. */
-const EXPECTED = [SettingsError, ClipboardError, NoLinesError, CancelledError];
+const EXPECTED = [SettingsError, ClipboardError, NoLinesError];
 
 /** How to get past a refusal, besides --force. */
 const STRONGER: Partial<Record<Command, string>> = {
   phrase: "more digits or symbols, --place random or --lines 2",
   words: "more words, digits or symbols",
+};
+
+/** The same, where only one thing helps. More lines don't make a bare one any less bare. */
+const INSTEAD: Partial<Record<RefusalReason, string>> = {
+  bare: "at least one digit or symbol",
+  "run together": 'capitals, or a separator such as --sep "-"',
 };
 
 /** Runs one command line and returns the exit code. */
@@ -42,8 +66,8 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
   try {
     ({ values: options, positionals } = parseOptions(argv));
   } catch (error) {
-    const check = argv.find((arg) => COMMANDS.get(arg) === "check");
-    if (check !== undefined) return passwordTyped(check, outside);
+    const asking = argv.find((arg) => ASKS.has(COMMANDS.get(arg)));
+    if (asking !== undefined) return passwordTyped(asking, outside);
     // Node's advice after an unknown option is about arguments we don't take. Some of
     // its other messages end in a period already.
     const [message = ""] = (error as Error).message.split(/\. To specify a positional|\.$/);
@@ -51,7 +75,9 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
   }
 
   // Tinsel is for people: piped output never has any (PLAN.md §10).
-  const tinsel = outside.interactive && !options["no-tinsel"];
+  const saved = savedSettings(options, outside);
+  const plain = options["no-tinsel"] || (!(saved instanceof Error) && saved["no-tinsel"]);
+  const tinsel = outside.interactive && !plain;
   const host: Host = tinsel ? outside : { ...outside, style: (_style, text) => text };
   if (options.version) {
     host.stdout(`${host.version}\n`);
@@ -62,28 +88,62 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
     return EXIT.ok;
   }
 
-  const [typed = "phrase", extra] = positionals;
+  const [typed = "phrase", extra, more] = positionals;
   const command = COMMANDS.get(typed);
   if (command === undefined) return unknownCommand(typed, tinsel, host);
-  // It takes no option with a value, so "-secret" isn't one, though it reads as --sep.
+  // They take no option with a value, so "-secret" isn't one, though it reads as --sep.
   const hasValue = Object.values(options).some((value) => typeof value === "string");
-  if (command === "check" && (extra !== undefined || hasValue)) return passwordTyped(typed, host);
-  if (extra !== undefined) {
-    return fail(`"${typed}" doesn't take arguments, but got "${extra}". Try --help.`, host);
+  if (ASKS.has(command) && (extra !== undefined || hasValue)) return passwordTyped(typed, host);
+  if (command === "import" ? more !== undefined : extra !== undefined) {
+    return command === "import"
+      ? fail('"import" takes one file at a time. Try --help.', host)
+      : fail(`"${typed}" doesn't take arguments, but got "${extra}". Try --help.`, host);
   }
+  /** Saved options that are part of what went wrong. */
+  let blamed: readonly string[] = [];
   try {
     checkOptionsFor(command, options);
+    options = withAliases(options);
+    if (command === "import") {
+      if (extra === undefined) throw new SettingsError("import what? Name a file after it");
+      importCommand(extra, tinsel, host);
+      return EXIT.ok;
+    }
+    if (saved instanceof Error) {
+      throw new SettingsError(`${saved.message}, or add --defaults to leave them out`);
+    }
+    const own = saved["word-list"];
     switch (command) {
-      case "phrase": {
-        const plan = phrasePlan(options, { regifted: typed === "regift", tinsel }, host);
-        generate(plan, options, tinsel, host);
+      case "phrase":
+      case "words": {
+        const planFor = (options: Options) =>
+          command === "phrase"
+            ? phrasePlan(options, { regifted: typed === "regift", tinsel }, host)
+            : wordsPlan(options, own);
+        const { options: all, used } = withSaved(options, saved[command]);
+        let plan: Plan;
+        try {
+          plan = planFor(all);
+        } catch (error) {
+          // Not their fault if it goes just as wrong without them.
+          if ((error as Error).message !== problemWith(() => planFor(options))) blamed = used;
+          throw error;
+        }
+        const make = all.interactive ? interactive : generate;
+        await make(plan, all, tinsel, host);
         break;
       }
-      case "words":
-        generate(wordsPlan(options), options, tinsel, host);
-        break;
       case "check":
-        await check(options, tinsel, host);
+        await check(options, own, tinsel, host);
+        break;
+      case "rehearse":
+        await rehearseCommand(host);
+        break;
+      case "pools":
+        pools(options, own, host);
+        break;
+      case "export":
+        exportCommand(saved, tinsel, host);
         break;
       case "festivus":
         // Asked for by name, so it shows even with --no-tinsel. The pole has none anyway.
@@ -92,10 +152,48 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
     }
     return EXIT.ok;
   } catch (error) {
-    if (error instanceof RefusedError) return refuse(error, command, tinsel, host);
-    if (EXPECTED.some((type) => error instanceof type)) return fail((error as Error).message, host);
+    if (error instanceof RefusedError) {
+      const code = refuse(error, command, tinsel, host);
+      blameSettings(blamed, host);
+      return code;
+    }
+    if (error instanceof CancelledError) {
+      return fail(["cancelled", ...hatch({ type: "cancelled" }, { tinsel })].join(". "), host);
+    }
+    if (!EXPECTED.some((type) => error instanceof type)) throw error;
+    const code = fail((error as Error).message, host);
+    blameSettings(blamed, host);
+    return code;
+  }
+}
+
+/** Broken settings shouldn't get in the way of --help, or of importing better ones. */
+function savedSettings({ defaults }: Options, host: Host): Settings | SettingsError {
+  try {
+    const { "word-list": list, ...others } = loadSettings(host);
+    // Even with --defaults the list is there, for whoever asks for it with --imported.
+    return { ...(defaults ? {} : others), ...(list ? { "word-list": list } : {}) };
+  } catch (error) {
+    if (error instanceof SettingsError) return defaults ? {} : error;
     throw error;
   }
+}
+
+/** What's wrong with a plan, or undefined if nothing is. */
+function problemWith(plan: () => unknown): string | undefined {
+  try {
+    plan();
+    return undefined;
+  } catch (error) {
+    return (error as Error).message;
+  }
+}
+
+/** Without this, a complaint about an option that nobody typed would make no sense. */
+function blameSettings(blamed: readonly string[], host: Host): void {
+  if (blamed.length === 0) return;
+  const names = blamed.map((name) => `--${name}`).join(", ");
+  host.stderr(`Your saved settings count too (${names}). To leave them out, add --defaults.\n`);
 }
 
 function fail(message: string, host: Host): ExitCode {
@@ -103,7 +201,7 @@ function fail(message: string, host: Host): ExitCode {
   return EXIT.error;
 }
 
-/** What follows `check` is probably the password, so this never repeats any of it. */
+/** What follows `check` or `rehearse` is probably the password, so this never repeats any of it. */
 function passwordTyped(command: string, host: Host): ExitCode {
   return fail(
     `"${command}" asks for the password itself. One typed as part of a command is saved in ` +
@@ -116,8 +214,7 @@ function refuse(error: RefusedError, command: Command, tinsel: boolean, host: Ho
   for (const line of hatch({ type: "refused" }, { tinsel })) {
     host.stderr(`${host.style("red", line)}\n`);
   }
-  // More lines don't help a bare one, and there's nothing yet to put at random spots.
-  const instead = error.reason === "bare" ? "at least one digit or symbol" : STRONGER[command];
+  const instead = INSTEAD[error.reason] ?? STRONGER[command];
   host.stderr(`passtivus: ${error.message}. Use ${instead}, or --force to get it anyway.\n`);
   return EXIT.refused;
 }

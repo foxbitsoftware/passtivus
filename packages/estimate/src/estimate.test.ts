@@ -1,4 +1,15 @@
-import { LinePool, type PhraseOptions, planPhrase, planWords } from "@passtivus/core";
+import {
+  CANON,
+  CHARACTER_WORDS,
+  LinePool,
+  type PhraseOptions,
+  planPhrase,
+  planWords,
+  SCRIPT,
+  WordPool,
+  type WordsOptions,
+  waysToRead,
+} from "@passtivus/core";
 import { describe, expect, it } from "vitest";
 import { FIVE_WORDS, madeUpLines, numberedLines } from "../../core/test/made-up-lines.ts";
 import { seeded } from "../../core/test/random-sources.ts";
@@ -75,10 +86,31 @@ describe("words and sentences", () => {
   });
 
   it("splits words that only the show has, short ones too", () => {
-    for (const password of ["souppezmarble", "soup'pez'marble", "SoupPezMarble"]) {
+    for (const password of ["soup'pez'marble", "SoupPezMarble"]) {
       expect(estimate(password).bits).toBeLessThanOrEqual(3 * 12);
       expect(estimate(password).bits).toBeCloseTo(estimate("soup pez marble").bits, 5);
     }
+  });
+
+  it("takes something off when nothing shows where the words end", () => {
+    const apart = estimate("soup pez marble").bits;
+    expect(estimate("souppezmarble").bits).toBeCloseTo(apart - 2 * Math.log2(3), 5);
+  });
+
+  it("finds a character's words behind a canon word, however long", () => {
+    const { words } = CHARACTER_WORDS.get("Newman") as WordPool;
+    const long = CANON.words.find((word) => word.length === 12);
+    const made = [long, words[5], words[100], words[200], words[300]].join("");
+    const most = 9 + 4 * Math.log2(553) - 4 * Math.log2(3);
+    expect(estimate(made).bits).toBeLessThanOrEqual(most + 0.01);
+  });
+
+  it("knows a list of the person's own", () => {
+    const own = new WordPool("imported", ["zorp", "quux", "blarg", "wibblet"]);
+    const by = createEstimator(undefined, own);
+    expect(by("zorp-blarg-quux-zorp").bits).toBe(4 * 2);
+    expect(by("ZorpBlargQuuxZorp").bits).toBe(4 * 2);
+    expect(estimate("zorp-blarg-quux-zorp").bits).toBeGreaterThan(20);
   });
 
   it.each([
@@ -171,8 +203,8 @@ describe("lines from the show", () => {
 });
 
 describe("what Passtivus makes", () => {
-  /** zxcvbn counts two digits as 101 guesses, not 100. */
-  const MARGIN = 0.05;
+  /** Words without repeats lose this little, and nothing shows that they can't repeat. */
+  const MARGIN = 0.01;
   const PAIRS = new LinePool("line", madeUpLines(...numberedLines(4096, 2)));
 
   // The generator knows the real strength. An estimate can fall short of it, but never pass it.
@@ -201,7 +233,7 @@ describe("what Passtivus makes", () => {
     }
   });
 
-  it.each([
+  it.each<[WordsOptions]>([
     [{}],
     [{ separator: "" }],
     [{ digits: 2, symbols: 1, place: "random" }],
@@ -213,7 +245,19 @@ describe("what Passtivus makes", () => {
     [{ separator: "!" }],
     [{ separator: "_*" }],
     [{ separator: "'" }],
-  ] as const)("is never overrated: words with %j", (options) => {
+    [{ noRepeats: true }],
+    [{ digits: 1 }],
+    [{ symbols: 1 }],
+    [{ separator: "", lowercase: true, force: true }],
+    [{ separator: "", lowercase: true, digits: 2, symbols: 1, force: true }],
+    [{ separator: "", lowercase: true, digits: 2, place: "random", force: true }],
+    ...["Jerry", "Kramer", "Newman", "Estelle"].map((name): [WordsOptions] => [
+      { pool: CHARACTER_WORDS.get(name) },
+    ]),
+    [{ pool: CHARACTER_WORDS.get("Kramer"), canon: 2, separator: "" }],
+    [{ pool: CHARACTER_WORDS.get("Elaine"), separator: "", lowercase: true, force: true }],
+    [{ pool: CHARACTER_WORDS.get("Newman"), digits: 2, place: "random", separator: "1" }],
+  ])("is never overrated: words with %j", (options) => {
     const recipe = planWords(options);
     const random = seeded(47);
     const estimates = Array.from({ length: 100 }, () => estimate(recipe.generate(random)).bits);
@@ -223,7 +267,55 @@ describe("what Passtivus makes", () => {
     const typical = estimates.sort((a, b) => a - b)[50];
     expect(typical).toBeGreaterThan(recipe.strength.bits * 0.85);
   });
+
+  describe("from a list of the person's own", () => {
+    /** 2,000 words that no dictionary has, such as "zbabeq". */
+    const STRANGE = new WordPool("imported", strangeWords(2000));
+    /** Many of these start with others, so there are more ways to read them run together. */
+    const CHAINS = new WordPool(
+      "imported",
+      new Set([
+        ...strangeWords(300).flatMap((word) => [word, `${word}ko`, `${word}kona`, `${word}konavi`]),
+        ...["ko", "kona", "konavi", "na", "navi", "vi"],
+      ]),
+    );
+
+    it.each<[WordsOptions]>([
+      [{}],
+      [{ words: 2 }],
+      [{ words: 2, separator: "_*" }],
+      [{ words: 2, separator: "1" }],
+      [{ words: 2, separator: " " }],
+      [{ words: 2, separator: "" }],
+      [{ words: 2, digits: 2, symbols: 1 }],
+      [{ words: 3, digits: 2, place: "random" }],
+      [{ words: 1, digits: 3, symbols: 1 }],
+      [{ words: 2, canon: 1, force: true }],
+      [{ separator: "", lowercase: true, force: true }],
+      [{ pool: CHAINS }],
+      [{ pool: CHAINS, words: 6, separator: "", lowercase: true, force: true }],
+      [{ pool: CHAINS, words: 6, canon: 1, separator: "", lowercase: true, force: true }],
+    ])("is never overrated: %j", (options) => {
+      const recipe = planWords({ pool: STRANGE, ...options });
+      const by = createEstimator(undefined, options.pool ?? STRANGE);
+      const random = seeded(47);
+      const estimates = Array.from({ length: 100 }, () => by(recipe.generate(random)).bits);
+      expect(Math.max(...estimates)).toBeLessThanOrEqual(recipe.strength.bits + MARGIN);
+    });
+
+    it("has a case where more readings cost more than the show's own words do", () => {
+      expect(waysToRead(CHAINS.words, 2)).toBeGreaterThan(waysToRead(SCRIPT.words, 2));
+    });
+  });
 });
+
+function strangeWords(count: number): string[] {
+  const [consonants, vowels] = [[..."bcdfghjklmnpqrstvwxz"], [..."aeiou"]];
+  const syllables = consonants.flatMap((first) => vowels.map((second) => first + second));
+  return syllables
+    .flatMap((first) => syllables.map((second) => `z${first}${second}q`))
+    .slice(0, count);
+}
 
 it("never quotes the password", () => {
   for (const password of ["letmein", "festivus", "nobody irons a wetsuit twice", "19871223"]) {

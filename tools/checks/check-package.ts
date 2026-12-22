@@ -66,6 +66,8 @@ function check(folder: string): string {
   const passtivusWith = (input: string, ...args: string[]) => {
     const { status, stdout, stderr, error } = spawnSync(join(prefix, "bin/passtivus"), args, {
       cwd: folder, // so nothing resolves from the repository
+      // Settings that someone saved on this computer would change what it does.
+      env: { ...process.env, XDG_CONFIG_HOME: folder, APPDATA: folder },
       encoding: "utf8",
       input,
     });
@@ -99,6 +101,11 @@ function check(folder: string): string {
   assert.match(phrase.stdout, /^[a-z]+( [a-z]+){4} \d\d[^\w\s]\n$/);
   assert.equal(phrase.stderr, "");
 
+  // Trying --copy would overwrite the clipboard. Its helper is a file that nothing imports,
+  // so make sure that it's there.
+  const helper = join(prefix, "lib/node_modules/passtivus/dist/clear-later.js");
+  assert(existsSync(helper), "the helper that clears the clipboard is missing");
+
   const check = passtivusWith(phrase.stdout, "check", "--json");
   assert.equal(check.status, 0, check.stderr);
   const { grievances } = JSON.parse(check.stdout) as { grievances: { kind: string }[] };
@@ -106,7 +113,18 @@ function check(folder: string): string {
     grievances.some(({ kind }) => kind === "line"),
     "check didn't recognize a line that phrase had just made",
   );
+
+  const list = join(folder, "list.txt");
+  writeFileSync(list, Array.from({ length: 1000 }, (_, i) => `made${spell(i)}`).join("\n"));
+  const imported = passtivus("import", list);
+  assert.equal(imported.status, 0, imported.stderr);
+  assert.match(passtivus("words", "--imported").stdout, /^made[a-j]+(-made[a-j]+)+\n$/);
   return version;
+}
+
+/** Spells a number with letters. */
+function spell(n: number): string {
+  return [...String(n)].map((digit) => "abcdefghij"[Number(digit)]).join("");
 }
 
 /** The folders of every package that gets installed along with ours. */
@@ -124,7 +142,6 @@ function dependencies(): string[] {
  * Every file is there, as in a real build, or `check` would take the set for missing.
  */
 function writeMadeUpLines(folder: string): void {
-  const spell = (n: number) => [...String(n)].map((digit) => "abcdefghij"[Number(digit)]).join("");
   const rest = "irons a wetsuit twice while my parrot whistles opera very loudly".split(" ");
   const write = (name: string, contents: unknown) =>
     writeFileSync(join(folder, `${name}.json`), JSON.stringify(contents));

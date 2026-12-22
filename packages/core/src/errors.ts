@@ -5,8 +5,11 @@ export class SettingsError extends Error {
   override readonly name = "SettingsError";
 }
 
-/** Too few bits, or a line with nothing random added, however many bits that has. */
-export type RefusalReason = "too weak" | "bare";
+/**
+ * Too few bits. Or, however many bits it has: a line with nothing random added, or words
+ * with nothing to tell them apart.
+ */
+export type RefusalReason = "too weak" | "bare" | "run together";
 
 /**
  * The settings are valid, but the result would be too weak to hand out without
@@ -49,4 +52,14 @@ export function checkFloor(strength: Strength, force: boolean): boolean {
     );
   }
   return belowFloor;
+}
+
+/** Refuses words that nobody could tell apart, unless forced. */
+export function checkTogether(together: boolean, strength: Strength, force: boolean): void {
+  if (!together || force) return;
+  throw new RefusedError(
+    "All lowercase with no separator, nothing shows where one word ends and the next begins",
+    strength,
+    "run together",
+  );
 }

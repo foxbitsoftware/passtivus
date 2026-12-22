@@ -1,6 +1,7 @@
 /** Reads the hand-kept lists in config/. All the judgment calls live there, not in code. */
 import { readFileSync } from "node:fs";
 import { CANON } from "../../packages/core/src/words/canon.ts";
+import { FEWEST_CHARACTER_WORDS } from "./character-words.ts";
 import { type Pointer, parsePointers } from "./famous.ts";
 import { SCRIPT_WORDS } from "./script-words.ts";
 import type { EpisodeSplit } from "./transcript.ts";
@@ -19,6 +20,8 @@ export interface BuildConfig {
   readonly famous: readonly Pointer[];
   readonly canon: readonly string[];
   readonly scriptWords: number;
+  /** How many favorite words a character needs to get a list. */
+  readonly characterWords: number;
 }
 
 export function readConfig(): BuildConfig {
@@ -35,6 +38,7 @@ export function readConfig(): BuildConfig {
     famous: parsePointers(readList("famous")),
     canon: CANON.words,
     scriptWords: SCRIPT_WORDS,
+    characterWords: FEWEST_CHARACTER_WORDS,
   };
 }
 

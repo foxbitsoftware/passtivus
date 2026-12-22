@@ -26,11 +26,15 @@ export async function readPassword(
   input: NodeJS.ReadableStream & { readonly isTTY?: boolean },
   output: NodeJS.WritableStream,
 ): Promise<string> {
-  const password = input.isTTY ? await ask(prompt, input, output) : await readAll(input);
-  if (password === "") throw new SettingsError("there's no password to check");
-  // Checking only the first of several would look as if it had checked them all.
-  if (/[\r\n]/.test(password)) throw new SettingsError("only one password at a time, please");
-  return password;
+  return input.isTTY ? ask(prompt, input, output) : readAll(input);
+}
+
+/** Makes sure that it is one password: not nothing, and not a whole list of them. */
+export function onePassword(text: string): string {
+  if (text === "") throw new SettingsError("there's no password there");
+  // Taking only the first of several would look as if it had taken them all.
+  if (/[\r\n]/.test(text)) throw new SettingsError("only one password at a time, please");
+  return text;
 }
 
 async function ask(
@@ -46,7 +50,7 @@ async function ask(
   try {
     return await new Promise<string>((resolve, reject) => {
       const lines: string[] = [];
-      // Everything that was pasted, so that `readPassword` can refuse more than one line.
+      // Everything that was pasted, so that `onePassword` can refuse more than one line.
       const done = () => resolve([...lines, ...(editor.line ? [editor.line] : [])].join("\n"));
       let waiting: NodeJS.Timeout | undefined;
       editor.on("line", (line) => {
