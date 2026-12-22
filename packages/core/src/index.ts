@@ -3,6 +3,7 @@
  * Runs unchanged in Node and in browsers. See PLAN.md §5 for the rules it keeps.
  */
 
+export { EGGS, type Egg, type EggEvent, hatch } from "./eggs/registry.ts";
 export {
   FLOOR_BITS,
   type Strength,

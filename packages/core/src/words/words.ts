@@ -6,6 +6,7 @@ import {
   type Extras,
   type ExtrasOptions,
   extrasParts,
+  picksLabel,
   plural,
   resolveExtras,
 } from "../extras.ts";
@@ -92,7 +93,7 @@ function strengthFor(count: number, pool: WordPool, extras: Extras): Strength {
   return totalStrength([
     {
       kind: "words",
-      label: `${plural(count, "random word")}, 1 of ${pool.size}`,
+      label: picksLabel(count, "random word", pool.size),
       bits: pickBits(pool.size, count),
     },
     ...extrasParts(extras, count),

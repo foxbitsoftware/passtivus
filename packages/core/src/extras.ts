@@ -79,11 +79,11 @@ export function extrasParts(extras: Extras, wordCount: number): (StrengthPart | 
   const { digits, symbols, symbolSet, caps, place } = extras;
   const total = digits + symbols;
   return [
-    part("digits", digits, `${plural(digits, "random digit")}, 1 of 10`, pickBits(10, digits)),
+    part("digits", digits, picksLabel(digits, "random digit", 10), pickBits(10, digits)),
     part(
       "symbols",
       symbols,
-      `${plural(symbols, "random symbol")}, 1 of ${symbolSet.length}`,
+      picksLabel(symbols, "random symbol", symbolSet.length),
       pickBits(symbolSet.length, symbols),
     ),
     place === "random"
@@ -161,6 +161,11 @@ function capitalize(word: string): string {
 
 function part(kind: StrengthPart["kind"], count: number, label: string, bits: number) {
   return count === 0 ? undefined : { kind, label, bits };
+}
+
+/** Such as "2 random digits, each 1 of 10". */
+export function picksLabel(count: number, noun: string, size: number): string {
+  return `${plural(count, noun)}, ${count === 1 ? "" : "each "}1 of ${size}`;
 }
 
 export function plural(count: number, noun: string): string {

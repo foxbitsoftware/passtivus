@@ -53,6 +53,16 @@ describe("words mode", () => {
     expect(kinds({ place: "random" })).toEqual(["words"]);
   });
 
+  it("describes each part for a strength breakdown", () => {
+    const { parts } = planWords({ words: 6, digits: 2, symbols: 1, caps: 1 }).strength;
+    expect(parts.map((p) => p.label)).toEqual([
+      "6 random words, each 1 of 512",
+      "2 random digits, each 1 of 10",
+      "1 random symbol, 1 of 10",
+      "1 random capital across 6 words",
+    ]);
+  });
+
   it("counts layouts that look the same only once", () => {
     const spots = planWords({ words: 5, digits: 2, symbols: 1, place: "random" }).strength.parts;
     // 3 orders of digit/digit/symbol × C(8, 3) ways to spread them, not 6 × 6 × 6.
