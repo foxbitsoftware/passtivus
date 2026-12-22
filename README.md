@@ -99,7 +99,7 @@ A JSON file saves options that you'd rather not type every time:
 }
 ```
 
-What you type still wins, and `--defaults` leaves the saved settings out. `passtivus export` prints them, to import on another computer.
+That replaces the options you saved before, but your word list stays. What you type still wins, and `--defaults` leaves the saved settings out. Importing `{}` clears everything. `passtivus export` prints them, to import on another computer.
 
 ### Checking a password
 

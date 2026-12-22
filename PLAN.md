@@ -503,9 +503,9 @@ An option that belongs to another command is an error, not ignored: `passtivus -
 
 **`import` and `export`** keep settings between runs, in `~/.config/passtivus/settings.json` (or `$XDG_CONFIG_HOME`, or `%APPDATA%` on Windows):
 - **A word list** has one word per line; Diceware's dice numbers are fine. Lines that aren't one word of letters a–z are left out and counted. It needs at least 128 words.
-- **A JSON file** has default options for `phrase` and `words`, `no-tinsel`, and maybe a word list. It replaces all of the settings; a word list replaces only the list.
+- **A JSON file** has default options for `phrase` and `words`, `no-tinsel`, and maybe a word list. It replaces the settings from before, but a saved word list stays unless the file has one of its own. An empty one, `{}`, clears everything. A word list replaces only the list.
 - Options that are typed win. A typed option also drops a saved one that it rules out: `--words 5` drops a saved `bits`.
-- Import tries the settings out first, and saves nothing if they can't work. `--force` and one-off options such as `--copy` can't be saved.
+- Import tries the settings out first, and saves nothing if they can't work. If saving fails half way, the old settings stay. `--force` and one-off options such as `--copy` can't be saved.
 - When saved settings are part of an error, the message says so.
 
 **Principle:** every easter egg is an *alias* for a plainly named, discoverable feature. Eggs never hide functionality.

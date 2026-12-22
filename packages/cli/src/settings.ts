@@ -1,5 +1,14 @@
 /** The settings that `import` saves: default options for each mode, and a word list. */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir } from "node:os";
 import path from "node:path";
 import { SettingsError, WordPool } from "@passtivus/core";
 import type { Host } from "./host.ts";
@@ -23,24 +32,44 @@ export interface SettingsFile {
 /** With fewer words, each is worth less than 7 bits, and it takes too many of them. */
 const FEWEST_WORDS = 128;
 
-/** Where programs keep their settings on this system. */
+/** The home folder, if there is one. Node throws for a user that the system doesn't know. */
+export function homeFolder(find: () => string = homedir): string | undefined {
+  try {
+    return find() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Where programs keep their settings on this system, or undefined if there's no such place. */
 export function settingsPath(
   platform: NodeJS.Platform,
   env: { readonly APPDATA?: string | undefined; readonly XDG_CONFIG_HOME?: string | undefined },
-  home: string,
-): string {
+  home: string | undefined,
+): string | undefined {
   if (platform === "win32") {
     const { join } = path.win32;
-    return join(env.APPDATA || join(home, "AppData", "Roaming"), "passtivus", "settings.json");
+    const roaming = env.APPDATA || (home && join(home, "AppData", "Roaming"));
+    return roaming && join(roaming, "passtivus", "settings.json");
   }
   const { isAbsolute, join } = path.posix;
   // Its specification says to ignore a relative one.
   const xdg = env.XDG_CONFIG_HOME ?? "";
-  return join(isAbsolute(xdg) ? xdg : join(home, ".config"), "passtivus", "settings.json");
+  const config = isAbsolute(xdg) ? xdg : home && join(home, ".config");
+  return config && join(config, "passtivus", "settings.json");
 }
 
-/** `Host.settingsFile` for real. */
-export function settingsFile(file: string): SettingsFile {
+/** `Host.settingsFile` for real. Without a path, there are no settings, and none can be saved. */
+export function settingsFile(file: string | undefined): SettingsFile {
+  if (file === undefined) {
+    return {
+      path: "nowhere",
+      read: () => undefined,
+      write: () => {
+        throw new SettingsError("Couldn't save the settings, because there's no home folder");
+      },
+    };
+  }
   return {
     path: file,
     read: () => {
@@ -48,20 +77,35 @@ export function settingsFile(file: string): SettingsFile {
         return readFileSync(file, "utf8");
       } catch (error) {
         const { code } = error as NodeJS.ErrnoException;
-        if (code === "ENOENT") return undefined;
+        // ENOTDIR: one of its folders is a file, as with HOME=/dev/null.
+        if (code === "ENOENT" || code === "ENOTDIR") return undefined;
         throw new SettingsError(`Couldn't read the saved settings in ${file} (${code})`);
       }
     },
     write: (text) => {
       try {
         mkdirSync(path.dirname(file), { recursive: true });
-        writeFileSync(file, text);
+        replaceFile(file, text);
       } catch (error) {
         const { code } = error as NodeJS.ErrnoException;
         throw new SettingsError(`Couldn't save the settings in ${file} (${code})`);
       }
     },
   };
+}
+
+/** Writes a new file, then puts it in place, so that failing half way leaves the old one alone. */
+function replaceFile(file: string, text: string): void {
+  // If it's a link, as people with a folder of dotfiles have, it stays one.
+  const target = existsSync(file) ? realpathSync(file) : file;
+  const draft = `${target}.${process.pid}.tmp`;
+  try {
+    writeFileSync(draft, text, { flush: true });
+    renameSync(draft, target);
+  } catch (error) {
+    rmSync(draft, { force: true });
+    throw error;
+  }
 }
 
 /** The saved settings, or none. Throws a `SettingsError` if someone broke the file. */

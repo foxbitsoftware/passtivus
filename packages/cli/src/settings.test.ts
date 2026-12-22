@@ -1,10 +1,19 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SettingsError } from "@passtivus/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readFile } from "./import.ts";
-import { settingsFile, settingsPath, withSaved } from "./settings.ts";
+import { homeFolder, settingsFile, settingsPath, withSaved } from "./settings.ts";
 
 describe("settingsPath", () => {
   it.each([
@@ -27,6 +36,28 @@ describe("settingsPath", () => {
   });
 });
 
+describe("without a home folder", () => {
+  const none = homeFolder(() => {
+    throw new Error("ENOENT: uv_os_homedir");
+  });
+
+  it("only finds settings where the environment says they are", () => {
+    expect(none).toBeUndefined();
+    expect(homeFolder(() => "")).toBeUndefined(); // or it would look in the current folder
+    expect(settingsPath("linux", {}, none)).toBeUndefined();
+    expect(settingsPath("win32", {}, none)).toBeUndefined();
+    expect(settingsPath("linux", { XDG_CONFIG_HOME: "/etc/art" }, none)).toBe(
+      "/etc/art/passtivus/settings.json",
+    );
+  });
+
+  it("there are no settings, and saving some says why it can't", () => {
+    const file = settingsFile(undefined);
+    expect(file.read()).toBeUndefined();
+    expect(() => file.write("{}")).toThrow("there's no home folder");
+  });
+});
+
 describe("files", () => {
   let folder: string;
   beforeEach(() => {
@@ -39,6 +70,40 @@ describe("files", () => {
     expect(file.read()).toBeUndefined();
     file.write("{}\n");
     expect(file.read()).toBe("{}\n");
+  });
+
+  it("leaves the old settings alone if saving fails half way", () => {
+    const path = join(folder, "settings.json");
+    const file = settingsFile(path);
+    file.write("old");
+    // In the way of the new file, as a full disk would be.
+    mkdirSync(`${path}.${process.pid}.tmp`);
+    expect(() => file.write("new")).toThrow("Couldn't save the settings");
+    expect(file.read()).toBe("old");
+  });
+
+  it("leaves nothing else behind, and keeps a link a link", () => {
+    writeFileSync(join(folder, "dotfile.json"), "old");
+    const link = join(folder, "settings.json");
+    symlinkSync("dotfile.json", link);
+    settingsFile(link).write("new");
+    expect(lstatSync(link).isSymbolicLink()).toBe(true);
+    expect(readFileSync(join(folder, "dotfile.json"), "utf8")).toBe("new");
+    expect(readdirSync(folder).sort()).toEqual(["dotfile.json", "settings.json"]);
+  });
+
+  it("has no settings where a file is in the way of the folder", () => {
+    writeFileSync(join(folder, "file"), "");
+    expect(settingsFile(join(folder, "file", "settings.json")).read()).toBeUndefined();
+  });
+
+  it("reads UTF-16, which is what > makes in Windows PowerShell", () => {
+    const path = join(folder, "exported.json");
+    const utf16 = Buffer.from('\uFEFF{ "sep": "·" }\r\n', "utf16le");
+    for (const bytes of [utf16, Buffer.from(utf16).swap16()]) {
+      writeFileSync(path, bytes);
+      expect(readFile(path)).toBe('{ "sep": "·" }\r\n');
+    }
   });
 
   it("explains what it can't read or save", () => {

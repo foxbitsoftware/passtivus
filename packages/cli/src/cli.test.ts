@@ -792,6 +792,25 @@ describe("import and export", () => {
     expect((await type(["export"])).stderr).toContain("nothing has been imported yet");
   });
 
+  it("keeps the word list when a file of settings has none, unless it's empty", async () => {
+    const { type, disk } = computer();
+    await type(["import", "x"], LIST);
+    const { code, stdout } = await type(["import", "x"], '{ "words": { "imported": true } }');
+    expect(code).toBe(EXIT.ok);
+    expect(stdout).toContain("the settings from before, but your list of 150 words stays.");
+    expect((await type(["words"])).stdout).toBe(
+      expectedWords({ pool: new WordPool("imported", made) }),
+    );
+    await type(["import", "x"], '{ "phrase": { "digits": 3 } }');
+    expect(Object.keys(JSON.parse(disk.settings ?? ""))).toEqual(["phrase", "word-list"]);
+    // A list in the file wins, and an empty file clears everything.
+    const other = made.map((word) => `${word}x`).join(" ");
+    await type(["import", "x"], JSON.stringify({ "word-list": other }));
+    expect(JSON.parse(disk.settings ?? "")).toEqual({ "word-list": other });
+    await type(["import", "x"], "{}");
+    expect(disk.settings).toBe("{}\n");
+  });
+
   it.each([
     ['{ "words": { "force": true } }', `"force" can't be saved for "words"`],
     ['{ "words": { "yada": true } }', `"yada" can't be saved`],

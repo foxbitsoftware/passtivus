@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { hatch, RefusedError, SettingsError } from "@passtivus/core";
+import { hatch, RefusedError, SettingsError, type WordPool } from "@passtivus/core";
 import type { Host } from "./host.ts";
 import { NoLinesError } from "./lines.ts";
 import type { Mode, Options } from "./options.ts";
@@ -15,13 +15,14 @@ import {
 import { wordsPlan } from "./words.ts";
 
 /**
- * The import command. A JSON file replaces all of the settings. Any other file is taken for
- * a word list, and replaces only that.
+ * The import command. A JSON file replaces the settings, except for the word list if it has
+ * none, unless it's empty: that clears everything. Any other file is taken for a word list,
+ * and replaces only that.
  */
 export function importCommand(path: string, tinsel: boolean, host: Host): void {
   const text = host.readFile(path).replace(/^\uFEFF/, "");
   const isSettings = /^\s*[{[]/.test(text);
-  const { settings, report } = isSettings ? importSettings(text) : importWords(text, host);
+  const { settings, report } = isSettings ? importSettings(text, host) : importWords(text, host);
   tryOut(settings, host);
   host.settingsFile.write(settingsText(settings));
   joke(tinsel, host);
@@ -46,7 +47,7 @@ function joke(tinsel: boolean, host: Host): void {
 /** `Host.readFile` for real. */
 export function readFile(path: string): string {
   try {
-    return readFileSync(path, "utf8");
+    return decode(readFileSync(path));
   } catch (error) {
     const { code } = error as NodeJS.ErrnoException;
     throw new SettingsError(
@@ -55,12 +56,20 @@ export function readFile(path: string): string {
   }
 }
 
+/** Windows PowerShell saves what `export` prints as UTF-16, which starts with a mark. */
+function decode(bytes: Buffer): string {
+  const [first, second] = bytes;
+  if (first === 0xff && second === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
+  if (first === 0xfe && second === 0xff) return new TextDecoder("utf-16be").decode(bytes);
+  return bytes.toString("utf8");
+}
+
 interface Imported {
   readonly settings: Settings;
   readonly report: readonly string[];
 }
 
-function importSettings(text: string): Imported {
+function importSettings(text: string, host: Host): Imported {
   const settings = parseSettings(text);
   const list = settings["word-list"];
   const parts = [
@@ -69,14 +78,31 @@ function importSettings(text: string): Imported {
     ...(settings["no-tinsel"] ? ["no tinsel"] : []),
     ...(list ? [`a list of ${count(list.size)} words`] : []),
   ];
-  const report =
-    parts.length === 0
-      ? ["Those settings are empty, so everything is back to how it was at first."]
-      : [
-          `Imported ${parts.join(", ")}. That replaces all of the settings from before.`,
-          "Options that you type still win, and --defaults leaves the settings out.",
-        ];
-  return { settings, report };
+  if (parts.length === 0) {
+    const report = ["Those settings are empty, so everything is back to how it was at first."];
+    return { settings, report };
+  }
+  const kept = list ? undefined : savedList(host);
+  const before = kept
+    ? `the settings from before, but your list of ${count(kept.size)} words stays`
+    : "all of the settings from before";
+  return {
+    settings: kept ? { ...settings, "word-list": kept } : settings,
+    report: [
+      `Imported ${parts.join(", ")}. That replaces ${before}.`,
+      "Options that you type still win, and --defaults leaves the settings out.",
+    ],
+  };
+}
+
+/** The word list from before. Broken settings have none: better ones just replace them. */
+function savedList(host: Host): WordPool | undefined {
+  try {
+    return loadSettings(host)["word-list"];
+  } catch (error) {
+    if (error instanceof SettingsError) return undefined;
+    throw error;
+  }
 }
 
 function importWords(text: string, host: Host): Imported {
