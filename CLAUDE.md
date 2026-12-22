@@ -44,7 +44,7 @@ npm workspaces: `packages/core` (`@passtivus/core`) and `packages/cli` (`passtiv
 **`core` must run unchanged in Node and browsers.** Three independent checks enforce this:
 - `packages/core/tsconfig.json` sets `lib: ["es2024"]` and `types: []`, so Node and DOM globals don't type-check.
 - A Biome override bans `node:*` imports, `process` and `console` in `packages/core/src` (test files excepted).
-- `tools/checks/browser-bundle.ts` bundles the built core with Rolldown and generates a passphrase in a bare `node:vm` context. It also rejects `Math.random`. Keep `rolldown` on the version Vite uses, so only one copy is installed.
+- `tools/checks/browser-bundle.ts` bundles the built core with Rolldown and generates a passphrase in a bare `node:vm` context. It also rejects `Math.random`. `check-browser.ts` runs it; scripts get an entry file of their own instead of `import.meta.main`, which Node 24.0 and 24.1 lack. Keep `rolldown` on the version Vite uses, so only one copy is installed.
 
 Core has zero runtime dependencies. Inject anything host-specific (the RNG, the clock) as a parameter. Never expose a seed from the CLI or web app. Predictable random sources for tests live in `packages/core/test/`, outside `src/`, so they can't ship.
 
@@ -53,7 +53,8 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - It throws `SettingsError` (CLI exit 1) or `RefusedError` (exit 2, below 20 bits without `force`).
 - `extras.ts` adds digits, symbols and capitals for every mode, and joins the result.
 - The strength is exact only while different picks always give different strings. If you add an option, add a case to "the strength shown is exact" in `words.test.ts`, which counts every distinct output and compares it with `2^bits`.
-- `WordPool` is the only way to make a word pool, and refuses duplicates. The canon list has exactly 512 words; swap words rather than adding them.
+- `generate` calls `checkSource(random)` before the first pick, so a source that does nothing throws instead of repeating one passphrase. New modes must do the same.
+- `WordPool` is the only way to make a word pool. It refuses duplicates, and its list is frozen. The canon list has exactly 512 words; swap words rather than adding them.
 - `eggs/registry.ts` holds every easter egg. `hatch(event, { tinsel })` returns their text. Events never carry a passphrase.
 
 **Two TypeScript configs, on purpose:**

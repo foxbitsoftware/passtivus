@@ -3,12 +3,11 @@
  * bundle in a bare JavaScript context that has `crypto` but none of Node's globals:
  * no `process`, no `Buffer`, no `require`.
  *
- * Needs a build first: npm run build && npm run check:browser
+ * check-browser.ts runs it.
  */
 
 import { fileURLToPath } from "node:url";
 import { createContext, runInContext } from "node:vm";
-import { gzipSync } from "node:zlib";
 import { rolldown } from "rolldown";
 
 /** Bundles an entry file for browsers. Throws on anything it can't include. */
@@ -51,16 +50,4 @@ export async function checkCore(): Promise<string> {
     throw new Error("the bundle ran, but didn't generate an 8-word passphrase");
   }
   return code;
-}
-
-if (import.meta.main) {
-  try {
-    const code = await checkCore();
-    const kib = (bytes: number) => `${(bytes / 1024).toFixed(1)} KiB`;
-    const size = `${kib(code.length)}, ${kib(gzipSync(code).length)} gzipped`;
-    console.log(`browser: core bundles and generates without Node (${size}).`);
-  } catch (error) {
-    console.error(`browser: core doesn't run in a browser.\n${(error as Error).message}`);
-    process.exitCode = 1;
-  }
 }
