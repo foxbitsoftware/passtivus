@@ -1,5 +1,23 @@
+import type { CreditsFile, LineFile } from "@passtivus/core";
+import { numberedLines } from "../../core/test/made-up-lines.ts";
 import { seeded } from "../../core/test/random-sources.ts";
 import type { Host } from "../src/host.ts";
+
+/** Made-up credits: nobody on the show is called this. */
+export const CREDITS: CreditsFile = {
+  episodes: [
+    ["S99E01", "The Wetsuit"],
+    ["S99E02", "The Gnomes"],
+  ],
+  characters: ["Someone", "Nobody", "Everybody"],
+};
+
+/** Stands in for the generated line files: as many lines as the real ones, all made up. */
+export function fakeLineFile(name: string): CreditsFile | LineFile {
+  if (name === "credits") return CREDITS;
+  const [count, words] = name === "famous" ? [256, 3] : [4505, Number(name)];
+  return numberedLines(count, words).map((text, i) => [text, i % 2, i % 3, 1]);
+}
 
 /** A host for tests: predictable, and it records everything the CLI does. */
 export function fakeHost(overrides: Partial<Host> = {}) {
@@ -19,6 +37,7 @@ export function fakeHost(overrides: Partial<Host> = {}) {
     copy: (text) => {
       seen.copied.push(text);
     },
+    lineFile: fakeLineFile,
     ...overrides,
   };
   return { host, seen };

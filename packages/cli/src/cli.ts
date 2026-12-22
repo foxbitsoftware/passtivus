@@ -1,19 +1,38 @@
 import { hatch, RefusedError, SettingsError } from "@passtivus/core";
 import { ClipboardError } from "./clipboard.ts";
+import { generate } from "./generate.ts";
 import { helpText } from "./help.ts";
 import type { Host } from "./host.ts";
-import { type Options, parseOptions } from "./options.ts";
+import { NoLinesError } from "./lines.ts";
+import { type Command, checkOptionsFor, type Options, parseOptions } from "./options.ts";
+import { phrasePlan } from "./phrase.ts";
 import { suggest } from "./suggest.ts";
-import { words } from "./words.ts";
+import { wordsPlan } from "./words.ts";
 
 /** Exit codes (PLAN.md §6): 0 OK, 1 error, 2 refused as too weak. */
 export const EXIT = { ok: 0, error: 1, refused: 2 } as const;
 export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
 
-const COMMANDS = ["words", "gen", "festivus"] as const;
+/** What can be typed, and the command it runs. */
+const COMMANDS: ReadonlyMap<string, Command> = new Map([
+  ["phrase", "phrase"],
+  ["regift", "phrase"],
+  ["words", "words"],
+  ["gen", "words"],
+  ["festivus", "festivus"],
+]);
+
+/** Mistakes and missing pieces that a message can explain. Anything else is a bug. */
+const EXPECTED = [SettingsError, ClipboardError, NoLinesError];
+
+/** How to get past a refusal, besides --force. */
+const STRONGER: Partial<Record<Command, string>> = {
+  phrase: "more digits or symbols, --place random or --lines 2",
+  words: "more words, digits or symbols",
+};
 
 /** Runs one command line and returns the exit code. */
-export function run(argv: readonly string[], outside: Host): ExitCode {
+export async function run(argv: readonly string[], outside: Host): Promise<ExitCode> {
   let options: Options;
   let positionals: string[];
   try {
@@ -37,28 +56,32 @@ export function run(argv: readonly string[], outside: Host): ExitCode {
     return EXIT.ok;
   }
 
-  const [command = "words", extra] = positionals;
+  const [typed = "phrase", extra] = positionals;
+  const command = COMMANDS.get(typed);
+  if (command === undefined) return unknownCommand(typed, tinsel, host);
   if (extra !== undefined) {
-    return fail(`"${command}" doesn't take arguments, but got "${extra}". Try --help.`, host);
+    return fail(`"${typed}" doesn't take arguments, but got "${extra}". Try --help.`, host);
   }
   try {
+    checkOptionsFor(command, options);
     switch (command) {
+      case "phrase": {
+        const plan = phrasePlan(options, { regifted: typed === "regift", tinsel }, host);
+        generate(plan, options, tinsel, host);
+        break;
+      }
       case "words":
-      case "gen":
-        words(options, tinsel, host);
-        return EXIT.ok;
+        generate(wordsPlan(options), options, tinsel, host);
+        break;
       case "festivus":
         // Asked for by name, so it shows even with --no-tinsel. The pole has none anyway.
         host.stdout(`${hatch({ type: "festivus" }, { tinsel: true }).join("\n")}\n`);
-        return EXIT.ok;
-      default:
-        return unknownCommand(command, tinsel, host);
+        break;
     }
+    return EXIT.ok;
   } catch (error) {
-    if (error instanceof RefusedError) return refuse(error, tinsel, host);
-    if (error instanceof SettingsError || error instanceof ClipboardError) {
-      return fail(error.message, host);
-    }
+    if (error instanceof RefusedError) return refuse(error, command, tinsel, host);
+    if (EXPECTED.some((type) => error instanceof type)) return fail((error as Error).message, host);
     throw error;
   }
 }
@@ -68,18 +91,18 @@ function fail(message: string, host: Host): ExitCode {
   return EXIT.error;
 }
 
-function refuse(error: RefusedError, tinsel: boolean, host: Host): ExitCode {
+function refuse(error: RefusedError, command: Command, tinsel: boolean, host: Host): ExitCode {
   for (const line of hatch({ type: "refused" }, { tinsel })) {
     host.stderr(`${host.style("red", line)}\n`);
   }
   host.stderr(
-    `passtivus: ${error.message}. Use more words, digits or symbols, or --force to get it anyway.\n`,
+    `passtivus: ${error.message}. Use ${STRONGER[command]}, or --force to get it anyway.\n`,
   );
   return EXIT.refused;
 }
 
 function unknownCommand(command: string, tinsel: boolean, host: Host): ExitCode {
-  const close = suggest(command, COMMANDS);
+  const close = suggest(command, [...COMMANDS.keys()]);
   if (close === undefined) return fail(`unknown command "${command}". Try --help.`, host);
   const joke = hatch({ type: "mistyped" }, { tinsel }).map((line) => ` ${line}`);
   return fail(`unknown command "${command}". Did you mean "${close}"?${joke.join("")}`, host);

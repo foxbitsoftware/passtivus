@@ -8,14 +8,23 @@
 
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const MIN_BITS = 70;
 /** All a package may contain. npm adds the README and license if there are any. */
-const ALLOWED = /^(dist\/(?!.*\.test\.).+\.(js|d\.ts)(\.map)?|package\.json|README\.md|LICENSE)$/;
+const ALLOWED =
+  /^(dist\/(?!.*\.test\.).+\.(js|d\.ts)(\.map)?|dist\/lines\/(\d+|famous|credits)\.json|package\.json|README\.md|LICENSE)$/;
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), "passtivus-package-"));
@@ -62,16 +71,40 @@ function check(folder: string): string {
   assert.equal(shown.stdout, `${version}\n`);
 
   // Not a terminal, so one passphrase and nothing else.
-  const plain = passtivus();
-  assert.equal(plain.status, 0, plain.stderr);
-  assert.match(plain.stdout, /^[a-z]+(-[a-z]+)+\n$/);
-  assert.equal(plain.stderr, "");
-  assert.notEqual(passtivus().stdout, plain.stdout, "two runs gave the same passphrase");
+  const words = passtivus("words");
+  assert.equal(words.status, 0, words.stderr);
+  assert.match(words.stdout, /^[a-z]+(-[a-z]+)+\n$/);
+  assert.equal(words.stderr, "");
+  assert.notEqual(passtivus("words").stdout, words.stdout, "two runs gave the same passphrase");
 
-  const { bits } = JSON.parse(passtivus("--json").stdout) as { bits: number };
-  assert(bits >= MIN_BITS, `the default is only ${bits} bits; it should be at least ${MIN_BITS}`);
-  assert.equal(passtivus("--words", "1").status, 2, "a weak passphrase wasn't refused");
+  const { bits } = JSON.parse(passtivus("words", "--json").stdout) as { bits: number };
+  assert(bits >= MIN_BITS, `words are only ${bits} bits; they should be at least ${MIN_BITS}`);
+  assert.equal(passtivus("words", "--words", "1").status, 2, "a weak passphrase wasn't refused");
+
+  const lines = join(prefix, "lib/node_modules/@passtivus/core/dist/lines");
+  if (!existsSync(lines)) {
+    const missing = passtivus();
+    assert.equal(missing.status, 1, "phrase mode didn't notice that it has no lines");
+    assert.match(missing.stderr, /built without the lines/);
+    writeMadeUpLines(lines);
+  }
+  const phrase = passtivus();
+  assert.equal(phrase.status, 0, phrase.stderr);
+  assert.match(phrase.stdout, /^[a-z]+( [a-z]+){4} \d\d[^\w\s]\n$/);
+  assert.equal(phrase.stderr, "");
   return version;
+}
+
+/** CI has no transcripts, so it tries phrase mode on lines like "abca z z z z". */
+function writeMadeUpLines(folder: string): void {
+  const spell = (n: number) => [...String(n)].map((digit) => "abcdefghij"[Number(digit)]).join("");
+  const fives = Array.from({ length: 4096 }, (_, i) => [`${spell(i)} z z z z`, 0, 0, 1]);
+  mkdirSync(folder);
+  writeFileSync(join(folder, "5.json"), JSON.stringify(fives));
+  writeFileSync(
+    join(folder, "credits.json"),
+    JSON.stringify({ episodes: [["S99E01", "The Wetsuit"]], characters: ["Nobody"] }),
+  );
 }
 
 function npm(args: string[]): string {

@@ -18,6 +18,10 @@ export type EggEvent =
   | { readonly type: "refused" }
   | { readonly type: "explain" }
   | { readonly type: "copied" }
+  /** A phrase asked for as a regift. */
+  | { readonly type: "regift" }
+  /** A line that everyone quotes, attackers included. */
+  | { readonly type: "famous" }
   | { readonly type: "festivus" }
   /** A mistyped command, close enough to a real one to suggest it. */
   | { readonly type: "mistyped" };
@@ -97,6 +101,16 @@ export const EGGS: readonly Egg[] = [
     id: "giddy-up",
     trigger: "a passphrase copied to the clipboard",
     react: on("copied", "Giddy-up!"),
+  },
+  {
+    id: "regift",
+    trigger: "the credit line, with the regift command",
+    react: on("regift", "Regifted from"),
+  },
+  {
+    id: "everybody-knows",
+    trigger: "a famous line",
+    react: on("famous", "That's a famous line. Attackers know it too."),
   },
   {
     id: "moops",

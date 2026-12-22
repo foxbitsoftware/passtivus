@@ -16,10 +16,15 @@ export interface Host {
   readonly random: RandomSource;
   /** Passphrases, and output that was asked for, such as --help. */
   stdout(text: string): void;
-  /** Everything else: strength, banners, jokes, warnings and errors. */
+  /** Everything else: strength, credits, banners, jokes, warnings and errors. */
   stderr(text: string): void;
   /** Styles text meant for stderr, or returns it as is where color is off. */
   style(style: Style, text: string): string;
   /** Puts text on the clipboard, or throws a `ClipboardError`. */
   copy(text: string): void;
+  /**
+   * Reads a generated line file that ships with core: "2" to "12", "famous" or "credits".
+   * Throws a `NoLinesError` if this copy of Passtivus was built without them.
+   */
+  lineFile(name: string): unknown;
 }

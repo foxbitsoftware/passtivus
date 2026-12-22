@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FIVE_WORDS, madeUpLines } from "../../test/made-up-lines.ts";
+import { FIVE_WORDS, madeUpLines, numberedLines } from "../../test/made-up-lines.ts";
 import { chiSquaredZ, scripted, seeded } from "../../test/random-sources.ts";
 import { RefusedError, SettingsError } from "../errors.ts";
 import { type PhraseOptions, planPhrase } from "./phrase.ts";
@@ -11,15 +11,7 @@ const RUN_ON = new LinePool("line", madeUpLines("one", "three", "one two", "two 
 /** Mixed lengths that never run together, because no line starts with another. */
 const CLEAR = new LinePool("line", madeUpLines("one", "two three", "three two one"));
 /** As many 5-word lines as the real default pool has, so its numbers are the real ones. */
-const REAL_SIZE = new LinePool("line", madeUpLines(...numbered(4505, 5)));
-
-/** Different made-up lines: a number spelled in letters, then filler. */
-function numbered(count: number, words: number): string[] {
-  const spell = (n: number) => [...String(n)].map((digit) => "abcdefghij"[Number(digit)]).join("");
-  return Array.from({ length: count }, (_, i) =>
-    [spell(i), ...Array(words - 1).fill("z")].join(" "),
-  );
-}
+const REAL_SIZE = new LinePool("line", madeUpLines(...numberedLines(4505, 5)));
 
 type Options = Omit<PhraseOptions, "pool"> & { pool?: LinePool };
 const plan = (options: Options = {}) => planPhrase({ pool: REAL_SIZE, ...options });
@@ -220,7 +212,7 @@ describe("phrase refusals", () => {
   });
 
   it("refuses anything below 20 bits, as 256 famous lines are", () => {
-    const famous = new LinePool("famous line", madeUpLines(...numbered(256, 4)));
+    const famous = new LinePool("famous line", madeUpLines(...numberedLines(256, 4)));
     expect(() => plan({ pool: famous })).toThrow("That's only 17 bits; the minimum is 20");
     expect(plan({ pool: famous, force: true }).belowFloor).toBe(true);
   });

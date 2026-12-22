@@ -14,3 +14,14 @@ export const FIVE_WORDS = [
   "that sandwich hired an agent",
   "nobody irons a wetsuit twice",
 ];
+
+/**
+ * Different lines that are quick to make: a number spelled in letters, then filler. For
+ * tests that need as many as the real pools have.
+ */
+export function numberedLines(count: number, words: number): string[] {
+  const spell = (n: number) => [...String(n)].map((digit) => "abcdefghij"[Number(digit)]).join("");
+  return Array.from({ length: count }, (_, i) =>
+    [spell(i), ...Array(words - 1).fill("z")].join(" "),
+  );
+}

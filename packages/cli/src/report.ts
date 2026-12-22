@@ -1,11 +1,5 @@
-import {
-  hatch,
-  type Strength,
-  type Tier,
-  tierFor,
-  type WordsRecipe,
-  wholeBits,
-} from "@passtivus/core";
+import { hatch, type Strength, type Tier, tierFor, wholeBits } from "@passtivus/core";
+import type { Made, Plan } from "./generate.ts";
 import type { Host, Style } from "./host.ts";
 
 const TIER_STYLES: Record<Tier, Style> = {
@@ -22,9 +16,9 @@ export interface ReportOptions {
   readonly count: number;
 }
 
-/** One line, such as "72 bits · Spongeworthy (strong)". */
+/** One line, such as "22 bits · Shrinkage (weak) · good for everyday logins". */
 export function strengthLine(
-  { strength, belowFloor }: Pick<WordsRecipe, "strength" | "belowFloor">,
+  { strength, belowFloor, goodFor }: Pick<Plan, "strength" | "belowFloor" | "goodFor">,
   { tinsel, count }: ReportOptions,
   host: Host,
 ): string {
@@ -33,7 +27,8 @@ export function strengthLine(
   const plain = belowFloor ? "too weak" : tier;
   const name = showName === undefined ? plain : `${showName} (${plain})`;
   const bits = `${wholeBits(strength.bits)} bits${count > 1 ? " each" : ""}`;
-  return `${bits} · ${host.style(TIER_STYLES[tier], name)}\n`;
+  const purpose = goodFor === undefined ? "" : ` · ${goodFor}`;
+  return `${bits} · ${host.style(TIER_STYLES[tier], name)}${purpose}\n`;
 }
 
 /** What each part of the recipe adds, for --explain. */
@@ -51,7 +46,7 @@ export function breakdown(
   const lines = [
     host.style("cyan", title),
     ...parts.map((part) => `  ${part.bits.padStart(width)} bits  ${part.label}`),
-    "Guaranteed even if an attacker knows Passtivus, these settings and the word list.",
+    "Guaranteed even if an attacker knows Passtivus, these settings and every list.",
     "Every number is rounded down.",
   ];
   if (count > 1) {
@@ -63,17 +58,16 @@ export function breakdown(
 
 /** The --json document. Its numbers match the ones shown as text. */
 export function toJson(
-  { strength, belowFloor }: Pick<WordsRecipe, "strength" | "belowFloor">,
-  passphrases: readonly string[],
+  { mode, strength, belowFloor }: Pick<Plan, "mode" | "strength" | "belowFloor">,
+  made: readonly Made[],
 ): string {
   const document = {
-    mode: "words",
+    mode,
     bits: wholeBits(strength.bits),
     tier: tierFor(strength.bits),
     belowFloor,
     parts: strength.parts.map(({ kind, label, bits }) => ({ kind, label, bits: tenths(bits) })),
-    // Objects, not strings, so phrase mode can add credits without breaking anyone.
-    results: passphrases.map((passphrase) => ({ passphrase })),
+    results: made,
   };
   return `${JSON.stringify(document, null, 2)}\n`;
 }

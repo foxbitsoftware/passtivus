@@ -17,20 +17,24 @@ const EVENTS: EggEvent[] = [
   { type: "refused" },
   { type: "explain" },
   { type: "copied" },
+  { type: "regift" },
+  { type: "famous" },
   { type: "festivus" },
   { type: "mistyped" },
 ];
 
 describe("egg registry", () => {
-  it("has every egg planned for the first release", () => {
+  it("has every egg planned so far", () => {
     expect(EGGS.map((egg) => egg.id).sort()).toEqual([
       "banner",
+      "everybody-knows",
       "feats-of-strength",
       "festivus-day",
       "festivus-pole",
       "giddy-up",
       "moops",
       "no-tinsel",
+      "regift",
       "soup-nazi",
       "strength-tiers",
       "whats-the-deal",

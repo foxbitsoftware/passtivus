@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { styleText } from "node:util";
 import { run } from "./cli.ts";
 import { copyToClipboard } from "./clipboard.ts";
+import { readLineFile } from "./lines.ts";
 import { exitOnBrokenPipe } from "./pipe.ts";
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
@@ -13,7 +14,7 @@ const exit = () => process.exit(process.exitCode ?? 0);
 exitOnBrokenPipe(process.stdout, exit);
 exitOnBrokenPipe(process.stderr, exit);
 
-process.exitCode = run(process.argv.slice(2), {
+process.exitCode = await run(process.argv.slice(2), {
   version: pkg.version,
   interactive: process.stdout.isTTY === true,
   now: new Date(),
@@ -23,4 +24,5 @@ process.exitCode = run(process.argv.slice(2), {
   // Leaves out the color when stderr isn't a terminal, or with NO_COLOR set.
   style: (style, text) => styleText(style, text, { stream: process.stderr }),
   copy: (text) => copyToClipboard(text),
+  lineFile: readLineFile,
 });
