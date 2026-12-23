@@ -38,14 +38,18 @@ Install all three files in one command. With only the last one, npm would look f
 
 ```
 $ passtivus
-Serenity now, breaches never.
+
+  Serenity now, breaches never.
 
 nobody irons a wetsuit twice 49@
   — Nobody, "The Wetsuit" (S99E01)
 
-22 bits · Shrinkage (weak) · good for everyday logins
-That's against someone who knows it's from the show. Others face more work.
-For a password manager or disk encryption, use: passtivus words
+  █████ ▌░░░░ ░░░░░ ░░░░░ ░░░░░  22 bits · Shrinkage (weak)
+
+  Good for everyday logins.
+  That's against someone who knows it's from the show. Others face more work.
+
+  For a password manager or disk encryption, use: passtivus words
 ```
 
 (That line is made up, so that this page doesn't quote the show. The real ones are real.)
@@ -110,7 +114,7 @@ That replaces the options you saved before, but your word list stays. What you t
 - **Piped output is passphrases only,** one per line. The strength, the credits, the banner and the jokes are for people at a terminal.
 - **Below 20 bits, Passtivus refuses** (exit code 2), unless you add `--force`. It also refuses a line with nothing random added: that's a quote, not a password.
 - **`--copy` clears the clipboard after 30 seconds,** unless you've copied something else by then. A clipboard manager may still remember it. On Linux it needs `xclip`, `xsel` or `wl-clipboard`.
-- **`--no-tinsel`** turns off the color, the banner and the jokes.
+- **`--no-tinsel`** turns off the color, the graphics, the banner and the jokes. It also suits screen readers, which may read out every block of the strength meter. `NO_COLOR=1` turns off only the color.
 
 ## Development
 

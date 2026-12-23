@@ -16,11 +16,12 @@ import {
 } from "@passtivus/core";
 import { describe, expect, it } from "vitest";
 import { seeded } from "../../core/test/random-sources.ts";
-import { CREDITS, fakeHost, fakeLineFile } from "../test/fake-host.ts";
+import { CREDITS, fakeHost, fakeLineFile, marked } from "../test/fake-host.ts";
 import { EXIT, run } from "./cli.ts";
 import { ClipboardError } from "./clipboard.ts";
 import type { Host } from "./host.ts";
 import { NoLinesError } from "./lines.ts";
+import { hasRoomToDraw, rowsOf } from "./look.ts";
 import { OPTIONS } from "./options.ts";
 import { CancelledError } from "./password.ts";
 
@@ -65,12 +66,13 @@ describe("phrase", () => {
     expect(result.stdout).toBe(`${passphrase}\n`);
     expect(passphrase).toMatch(/^[a-z]+( zz){4} \d\d[^\w\s]$/);
     expect(result.stderr).toContain(
-      `<dim>  — ${credit?.speaker}, "${credit?.title}" (${credit?.episode})</dim>\n`,
+      `\n  — ${credit?.speaker}, "${credit?.title}" (${credit?.episode})\n\n`,
     );
     expect(result.stderr).toContain(
-      "22 bits · <yellow>Shrinkage (weak)</yellow> · good for everyday logins\n" +
-        "That's against someone who knows it's from the show. Others face more work.\n" +
-        "For a password manager or disk encryption, use: passtivus words\n",
+      "\n\n  █████ ▌░░░░ ░░░░░ ░░░░░ ░░░░░  22 bits · Shrinkage (weak)\n\n" +
+        "  Good for everyday logins.\n" +
+        "  That's against someone who knows it's from the show. Others face more work.\n\n" +
+        "  For a password manager or disk encryption, use: passtivus words\n\n",
     );
   });
 
@@ -108,8 +110,8 @@ describe("phrase", () => {
     };
     await capture(["--lines", "2", "-n", "3"], { stdout: write, stderr: write });
     for (const { passphrase, credits } of made) {
-      const lines = credits.map((c) => `<dim>  — ${c.speaker}, "${c.title}" (${c.episode})</dim>`);
-      expect(screen).toContain(`${[passphrase, ...lines].join("\n")}\n`);
+      const lines = credits.map((c) => `  — ${c.speaker}, "${c.title}" (${c.episode})`);
+      expect(screen).toContain(`\n\n${[passphrase, ...lines].join("\n")}\n\n`);
     }
     expect(screen).toContain("34 bits each");
   });
@@ -150,8 +152,8 @@ describe("phrase", () => {
 
   it("explains what lines of several lengths cost, rounded against us", async () => {
     const { stderr } = await capture(["--lines", "2", "--length", "4-6", "--explain"]);
-    expect(stderr).toContain("  27.4 bits  2 random lines, each 1 of 13,512\n");
-    expect(stderr).toContain("  -1.6 bits  up to 3 sets of lines can read the same\n");
+    expect(stderr).toMatch(/^ {2}27\.4 bits {2}█+ +2 random lines, each 1 of 13,512$/m);
+    expect(stderr).toMatch(/^ {2}-1\.6 bits +█ +up to 3 sets of lines can read the same$/m);
   });
 
   it("only reads the files it needs", async () => {
@@ -168,7 +170,7 @@ describe("phrase", () => {
 
   it("drops the advice once it's strong enough for anything", async () => {
     const { stderr } = await capture(["--bits", "60"]);
-    expect(stderr).toContain("Spongeworthy (strong)</green> · good for a password manager too\n");
+    expect(stderr).toContain("Spongeworthy (strong)\n\n  Good for a password manager too.\n");
     expect(stderr).not.toContain("use: passtivus words");
   });
 
@@ -190,7 +192,7 @@ describe("phrase", () => {
       const bare = ["--lines", lines, "--digits", "0", "--symbols", "0", "--force"];
       const { stderr } = await capture(bare);
       expect(stderr).toContain("so this is a quote, not a password.");
-      expect(stderr).not.toContain("good for");
+      expect(stderr).not.toMatch(/good for/i);
     }
   });
 
@@ -363,7 +365,7 @@ describe("--mask", () => {
   it("gives nothing else away: no digits, symbols, capitals or number of words", async () => {
     const extras = ["--caps", "9", "--digits", "9", "--symbols", "9", "--place", "random"];
     const { stderr } = await words(["--copy", "--mask", "--words", "9", ...extras]);
-    expect(stderr).toMatch(/\n[a-z]+ yada yada yada [a-z]+\nAnyone/);
+    expect(stderr).toMatch(/\n[a-z]+ yada yada yada [a-z]+\n {2}Anyone/);
   });
 
   it("counts a canon word at the start as one", async () => {
@@ -419,12 +421,13 @@ describe("pools", () => {
   it("lists what there is to pick from, and what each pick is worth", async () => {
     const { code, stdout, stderr } = await capture(["pools"]);
     expect({ code, stderr }).toEqual({ code: EXIT.ok, stderr: "" });
-    expect(stdout).toMatch(/^ {2}script +4,096 +12\.0 bits +the default$/m);
-    expect(stdout).toMatch(/^ {2}canon +512 +9\.0 bits +--canon <n>$/m);
-    expect(stdout).toMatch(/^ {2}5 words +4,504 +12\.1 bits +the default$/m);
-    expect(stdout).toMatch(/^ {2}12 words +4,504 +12\.1 bits +--length 12$/m);
-    expect(stdout).toMatch(/^ {2}famous +256 +8\.0 bits +--famous$/m);
-    expect(stdout).toMatch(/^ {2}Nobody +– +4,503? +12\.1 bits$/m);
+    expect(stdout).toMatch(/^ {2}script +4,096 +12\.0 bits {2}█{12} +the default$/m);
+    expect(stdout).toMatch(/^ {2}canon +512 +9\.0 bits {2}█{9} +--canon <n>$/m);
+    expect(stdout).toMatch(/^ {2}5 words +4,504 +12\.1 bits {2}█{12} +the default$/m);
+    expect(stdout).toMatch(/^ {2}12 words +4,504 +12\.1 bits {2}█{12} +--length 12$/m);
+    expect(stdout).toMatch(/^ {2}famous +256 +8\.0 bits {2}█{8} +--famous$/m);
+    expect(stdout).toMatch(/^ {2}Someone +– +4,506 +12\.1 bits {2}█{18}$/m);
+    expect(stdout).toMatch(/^ {2}Nobody +– +4,503 +12\.1 bits {2}█{17}▌?$/m);
     expect(stdout).toMatch(/^ {2}Kramer +1,\d{3} +10\.5 bits +–$/m);
     expect(stdout).toContain("Passtivus 1.2.3");
   });
@@ -448,9 +451,16 @@ describe("pools", () => {
     expect(stdout).toMatch(/^ {2}Kramer +1,\d{3} +10\.5 bits$/m);
   });
 
-  it("fits in 80 columns", async () => {
-    const { stdout } = await capture(["pools"], piped);
-    for (const line of stdout.split("\n")) expect(line.length).toBeLessThanOrEqual(80);
+  it("fits in 80 columns, and in fewer without the bars", async () => {
+    for (const [overrides, most, draws] of [
+      [piped, 80, false],
+      [{ columns: 80 }, 80, true],
+      [{ columns: 60 }, 60, false],
+    ] as const) {
+      const { stdout } = await capture(["pools"], overrides);
+      for (const line of stdout.split("\n")) expect(line.length).toBeLessThanOrEqual(most);
+      expect(stdout.includes("█")).toBe(draws);
+    }
   });
 });
 
@@ -467,7 +477,7 @@ describe("famous lines", () => {
     for (const argv of [["--force"], ["--place", "random"], ["--bits", "70"]]) {
       const { stderr } = await capture(["--famous", ...argv]);
       expect(stderr).toContain("That's a famous line. Attackers know it too.\n");
-      expect(stderr).not.toContain("good for");
+      expect(stderr).not.toMatch(/good for/i);
       const plain = await capture(["--famous", "--no-tinsel", ...argv]);
       expect(plain.stderr).toContain("Famous lines are in public quote lists");
     }
@@ -496,9 +506,9 @@ describe("check", () => {
   it("says how strong a password looks and what's wrong with it, on stdout", async () => {
     const result = await check("letmein");
     expect(result.code).toBe(EXIT.ok);
-    expect(result.stdout).toMatch(/^About 4 bits · <red>too weak<\/red>\n/);
-    expect(result.stdout).toContain("<cyan>The Airing of Grievances</cyan>\n  - It's a common");
-    expect(result.stdout).toContain("  - It's short.");
+    expect(result.stdout).toMatch(/^\n {2}█░{4}( ░{5}){4} {2}About 4 bits · too weak\n\n/);
+    expect(result.stdout).toContain("  The Airing of Grievances\n\n  ✗ It's a common");
+    expect(result.stdout).toContain("\n  ✗ It's short.");
     expect(result.stdout).toContain("This is an estimate.");
     expect(result.stdout).toContain("For a stronger one, use: passtivus words\n");
     expect(result.stderr).toBe("\n");
@@ -510,7 +520,7 @@ describe("check", () => {
 
   it("recognizes what Passtivus made, at its real strength", async () => {
     const phrase = await check(expectedPhrase().trim());
-    expect(phrase.stdout).toContain("About 22 bits · <yellow>Shrinkage (weak)</yellow>");
+    expect(phrase.stdout).toContain("About 22 bits · Shrinkage (weak)");
     expect(phrase.stdout).toContain("a line from the show");
     const famous = await check(
       expectedPhrase({ pool: pool("famous line", "famous"), force: true }).trim(),
@@ -567,7 +577,9 @@ describe("check", () => {
   });
 
   it("knows George's code", async () => {
-    expect((await check("Bosco")).stdout).toMatch(/^Everyone knows your code is Bosco, George\.\n/);
+    expect((await check("Bosco")).stdout).toMatch(
+      /^\n {2}Everyone knows your code is Bosco, George\.\n\n/,
+    );
     expect((await check("Bosco", ["--no-tinsel"])).stdout).not.toContain("George");
     expect((await check("boscoo")).stdout).not.toContain("George");
   });
@@ -597,10 +609,10 @@ describe("check", () => {
     expect(await capture(["check"], { readPassword })).toMatchObject({
       code: EXIT.error,
       stdout: "",
-      stderr: "passtivus: cancelled. Get out!\n",
+      stderr: "\npasstivus: cancelled. Get out!\n",
     });
     expect((await capture(["check", "--no-tinsel"], { readPassword })).stderr).toBe(
-      "passtivus: cancelled\n",
+      "\npasstivus: cancelled\n",
     );
   });
 });
@@ -630,21 +642,99 @@ describe("rehearse", () => {
     const result = await capture(["rehearse"], host);
     expect(result).toMatchObject({ code: EXIT.ok, stdout: "", copied: [] });
     expect(prompts).toHaveLength(6);
-    expect(prompts[5]).toBe("From memory, 5 of 5: ");
+    expect(prompts[5]).toBe("  ●●●●○  From memory, 5 of 5: ");
     expect(waits).toEqual([5, 15, 30, 60]);
-    expect(result.stderr).toMatch(/That's 5 out of 5\. It's yours now\.\n$/);
+    expect(result.stderr).toMatch(
+      / That's it\.\n\n {2}✓ That's 5 out of 5\. It's yours now\.\n\n$/,
+    );
+  });
+
+  it("counts down on one line, and clears that afterwards", async () => {
+    const { host } = person(...Array<string>(3).fill(SECRET)); // then it's cancelled
+    const lines: string[] = [];
+    const watching: Partial<Host> = {
+      ...host,
+      redraw: (line) => {
+        lines.push(line);
+      },
+      pause: async (ms, tick) => {
+        for (let left = ms / 1000; left > 0; left--) tick?.(left);
+      },
+    };
+    const { stderr } = await capture(["rehearse"], watching);
+    expect(stderr).not.toContain("Think of something else");
+    expect(lines).toHaveLength(5 + 1 + 15 + 1);
+    expect(lines.slice(3, 6)).toEqual([
+      `  ${"█".repeat(12)}${"░".repeat(8)}   2 s · Think of something else. (Enter: right now)`,
+      `  ${"█".repeat(16)}${"░".repeat(4)}   1 s · Think of something else. (Enter: right now)`,
+      "",
+    ]);
+    // It has to fit on the line that it goes back to the start of.
+    for (const line of lines) expect(line.length).toBeLessThan(80);
+
+    const stops = { ...watching, pause: () => Promise.reject(new CancelledError()) };
+    const cancelled = await capture(["rehearse"], {
+      ...person(SECRET, SECRET).host,
+      redraw: stops.redraw,
+      pause: stops.pause,
+    });
+    expect(cancelled.code).toBe(EXIT.error);
+    expect(lines.at(-1)).toBe("");
+  });
+
+  it("shows only the time once the terminal gets too narrow for the rest", async () => {
+    const lines: string[] = [];
+    let columns = 80;
+    const { host } = fakeHost({
+      ...person(SECRET, SECRET).host,
+      redraw: (line) => {
+        lines.push(line);
+      },
+      pause: async (_ms, tick) => {
+        tick?.(5);
+        columns = 40;
+        tick?.(4);
+      },
+    });
+    Object.defineProperty(host, "columns", { get: () => columns });
+    await run(["rehearse"], host);
+    expect(lines).toEqual([expect.stringContaining("Think of something else"), "   4 s", ""]);
+  });
+
+  it("says it once instead where a line can't be redrawn, or tinsel is off", async () => {
+    const redraw = () => {
+      throw new Error("shouldn't redraw");
+    };
+    for (const [argv, overrides] of [
+      [["--no-tinsel"], { redraw }],
+      [[], { redraw, columns: 60 }],
+      [[], {}],
+    ] as const) {
+      const { host } = person(SECRET, SECRET, SECRET);
+      const { stderr } = await capture(["rehearse", ...argv], { ...host, ...overrides });
+      expect(stderr).toMatch(/Next in 5 seconds\. Think of something\s+else\./);
+    }
+  });
+
+  it("has no margin or dots when its results are piped", async () => {
+    const { prompts, host } = person(SECRET, SECRET);
+    await capture(["rehearse"], { ...host, ...piped });
+    expect(prompts.slice(0, 2)).toEqual([
+      "Passphrase to practice (it stays hidden): ",
+      "From memory, 1 of 5: ",
+    ]);
   });
 
   it("allows two misses in a round, and stops at the third", async () => {
     const almost = person(SECRET, "no", "", SECRET, "no", "no", SECRET);
     const cancelled = await capture(["rehearse"], almost.host);
     expect(cancelled.stderr).not.toContain("misses in a row");
-    expect(almost.prompts.at(-1)).toBe("From memory, 3 of 5: ");
+    expect(almost.prompts.at(-1)).toBe("  ●●○○○  From memory, 3 of 5: ");
 
     const stuck = person(SECRET, "no", "", "wetsuit-gnome", SECRET);
     const { code, stderr } = await capture(["rehearse"], stuck.host);
     expect(code).toBe(EXIT.ok);
-    expect(stderr).toMatch(/3 misses in a row\. Have another look at it, then start over\.\n$/);
+    expect(stderr).toMatch(/3 misses in a row\. Have another look at it, then start over\.\n\n$/);
     expect(stuck.prompts).toHaveLength(4);
   });
 
@@ -704,9 +794,11 @@ describe("import and export", () => {
     expect(result).toMatchObject({
       code: EXIT.ok,
       stdout:
-        "Imported 150 words, worth 7.2 bits each.\nTo use them: passtivus words --imported\n" +
-        "Saved in /home/art/settings.json\n",
-      stderr: "<dim>Vandelay Industries, importer/exporter.</dim>\n\n",
+        "\n  Vandelay Industries, importer/exporter.\n\n" +
+        "  ✓ Imported 150 words, worth 7.2 bits each.\n\n" +
+        "  To use them: passtivus words --imported\n\n" +
+        "  Saved in /home/art/settings.json\n\n",
+      stderr: "",
     });
     const own = new WordPool("imported", made);
     const { stdout, stderr } = await type(["words", "--imported", "--explain"]);
@@ -714,7 +806,7 @@ describe("import and export", () => {
     expect(stderr).toContain("10 random imported words, each 1 of 150");
     // Only when asked for.
     expect((await type(["words"])).stdout).toBe(expectedWords());
-    expect((await type(["pools"])).stdout).toMatch(/imported +150 +7\.2 bits +--imported/);
+    expect((await type(["pools"])).stdout).toMatch(/imported +150 +7\.2 bits +█{7} +--imported/);
   });
 
   it("tells check about the list", async () => {
@@ -967,6 +1059,18 @@ describe("--interactive", () => {
     expect(stderr).toBe("");
   });
 
+  it("has the name on top, as large as the terminal allows", async () => {
+    const top = async (overrides: Partial<Host>) =>
+      (await press([], ["q"], overrides)).screens[0]?.split(first)[0];
+    expect(await top({})).toBe("\n   PASSTIVUS   Serenity now, breaches never.\n\n");
+    expect(await top({ rows: 40 })).toMatch(/║[\s\S]*\n\n {2}Serenity now, breaches never\.\n\n$/);
+    expect(await top({ rows: 40, columns: 50 })).toContain("PASSTIVUS");
+    // On Festivus, the pole is enough.
+    const pole = await top({ rows: 40, now: new Date(2026, 11, 23) });
+    expect(pole).toMatch(/\|\|[\s\S]*Happy Festivus!/);
+    expect(pole).not.toMatch(/║|PASSTIVUS/);
+  });
+
   it("says what choosing a favorite costs, and when it's enough", async () => {
     const { screens } = await press([], [...Array<string>(10).fill(" "), "q"]);
     expect(screens[0]).not.toContain("favorite");
@@ -1025,7 +1129,50 @@ describe("--interactive", () => {
   it("works for words, and with the warnings from --force", async () => {
     const { screens } = await press(["words", "-w", "1", "--force"], ["q"]);
     expect(screens[0]).toContain(expectedWords({ words: 1, force: true }));
-    expect(screens[0]).toContain("<yellow>Warning: ");
+    expect(screens[0]).toContain("  Warning: ");
+  });
+
+  it.each([
+    [[], 24],
+    [["--explain"], 24],
+    [["--explain", "--lines", "2", "--length", "4-6"], 24],
+    [["--explain", "--lines", "8", "--famous", "--mask"], 24],
+    [["--explain", "--lines", "8", "--no-tinsel"], 24],
+    [["--explain"], 10],
+  ])("keeps the passphrase on the screen with %j in %i rows", async (argv, rows) => {
+    const columns = 80;
+    const keys = [...Array<string>(10).fill(" "), "c", "q"];
+    for (const now of [new Date(2026, 5, 1), new Date(2026, 11, 23)]) {
+      const { screens } = await press(argv, keys, { rows, columns, now });
+      for (const screen of screens) {
+        expect(rowsOf(screen, { ...fakeHost().host, columns })).toBeLessThanOrEqual(rows);
+        expect(screen).toMatch(/^(someone|nobody|[a-z]+ zz|yada|\*\*\*) /m);
+        expect(screen).toContain("space: another");
+      }
+      expect(screens.at(-1)).toContain("Copied it to the clipboard.");
+    }
+  });
+
+  it("goes by the size that the terminal has now", async () => {
+    for (const argv of [["-i"], ["-i", "--no-tinsel"]]) {
+      let columns = 100;
+      const widths: number[] = [];
+      const { host } = fakeHost({
+        stdout: (text) => {
+          widths.push(Math.max(...text.split("\n").map(({ length }) => length)));
+        },
+        readKey: async () => {
+          if (columns < 100) return "q";
+          columns = 50;
+          return " ";
+        },
+      });
+      Object.defineProperty(host, "columns", { get: () => columns });
+      await run(argv, host);
+      const [before = 0, after = 0] = widths.filter((width) => width > 10);
+      expect(before).toBeGreaterThan(50);
+      expect(after).toBeLessThanOrEqual(50);
+    }
   });
 
   it("is cancelled by Ctrl+C", async () => {
@@ -1055,7 +1202,7 @@ describe("words", () => {
     expect(result.code).toBe(EXIT.ok);
     expect(result.stdout).toBe(expectedWords());
     expect(result.stdout.trim().split("-")).toHaveLength(6);
-    expect(result.stderr).toMatch(/\n72 bits · <green>Spongeworthy \(strong\)<\/green>\n$/);
+    expect(result.stderr).toMatch(/ 72 bits · Spongeworthy \(strong\)\n\n$/);
   });
 
   it("answers to gen as well", async () => {
@@ -1108,6 +1255,127 @@ describe("every mode", () => {
   });
 });
 
+describe("color", () => {
+  const untag = (text: string) =>
+    text.replace(/<\/?(bold|dim|inverse|red|yellow|green|cyan|magenta| )+>/g, "");
+
+  it("tells what's random apart, and says how strong it is", async () => {
+    const { stdout, stderr } = await capture([], { style: marked });
+    expect(stdout).toMatch(
+      /^(<bold>[a-z]+<\/bold> ){5}<bold magenta>\d\d[^\w\s]<\/bold magenta>\n$/,
+    );
+    expect(stderr).toContain("<dim>Serenity now, breaches never.</dim>\n");
+    expect(stderr).toMatch(/ {2}<dim>— \w+, "The \w+" \(S99E0\d\)<\/dim>\n/);
+    expect(stderr).toContain("<bold>22 bits</bold> · <yellow>Shrinkage (weak)</yellow>\n");
+    expect(stderr).toContain("use: <cyan>passtivus words</cyan>\n");
+  });
+
+  it("changes nothing but the looks", async () => {
+    for (const argv of [
+      ["-n", "3"],
+      ["--explain", "--lines", "2", "--length", "4-6"],
+      ["words", "--copy", "--mask"],
+      ["words", "-w", "1"],
+      ["words", "-w", "1", "--force", "--sep", ""],
+      ["pools"],
+      ["check"],
+      ["import", "x"],
+      ["wrods"],
+      ["--help"],
+    ]) {
+      const [plain, painted] = [await capture(argv), await capture(argv, { style: marked })];
+      expect(painted.stdout + painted.stderr).not.toBe(plain.stdout + plain.stderr);
+      expect({ ...painted, stdout: untag(painted.stdout), stderr: untag(painted.stderr) }).toEqual(
+        plain,
+      );
+    }
+  });
+
+  it("points out mistakes", async () => {
+    expect((await capture(["wrods"], { style: marked })).stderr).toMatch(
+      /^<bold red>passtivus:<\/bold red> unknown/,
+    );
+    const { stderr } = await words(["-w", "1"], { style: marked });
+    expect(stderr).toMatch(/^\n {2}<bold red>NO PASSPHRASE FOR YOU! .*<\/bold red>\n\n<bold red>/);
+  });
+
+  it("makes the help easier to scan", async () => {
+    const { stdout } = await capture(["--help"], { style: marked });
+    for (const title of ["Usage", "Phrases", "Phrases and words", "Words", "Strength", "Output"]) {
+      expect(stdout).toContain(`\n<bold cyan>${title}</bold cyan>\n`);
+    }
+    for (const [name, option] of Object.entries(OPTIONS)) {
+      if (
+        ["no-double-dip", "close-talker", "low-talker", "yada", "feats-of-strength"].includes(name)
+      )
+        continue; // in the text of the options that they're aliases for
+      const usage = "short" in option ? `-${option.short}, --${name}` : `--${name}`;
+      expect(stdout).toMatch(new RegExp(`^ +<cyan>${usage}( <[^>]+>)?</cyan> `, "m"));
+    }
+    expect(stdout).toContain("<dim>(default 1)</dim>");
+    // No color runs from one line into the next.
+    for (const line of stdout.split("\n")) {
+      expect(line.match(/<(bold |bold|cyan|dim)+>/g)?.length ?? 0).toBe(
+        line.match(/<\/(bold |bold|cyan|dim)+>/g)?.length ?? 0,
+      );
+    }
+  });
+});
+
+describe("a terminal just wide enough to draw in", () => {
+  /** The narrowest one that has a meter. */
+  const columns = Array.from({ length: 200 }, (_, i) => i + 1).find((width) =>
+    hasRoomToDraw(true, { ...fakeHost().host, columns: width }),
+  ) as number;
+
+  it("fits the countdown on one line", async () => {
+    const lines: string[] = [];
+    const countdown = async (width: number) => {
+      lines.length = 0;
+      await capture(["rehearse"], {
+        columns: width,
+        readPassword: async () => "wetsuit-gnome-iron",
+        redraw: (line) => {
+          lines.push(line);
+        },
+        pause: async (_ms, tick) => tick?.(10),
+      });
+    };
+    await countdown(columns);
+    expect(lines).not.toEqual([]);
+    for (const line of lines) expect(line.length).toBeLessThanOrEqual(columns);
+    await countdown(columns - 1);
+    expect(lines).toEqual([]);
+  });
+
+  it("keeps every bar next to its text", async () => {
+    const { stdout } = await capture(["pools"], { columns });
+    const { stderr } = await capture(["--explain", "--lines", "2", "--length", "4-6"], { columns });
+    const rows = `${stdout}${stderr}`.split("\n").filter((line) => line.includes("█"));
+    expect(rows.length).toBeGreaterThan(20);
+    for (const row of rows) expect(row).toMatch(/\d bits/);
+    expect(stderr).toMatch(/█ +up to 3 sets of lines can read the same$/m);
+  });
+});
+
+describe("a narrow terminal", () => {
+  it("wraps the text and leaves out the bars, but never breaks a passphrase", async () => {
+    for (const argv of [
+      ["--explain", "--lines", "3"],
+      ["words", "-w", "9"],
+      ["check"],
+      ["wrods"],
+    ]) {
+      const { stdout, stderr } = await capture(argv, { columns: 40 });
+      const passphrase = argv[0] === "check" ? "" : stdout;
+      expect(passphrase.split("\n").length).toBeLessThanOrEqual(2);
+      const text = argv[0] === "check" ? stdout : stderr;
+      for (const line of text.split("\n")) expect(line.length).toBeLessThanOrEqual(40);
+      expect(text).not.toMatch(/[█░]/);
+    }
+  });
+});
+
 describe("piped output", () => {
   it("is passphrases and nothing else", async () => {
     expect(await words(["-n", "2"], piped)).toEqual({
@@ -1156,7 +1424,7 @@ describe("a result below the floor", () => {
   it("comes with a warning when forced", async () => {
     const result = await words(["-w", "1", "--force"]);
     expect(result.code).toBe(EXIT.ok);
-    expect(result.stderr).toContain("12 bits · <red>too weak</red>");
+    expect(result.stderr).toContain("12 bits · too weak\n");
     expect(result.stderr).toContain("Warning: below the 20-bit minimum");
   });
 });
@@ -1198,15 +1466,30 @@ describe("--explain", () => {
       "-w 5 --digits 2 --symbols 1 --place random --explain".split(" "),
     );
     expect(stderr).toContain("The Feats of Strength");
-    expect(stderr).toContain("  60.0 bits  5 random words, each 1 of 4,096\n");
-    expect(stderr).toContain("   6.6 bits  2 random digits, each 1 of 10\n");
-    expect(stderr).toContain("   3.3 bits  1 random symbol, 1 of 10\n");
-    expect(stderr).toContain("   7.3 bits  random spots for them\n"); // log2(168) = 7.39
+    // Each bar starts where the one above it ends.
+    expect(stderr).toContain(
+      [
+        "  60.0 bits  ████████████████      5 random words, each 1 of 4,096",
+        "   6.6 bits                  █     2 random digits, each 1 of 10",
+        "   3.3 bits                   █    1 random symbol, 1 of 10",
+        "   7.3 bits                    ██  random spots for them", // log2(168) = 7.39
+      ].join("\n"),
+    );
     expect(stderr).toContain("77 bits · ");
   });
 
   it("has an alias", async () => {
     expect(await words(["--feats-of-strength"])).toEqual(await words(["--explain"]));
+  });
+
+  it("copes with parts that are worth nothing", async () => {
+    const lineFile = (name: string) =>
+      name === "credits" ? CREDITS : [["someone alphabetized the garden gnomes", 0, 0, 1]];
+    const bare = ["--digits", "0", "--symbols", "0", "--force", "--explain"];
+    const { code, stderr } = await capture(bare, { lineFile });
+    expect(code).toBe(EXIT.ok);
+    expect(stderr).toContain("  0 bits · too weak\n");
+    expect(stderr).toMatch(/^ {2}0\.0 bits {2}█ {21}1 random line, 1 of 1$/m);
   });
 
   it("says what picking a favorite costs, rounded up", async () => {
@@ -1234,10 +1517,10 @@ describe("--copy", () => {
 
   it("says when it's cleared, or that it isn't", async () => {
     expect((await capture(["--copy"])).stderr).toContain(
-      "Copied it to the clipboard. It's cleared in 30 seconds, unless you copy something else",
+      "Copied it to the clipboard.\n    It's cleared in 30 seconds, unless you copy something else",
     );
     expect((await capture(["--copy"], { copy: async () => undefined })).stderr).toContain(
-      "Copied it to the clipboard. It stays there until you copy something else.\n",
+      "Copied it to the clipboard.\n    It stays there until you copy something else.\n",
     );
   });
 
@@ -1294,13 +1577,21 @@ describe("tinsel", () => {
     ["words", "-w", "1"],
     ["pools"],
     ["check"],
+    ["rehearse"],
+    ["import", "x"],
+    ["export"],
     ["wrods"],
+    ["--nope"],
+    ["check", "--nope"],
     ["--help"],
   ];
 
+  /** A style, as `tags` shows it, or anything that's drawn. */
+  const DECORATED = /<\/|[█▌░✓✗●○╩]/;
+
   it("shows the banner of the day", async () => {
     const banner = jokes(new Date(2026, 5, 1))[0] as string;
-    expect((await capture([])).stderr).toContain(`<dim>${banner}</dim>\n\n`);
+    expect((await capture([])).stderr).toMatch(new RegExp(`^\n  ${banner}\n\n`));
   });
 
   it("puts up the pole on December 23", async () => {
@@ -1308,27 +1599,40 @@ describe("tinsel", () => {
   });
 
   it.each([new Date(2026, 5, 1), FESTIVUS])(
-    "is gone with --no-tinsel, and color too",
+    "is gone with --no-tinsel, with the color and the graphics",
     async (now) => {
       for (const argv of commands) {
-        const { stdout, stderr } = await capture([...argv, "--no-tinsel"], { now });
+        const { stdout, stderr } = await capture([...argv, "--no-tinsel"], { now, style: marked });
         for (const joke of jokes(now)) expect(stdout + stderr).not.toContain(joke);
-        expect(stdout + stderr).not.toMatch(/<(dim|red|yellow|green|cyan)>/);
+        expect(stdout + stderr).not.toMatch(DECORATED);
       }
     },
   );
 
-  it("is gone when piped, and color too", async () => {
+  it("is gone with a saved setting, unless --defaults leaves that out", async () => {
+    const settingsFile = { path: "x", read: () => '{ "no-tinsel": true }', write: () => {} };
+    for (const argv of [["words"], ["--nope"]]) {
+      const saved = await capture(argv, { settingsFile, style: marked });
+      expect(saved.stdout + saved.stderr).not.toMatch(DECORATED);
+      const { stdout, stderr } = await capture([...argv, "--defaults"], {
+        settingsFile,
+        style: marked,
+      });
+      expect(stdout + stderr).toMatch(DECORATED);
+    }
+  });
+
+  it("is gone when piped, with the color and the graphics", async () => {
     for (const argv of commands) {
-      const { stdout, stderr } = await capture(argv, { ...piped, now: FESTIVUS });
+      const { stdout, stderr } = await capture(argv, { ...piped, now: FESTIVUS, style: marked });
       for (const joke of jokes(FESTIVUS)) expect(stdout + stderr).not.toContain(joke);
-      expect(stdout + stderr).not.toMatch(/<(dim|red|yellow|green|cyan)>/);
+      expect(stdout + stderr).not.toMatch(DECORATED);
     }
   });
 
   it("changes neither the passphrase nor the exit code", async () => {
     // These are text, with no passphrase.
-    const text = ["--help", "check", "pools"];
+    const text = ["--help", "check", "pools", "import"];
     for (const argv of commands.filter(([name = ""]) => !text.includes(name))) {
       const plain = await capture([...argv, "--no-tinsel"], { now: FESTIVUS });
       const festive = await capture(argv, { now: FESTIVUS });
@@ -1341,7 +1645,10 @@ describe("tinsel", () => {
     expect(pole.code).toBe(EXIT.ok);
     expect(pole.stdout).toContain("||");
     expect((await capture(["festivus", "--no-tinsel"])).stdout).toBe(pole.stdout);
-    expect((await capture(["festivus"], piped)).stdout).toBe(pole.stdout);
+    // In a pipe it only loses the margin.
+    expect((await capture(["festivus"], piped)).stdout).toBe(
+      pole.stdout.replace(/^\n|\n$/g, "").replace(/^ {2}/gm, ""),
+    );
   });
 });
 
@@ -1349,7 +1656,7 @@ describe("--help and --version", () => {
   it("prints help on stdout", async () => {
     const result = await capture(["--help"]);
     expect(result).toMatchObject({ code: EXIT.ok, stderr: "" });
-    expect(result.stdout).toMatch(/^What's the deal with passphrases\?\n/);
+    expect(result.stdout).toContain("\n\n  What's the deal with passphrases?\n");
     expect(result.stdout).toContain("Passphrases for the rest of us!");
     expect(await capture(["-h"])).toEqual(result);
   });

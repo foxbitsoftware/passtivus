@@ -9,8 +9,9 @@ import {
   SCRIPT,
   type WordPool,
 } from "@passtivus/core";
-import type { Host } from "./host.ts";
+import type { Host, Style } from "./host.ts";
 import { CHARACTER_LENGTH, lengthsFrom, loadLines, NoLinesError } from "./lines.ts";
+import { fill, hasRoomToDraw, page, TITLE } from "./look.ts";
 import type { Options } from "./options.ts";
 import { tenths } from "./report.ts";
 
@@ -44,9 +45,14 @@ interface Pools {
 }
 
 /** The pools command: how much there is to pick from, and what each pick is worth. */
-export function pools(options: Options, own: WordPool | undefined, host: Host): void {
+export function pools(
+  options: Options,
+  own: WordPool | undefined,
+  tinsel: boolean,
+  host: Host,
+): void {
   const all = findPools(own, host);
-  host.stdout(options.json ? toJson(all, host) : toText(all, host));
+  host.stdout(options.json ? toJson(all, host) : toText(all, tinsel, host));
 }
 
 function findPools(own: WordPool | undefined, host: Host): Pools {
@@ -87,43 +93,72 @@ function countCharacters(lines: readonly Line[]): CharacterPools[] {
     .sort((a, b) => b.lines - a.lines);
 }
 
-function toText({ words, lines, characters, source }: Pools, host: Host): string {
-  const title = (text: string) => host.style("cyan", text);
+function toText({ words, lines, characters, source }: Pools, tinsel: boolean, host: Host): string {
+  const draws = hasRoomToDraw(tinsel, host);
+  const paint = (style: Style, text: string) => host.style(style, text);
+  const title = (text: string) => [host.style(TITLE, text)];
   const rows = (pools: readonly Pool[]) =>
-    pools.map(({ name, option = "the default", size }) => `${row(name, size)}   ${option}`);
+    pools.map(({ name, option, size }) =>
+      [
+        name.padEnd(NAME),
+        cell(size),
+        // One cell for each bit.
+        draws ? `  ${paint("cyan", fill(bitsOf(size)).padEnd(MOST_BITS))}` : "",
+        `  ${option === undefined ? paint("dim", "the default") : option}`,
+      ].join(""),
+    );
 
   const listed = characters.filter((each, i) => i < MOST_CHARACTERS || each.words > 0);
   const more = characters.length - listed.length;
-  const report = [
-    title("Words"),
-    ...rows(words),
-    "",
-    title("Lines"),
-    ...(lines.length > 0
-      ? rows(lines)
-      : ["  None: this copy was built without them. The README says how to add them."]),
-    "",
-    title("Characters, with --character <name>"),
-    `${"favorite words".padStart(36)}${lines.length > 0 ? `lines of ${CHARACTER_LENGTH} words`.padStart(23) : ""}`,
-    ...listed.map((each) => row(each.name, each.words, ...(lines.length > 0 ? [each.lines] : []))),
-    ...(more > 0 ? [`  and ${more} more, with fewer lines`] : []),
-    "",
-    "Each pick is worth that many bits, even if an attacker knows the list it's from.",
-    "",
-    `Passtivus ${host.version}`,
-    ...(source === undefined ? [] : [`Lines from ${shortened(source)}`]),
-  ];
-  return `${report.join("\n")}\n`;
+  const most = Math.max(...characters.map((each) => each.lines), 1);
+  const headings = `${"favorite words".padStart(NAME + CELL)}${
+    lines.length > 0 ? `lines of ${CHARACTER_LENGTH} words`.padStart(CELL) : ""
+  }`;
+  return page(
+    [
+      title("Words"),
+      rows(words),
+      title("Lines"),
+      lines.length > 0
+        ? rows(lines)
+        : ["None: this copy was built without them. The README says how to add them."],
+      title("Characters, with --character <name>"),
+      [
+        paint("dim", headings),
+        ...listed.map((each) => {
+          const share = draws ? fill((each.lines / most) * MOST_LINES) : "";
+          return [
+            each.name.padEnd(NAME),
+            cell(each.words),
+            lines.length > 0 ? cell(each.lines) : "",
+            share && `  ${paint("cyan", share)}`,
+          ]
+            .join("")
+            .trimEnd();
+        }),
+        ...(more > 0 ? [paint("dim", `and ${more} more, with fewer lines`)] : []),
+      ],
+      ["Each pick is worth that many bits, even if an attacker knows the list."],
+      [
+        paint("dim", `Passtivus ${host.version}`),
+        ...(source === undefined ? [] : [paint("dim", `Lines from ${shortened(source)}`)]),
+      ],
+    ],
+    host,
+  );
 }
 
-/** Such as "  canon             512    9.0 bits", with a pair of cells for each size. */
-function row(name: string, ...sizes: readonly number[]): string {
-  const cells = sizes.map((size) =>
-    size === 0
-      ? "–".padStart(9).padEnd(23)
-      : `${size.toLocaleString("en-US").padStart(9)}${bitsOf(size).toFixed(1).padStart(8)} bits `,
-  );
-  return `  ${name.padEnd(12)}${cells.join("")}`.trimEnd();
+/** How many columns the parts of a row take. All of it fits in 80, with a margin. */
+const NAME = 12;
+const CELL = 21;
+const MOST_BITS = 13;
+const MOST_LINES = 18;
+
+/** How many there are, and what a pick is worth, such as "    512    9.0 bits". */
+function cell(size: number): string {
+  if (size === 0) return "–".padStart(8).padEnd(CELL);
+  const bits = `${bitsOf(size).toFixed(1)} bits`;
+  return `${size.toLocaleString("en-US").padStart(8)}${bits.padStart(CELL - 8)}`;
 }
 
 function bitsOf(size: number): number {

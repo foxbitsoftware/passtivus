@@ -1,6 +1,7 @@
 import {
   type Credit,
   DEFAULT_PHRASE_EXTRAS,
+  DEFAULT_PHRASE_SEPARATOR,
   FLOOR_BITS,
   hatch,
   type PhraseRecipe,
@@ -37,6 +38,7 @@ export function phrasePlan(
     belowFloor: recipe.belowFloor,
     bare: recipe.bare,
     together: recipe.together,
+    separator: options.sep ?? DEFAULT_PHRASE_SEPARATOR,
     masked: {
       hide: (passphrase, word) => maskEnds(passphrase, word, false),
       bitsLeft: recipe.strength.bits,
@@ -62,7 +64,7 @@ function guidance(
     character,
     tinsel,
   }: { readonly famous: boolean; readonly character: string | undefined; readonly tinsel: boolean },
-): Pick<Plan, "goodFor" | "notes"> {
+): Pick<Plan, "goodFor" | "notes" | "advice"> {
   const tier = tierFor(strength.bits);
   if (tier === "refused") return { notes: famous ? [famousNote(tinsel)] : [] };
   const enough = tier === "strong" || tier === "very strong";
@@ -72,13 +74,16 @@ function guidance(
       ? famousNote(tinsel)
       : `That's against someone who knows it's ${secret}. Others face more work.`,
   ];
-  if (!enough) notes.push("For a password manager or disk encryption, use: passtivus words");
+  const advice = enough
+    ? undefined
+    : "For a password manager or disk encryption, use: passtivus words";
   // Not even everyday logins, for a famous line or a bare one: those are quotes, and it
   // doesn't take a fan to guess them.
-  if (famous || bare) return { notes };
+  if (famous || bare) return { notes, advice };
   return {
     notes,
-    goodFor: enough ? "good for a password manager too" : "good for everyday logins",
+    advice,
+    goodFor: enough ? "Good for a password manager too." : "Good for everyday logins.",
   };
 }
 

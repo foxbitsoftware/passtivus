@@ -2,7 +2,7 @@ import type { RandomSource } from "@passtivus/core";
 import type { SettingsFile } from "./settings.ts";
 
 /** The few text styles the CLI uses, named as in `util.styleText`. */
-export type Style = "dim" | "red" | "yellow" | "green" | "cyan";
+export type Style = "bold" | "dim" | "inverse" | "red" | "yellow" | "green" | "cyan" | "magenta";
 
 /** Everything the CLI needs from outside, so tests can run it without a process. */
 export interface Host {
@@ -12,6 +12,9 @@ export interface Host {
    * passphrases and nothing else, except warnings, errors and what was asked for.
    */
   readonly interactive: boolean;
+  /** The size of the terminal right now: it can change while a command runs. */
+  readonly columns: number;
+  readonly rows: number;
   readonly now: Date;
   /** Whether someone can type: stdin is a terminal, not a pipe. */
   readonly keyboard: boolean;
@@ -22,7 +25,12 @@ export interface Host {
   /** Everything else: strength, credits, banners, jokes, warnings and errors. */
   stderr(text: string): void;
   /** Styles text for the terminal, or returns it as is where color is off. */
-  style(style: Style, text: string): string;
+  style(style: Style | readonly Style[], text: string): string;
+  /**
+   * Writes a short line on stderr over the one it wrote before, for a countdown. Undefined
+   * where that would leave a trail of them.
+   */
+  readonly redraw: ((line: string) => void) | undefined;
   /**
    * Puts text on the clipboard, or throws a `ClipboardError`. Returns after how many seconds
    * it will be cleared, or undefined if it stays.
@@ -44,8 +52,11 @@ export interface Host {
   readPassword(prompt: string): Promise<string>;
   /** Waits for a single key, without showing it. Throws a `CancelledError` on Ctrl+C. */
   readKey(): Promise<string>;
-  /** Waits, unless the person presses Enter. What they type meanwhile isn't shown. */
-  pause(ms: number): Promise<void>;
+  /**
+   * Waits, unless the person presses Enter. What they type meanwhile isn't shown. Calls `tick`
+   * every second, with how many are left.
+   */
+  pause(ms: number, tick?: (left: number) => void): Promise<void>;
   /** Runs something on a screen of its own, which leaves nothing behind. */
   fullScreen<T>(body: () => Promise<T>): Promise<T>;
 }

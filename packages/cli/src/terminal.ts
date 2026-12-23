@@ -1,4 +1,5 @@
 /** What only a real terminal can do: single keys, waiting quietly, and a screen of its own. */
+import type { Host } from "./host.ts";
 import { CancelledError } from "./password.ts";
 
 type Keyboard = NodeJS.ReadableStream & {
@@ -20,12 +21,20 @@ export async function readKey(input: Keyboard): Promise<string> {
   return quietly(input, async () => (await nextKey(input)) ?? CTRL_D);
 }
 
-/** Waits this long, or until Enter. Other keys do nothing, and don't show up either. */
-export async function pause(ms: number, input: Keyboard): Promise<void> {
+/**
+ * Waits this long, or until Enter. Other keys do nothing, and don't show up either. Calls
+ * `tick` at every whole second, with how many are left.
+ */
+export async function pause(
+  ms: number,
+  input: Keyboard,
+  tick?: (left: number) => void,
+): Promise<void> {
   const end = performance.now() + ms;
   await quietly(input, async () => {
     for (let left = ms; left > 0; left = end - performance.now()) {
-      if ((await nextKey(input, left)) === ENTER) return;
+      tick?.(Math.ceil(left / 1000));
+      if ((await nextKey(input, tick ? left % 1000 || 1000 : left)) === ENTER) return;
     }
   });
 }
@@ -79,6 +88,17 @@ const OPEN = "\x1b[?1049h";
 const CLOSE = "\x1b[?1049l";
 /** Goes to the top, then clears everything below. */
 export const CLEAR = "\x1b[H\x1b[J";
+
+/** Goes back to the start of the line, and clears it. */
+const REWRITE = "\r\x1b[K";
+
+/** `Host.redraw` for real, or undefined if this isn't a terminal that can do it. */
+export function redrawOn(
+  output: NodeJS.WritableStream & { readonly isTTY?: boolean },
+  term: string | undefined,
+): Host["redraw"] {
+  return output.isTTY && term !== "dumb" ? (line) => output.write(REWRITE + line) : undefined;
+}
 
 /**
  * Runs something on a screen of its own. When it's done, however it ends, everything that was

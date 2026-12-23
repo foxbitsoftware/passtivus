@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { hatch, RefusedError, SettingsError, type WordPool } from "@passtivus/core";
 import type { Host } from "./host.ts";
 import { NoLinesError } from "./lines.ts";
+import { done, page, type Section, withCommand } from "./look.ts";
 import type { Mode, Options } from "./options.ts";
 import { phrasePlan } from "./phrase.ts";
 import {
@@ -25,23 +26,31 @@ export function importCommand(path: string, tinsel: boolean, host: Host): void {
   const { settings, report } = isSettings ? importSettings(text, host) : importWords(text, host);
   tryOut(settings, host);
   host.settingsFile.write(settingsText(settings));
-  joke(tinsel, host);
-  host.stdout(`${[...report, `Saved in ${host.settingsFile.path}`].join("\n")}\n`);
+  const [[first = "", ...others] = [], ...rest] = report;
+  const sections = [
+    joke(tinsel, host),
+    [`${done(tinsel, host)}${first}`, ...others.map((line) => (tinsel ? `  ${line}` : line))],
+    ...rest,
+    [host.style("dim", `Saved in ${host.settingsFile.path}`)],
+  ];
+  host.stdout(page(sections, host));
 }
 
 /** The export command: prints the settings, for `import` on another computer. */
 export function exportCommand(saved: Settings, tinsel: boolean, host: Host): void {
-  joke(tinsel, host);
+  const say = (section: Section) => {
+    if (host.interactive && section.length > 0) host.stderr(page([section], host));
+  };
+  say(joke(tinsel, host));
+  // No margin here: it's the file itself, for whoever copies it from the screen.
   host.stdout(settingsText(saved));
-  if (host.interactive && Object.keys(saved).length === 0) {
-    host.stderr("That's empty, because nothing has been imported yet.\n");
+  if (Object.keys(saved).length === 0) {
+    say(["That's empty, because nothing has been imported yet."]);
   }
 }
 
-function joke(tinsel: boolean, host: Host): void {
-  for (const line of hatch({ type: "import-export" }, { tinsel })) {
-    host.stderr(`${host.style("dim", line)}\n\n`);
-  }
+function joke(tinsel: boolean, host: Host): Section {
+  return hatch({ type: "import-export" }, { tinsel }).map((line) => host.style("dim", line));
 }
 
 /** `Host.readFile` for real. */
@@ -66,7 +75,8 @@ function decode(bytes: Buffer): string {
 
 interface Imported {
   readonly settings: Settings;
-  readonly report: readonly string[];
+  /** The first line says what worked. */
+  readonly report: readonly Section[];
 }
 
 function importSettings(text: string, host: Host): Imported {
@@ -79,7 +89,7 @@ function importSettings(text: string, host: Host): Imported {
     ...(list ? [`a list of ${count(list.size)} words`] : []),
   ];
   if (parts.length === 0) {
-    const report = ["Those settings are empty, so everything is back to how it was at first."];
+    const report = [["Those settings are empty, so everything is back to how it was at first."]];
     return { settings, report };
   }
   const kept = list ? undefined : savedList(host);
@@ -89,8 +99,8 @@ function importSettings(text: string, host: Host): Imported {
   return {
     settings: kept ? { ...settings, "word-list": kept } : settings,
     report: [
-      `Imported ${parts.join(", ")}. That replaces ${before}.`,
-      "Options that you type still win, and --defaults leaves the settings out.",
+      [`Imported ${parts.join(", ")}.`, `That replaces ${before}.`],
+      ["Options that you type still win, and --defaults leaves the settings out."],
     ],
   };
 }
@@ -120,9 +130,11 @@ function importWords(text: string, host: Host): Imported {
   return {
     settings: { ...loadSettings(host), "word-list": list },
     report: [
-      `Imported ${count(list.size)} words, worth ${Math.log2(list.size).toFixed(1)} bits each.`,
-      ...(left.length > 0 ? [`Left out: ${left.join(", ")}.`] : []),
-      "To use them: passtivus words --imported",
+      [
+        `Imported ${count(list.size)} words, worth ${Math.log2(list.size).toFixed(1)} bits each.`,
+        ...(left.length > 0 ? [`Left out: ${left.join(", ")}.`] : []),
+      ],
+      [withCommand("To use them: passtivus words --imported", host)],
     ],
   };
 }

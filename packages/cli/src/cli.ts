@@ -7,6 +7,7 @@ import type { Host } from "./host.ts";
 import { exportCommand, importCommand } from "./import.ts";
 import { interactive } from "./interactive.ts";
 import { NoLinesError } from "./lines.ts";
+import { page, poster, withCommand, wrap } from "./look.ts";
 import {
   type Command,
   checkOptionsFor,
@@ -66,25 +67,27 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
   try {
     ({ values: options, positionals } = parseOptions(argv));
   } catch (error) {
+    // Nothing got parsed, so this goes by what was typed.
+    const typed = {
+      "no-tinsel": argv.includes("--no-tinsel"),
+      defaults: argv.includes("--defaults"),
+    };
+    const { host } = dress(typed, outside);
     const asking = argv.find((arg) => ASKS.has(COMMANDS.get(arg)));
-    if (asking !== undefined) return passwordTyped(asking, outside);
+    if (asking !== undefined) return passwordTyped(asking, host);
     // Node's advice after an unknown option is about arguments we don't take. Some of
     // its other messages end in a period already.
     const [message = ""] = (error as Error).message.split(/\. To specify a positional|\.$/);
-    return fail(`${message}. Try --help.`, outside);
+    return fail(`${message}. Try --help.`, host);
   }
 
-  // Tinsel is for people: piped output never has any (PLAN.md §10).
-  const saved = savedSettings(options, outside);
-  const plain = options["no-tinsel"] || (!(saved instanceof Error) && saved["no-tinsel"]);
-  const tinsel = outside.interactive && !plain;
-  const host: Host = tinsel ? outside : { ...outside, style: (_style, text) => text };
+  const { saved, tinsel, host } = dress(options, outside);
   if (options.version) {
     host.stdout(`${host.version}\n`);
     return EXIT.ok;
   }
   if (options.help) {
-    host.stdout(helpText(tinsel));
+    host.stdout(helpText(tinsel, host));
     return EXIT.ok;
   }
 
@@ -137,17 +140,22 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
         await check(options, own, tinsel, host);
         break;
       case "rehearse":
-        await rehearseCommand(host);
+        await rehearseCommand(tinsel, host);
         break;
       case "pools":
-        pools(options, own, host);
+        pools(options, own, tinsel, host);
         break;
       case "export":
         exportCommand(saved, tinsel, host);
         break;
       case "festivus":
         // Asked for by name, so it shows even with --no-tinsel. The pole has none anyway.
-        host.stdout(`${hatch({ type: "festivus" }, { tinsel: true }).join("\n")}\n`);
+        host.stdout(
+          page(
+            hatch({ type: "festivus" }, { tinsel: true }).map((pole) => poster(pole, host)),
+            host,
+          ),
+        );
         break;
     }
     return EXIT.ok;
@@ -165,6 +173,29 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
     blameSettings(blamed, host);
     return code;
   }
+}
+
+/** Tinsel is for people: piped output never has any (PLAN.md §10). Without it, nothing has color. */
+function dress(options: Options, outside: Host) {
+  const saved = savedSettings(options, outside);
+  const plain = options["no-tinsel"] || (!(saved instanceof Error) && saved["no-tinsel"]);
+  const tinsel = outside.interactive && !plain;
+  return { saved, tinsel, host: tinsel ? outside : undecorated(outside) };
+}
+
+function undecorated(outside: Host): Host {
+  return {
+    ...outside,
+    // Not copied, because the size can change.
+    get columns() {
+      return outside.columns;
+    },
+    get rows() {
+      return outside.rows;
+    },
+    style: (_style, text) => text,
+    redraw: undefined,
+  };
 }
 
 /** Broken settings shouldn't get in the way of --help, or of importing better ones. */
@@ -197,8 +228,13 @@ function blameSettings(blamed: readonly string[], host: Host): void {
 }
 
 function fail(message: string, host: Host): ExitCode {
-  host.stderr(`passtivus: ${message}\n`);
+  host.stderr(`${complaint(message, host)}\n`);
   return EXIT.error;
+}
+
+function complaint(message: string, host: Host): string {
+  const line = `${host.style(["bold", "red"], "passtivus:")} ${withCommand(message, host)}`;
+  return host.interactive ? wrap(line, host.columns).join("\n") : line;
 }
 
 /** What follows `check` or `rehearse` is probably the password, so this never repeats any of it. */
@@ -211,11 +247,15 @@ function passwordTyped(command: string, host: Host): ExitCode {
 }
 
 function refuse(error: RefusedError, command: Command, tinsel: boolean, host: Host): ExitCode {
-  for (const line of hatch({ type: "refused" }, { tinsel })) {
-    host.stderr(`${host.style("red", line)}\n`);
-  }
+  const joke = hatch({ type: "refused" }, { tinsel }).map((line) =>
+    host.style(["bold", "red"], line),
+  );
   const instead = INSTEAD[error.reason] ?? STRONGER[command];
-  host.stderr(`passtivus: ${error.message}. Use ${instead}, or --force to get it anyway.\n`);
+  if (joke.length > 0) host.stderr(page([joke], host));
+  host.stderr(
+    `${complaint(`${error.message}. Use ${instead}, or --force to get it anyway.`, host)}\n`,
+  );
+  if (joke.length > 0) host.stderr("\n");
   return EXIT.refused;
 }
 

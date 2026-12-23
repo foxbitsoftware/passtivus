@@ -19,6 +19,26 @@ export function fakeLineFile(name: string): CreditsFile | LineFile {
   return numberedLines(count, words).map((text, i) => [text, i % 2, i % 3, 1]);
 }
 
+const [START, END] = ["\x1b]", "\x07"];
+
+/**
+ * Marks styles with escape sequences that take no room, like the real ones. Only for tests about
+ * color: with marks inside it, a test that something isn't on the screen would never find it.
+ */
+export const marked: Host["style"] = (style, text) => {
+  const name = [style].flat().join(";");
+  return `${START}${name}${END}${text}${START};/${name}${END}`;
+};
+
+/** Makes the marks readable, such as "<bold red>no</bold red>". */
+export function tags(text: string): string {
+  const [first = "", ...marks] = text.split(START);
+  return marks.reduce((shown, mark) => {
+    const [name = "", rest = ""] = mark.split(END);
+    return `${shown}<${name.replace(/^;/, "").replaceAll(";", " ")}>${rest}`;
+  }, first);
+}
+
 /** A host for tests: predictable, and it records everything the CLI does. */
 export function fakeHost(overrides: Partial<Host> = {}) {
   const seen = {
@@ -31,15 +51,18 @@ export function fakeHost(overrides: Partial<Host> = {}) {
     version: "1.2.3",
     interactive: true,
     keyboard: true,
+    columns: 200, // so that nothing wraps, except where that's the point
+    rows: 24,
     now: new Date(2026, 5, 1),
     random: seeded(7),
     stdout: (text) => {
-      seen.stdout += text;
+      seen.stdout += tags(text);
     },
     stderr: (text) => {
-      seen.stderr += text;
+      seen.stderr += tags(text);
     },
-    style: (style, text) => `<${style}>${text}</${style}>`,
+    style: (_style, text) => text,
+    redraw: undefined,
     copy: async (text) => {
       seen.copied.push(text);
       return 30;

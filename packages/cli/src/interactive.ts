@@ -1,14 +1,25 @@
 import { hatch, SettingsError } from "@passtivus/core";
 import { ClipboardError } from "./clipboard.ts";
 import {
-  copiedLine,
+  copiedLines,
   creditLines,
   type Made,
-  maskedLines,
+  maskedText,
   type Plan,
   warnings,
 } from "./generate.ts";
 import type { Host } from "./host.ts";
+import {
+  badge,
+  hasRoomToDraw,
+  keyHints,
+  layOut,
+  paintPassphrase,
+  poster,
+  rowsOf,
+  type Section,
+  wordmark,
+} from "./look.ts";
 import type { Options } from "./options.ts";
 import { CancelledError } from "./password.ts";
 import { rehearse } from "./rehearse.ts";
@@ -35,9 +46,14 @@ export async function interactive(
   }
   const kept = await host.fullScreen(() => choose(plan, options, tinsel, host));
   if (kept === undefined) return;
-  host.stdout(`${kept.made.passphrase}\n`);
+  host.stderr("\n");
+  host.stdout(`${paintPassphrase(kept.made.passphrase, plan.separator, host)}\n`);
   host.stderr(
-    `${creditLines(plan, kept.made, tinsel, host)}\n${about(plan, options, kept, tinsel, host)}`,
+    [
+      layOut([creditLines(plan, kept.made, tinsel, host)], host),
+      layOut(about(plan, options, kept, tinsel, host), host),
+      "",
+    ].join("\n"),
   );
 }
 
@@ -57,27 +73,31 @@ async function choose(
   let choice: Choice = { made: plan.make(host.random), seen: 1 };
   let hidden = options.mask === true;
   /** What the last key did, if that doesn't show by itself. */
-  let news = "";
-  const banner = hatch({ type: "start", now: host.now }, { tinsel }).map(
-    (line) => `${host.style("dim", line)}\n\n`,
-  );
+  let news: Section = [];
 
   while (true) {
     const { made } = choice;
-    const keys = `space: another · enter: keep · c: copy · m: ${hidden ? "show" : "mask"} · r: rehearse · q: quit`;
-    host.stdout(
-      [
-        CLEAR,
-        ...banner,
-        hidden
-          ? `${maskedLines(plan, [made], tinsel).join("\n")}\n`
-          : `${made.passphrase}\n${creditLines(plan, made, tinsel, host)}`,
-        `\n${about(plan, options, choice, tinsel, host)}`,
-        news === "" ? "" : `\n${news}\n`,
-        `\n${host.style("dim", keys)}\n`,
-      ].join(""),
+    const keys = [
+      ["space", "another"],
+      ["enter", "keep"],
+      ["c", "copy"],
+      ["m", hidden ? "show" : "mask"],
+      ["r", "rehearse"],
+      ["q", "quit"],
+    ] as const;
+    const shown = hidden
+      ? maskedText(plan, [made], tinsel, host)
+      : `${paintPassphrase(made.passphrase, plan.separator, host)}\n`;
+    const credits = hidden ? [] : creditLines(plan, made, tinsel, host);
+    const details = about(plan, options, choice, tinsel, host);
+    const hints = keyHints(keys, host);
+    const body = `${shown}${layOut([credits], host)}\n${layOut([...details, news, [hints]], host)}`;
+    const fitting = [`\n${headerFor(tinsel, host)}${body}`, body].find(
+      (text) => rowsOf(text, host) <= host.rows,
     );
-    news = "";
+    const lines = [...credits, ...details.flat()];
+    host.stdout(CLEAR + (fitting ?? squeeze(shown, lines, [...news, hints], host)));
+    news = [];
     switch ((await host.readKey()).toLowerCase()) {
       case " ":
         choice = { made: plan.make(host.random), seen: choice.seen + 1 };
@@ -85,7 +105,7 @@ async function choose(
       case ENTER:
         if (!hidden) return choice;
         // Keeping it prints it, for whoever is watching to read.
-        news = "Keeping it would show it. Press c to copy it instead, or m to show it first.";
+        news = ["Keeping it would show it. Press c to copy it instead, or m to show it first."];
         break;
       case "c":
         news = await copy(made, tinsel, host);
@@ -96,13 +116,42 @@ async function choose(
         break;
       case "r":
         host.stdout(CLEAR);
-        news = await practice(made, host);
+        news = await practice(made, tinsel, host);
         break;
       case "q":
       case "\x1b": // Escape
         return undefined;
     }
   }
+}
+
+/**
+ * For when it doesn't all fit: no blank lines, and only as many of `lines` as there's room for.
+ * Otherwise the passphrase would scroll off the top, and this screen can't scroll back.
+ */
+function squeeze(shown: string, lines: Section, last: Section, host: Host): string {
+  const end = layOut([last], host);
+  const room = Math.max(host.rows - rowsOf(shown + end, host), 0);
+  const kept = layOut([lines], host)
+    .split(/(?<=\n)/)
+    .slice(0, room);
+  return shown + kept.join("") + end;
+}
+
+/** Below this many rows, the wordmark would leave too little room for the rest. */
+const TALL = 32;
+
+function headerFor(tinsel: boolean, host: Host): string {
+  const [banner] = hatch({ type: "start", now: host.now }, { tinsel });
+  if (banner === undefined) return "";
+  const lines = poster(banner, host);
+  const header =
+    lines.length > 1 // On Festivus, the pole stands by itself.
+      ? [lines]
+      : host.rows < TALL || !hasRoomToDraw(tinsel, host)
+        ? [[`${badge(host)}  ${lines[0]}`]]
+        : [wordmark(host), lines];
+  return `${layOut(header, host)}\n`;
 }
 
 /** What goes for every one of them, and what choosing between them costs. */
@@ -112,30 +161,30 @@ function about(
   { seen }: Choice,
   tinsel: boolean,
   host: Host,
-): string {
+): Section[] {
   const cost = seen > 1 ? [favoriteLine(seen)] : [];
-  const lines = [...cost, ...hatch({ type: "rerolled", times: seen - 1 }, { tinsel })];
   return [
-    describePlan(plan, options, { tinsel, count: 1 }, host),
-    ...[...lines, ...warnings(plan, host)].map((line) => `${line}\n`),
-  ].join("");
+    ...describePlan(plan, options, { tinsel, count: 1 }, host),
+    [...cost, ...hatch({ type: "rerolled", times: seen - 1 }, { tinsel })],
+    warnings(plan, host),
+  ];
 }
 
-async function copy({ passphrase }: Made, tinsel: boolean, host: Host): Promise<string> {
+async function copy({ passphrase }: Made, tinsel: boolean, host: Host): Promise<Section> {
   try {
-    return copiedLine(1, await host.copy(passphrase), tinsel);
+    return copiedLines(1, await host.copy(passphrase), tinsel, host);
   } catch (error) {
-    if (error instanceof ClipboardError) return host.style("red", error.message);
+    if (error instanceof ClipboardError) return [host.style("red", error.message)];
     throw error;
   }
 }
 
-async function practice({ passphrase }: Made, host: Host): Promise<string> {
+async function practice({ passphrase }: Made, tinsel: boolean, host: Host): Promise<Section> {
   try {
-    return await rehearse(passphrase, host);
+    return [await rehearse(passphrase, tinsel, host)];
   } catch (error) {
     // Ctrl+C there only ends the practice.
-    if (error instanceof CancelledError) return "";
+    if (error instanceof CancelledError) return [];
     throw error;
   }
 }
