@@ -229,7 +229,8 @@ Tiers are based on the targeted number. The number is always shown next to the t
 | `--lines 2 --place random` | 43 bits | about 23 bits |
 | `big-salad` | 72 bits | about 52 bits |
 
-- That's why it's off unless asked for, and why a generated result says what's left.
+- That's why it's off unless asked for, and why every result says what the lookup cost, unless it has leaked: then nobody should use it anyway. `--json` always has what's left as `bitsAfterLookup`.
+- In interactive mode, what a lookup found stays next to that passphrase, and is printed again if it's kept. If the lookup failed or was cancelled, the 5 characters may have been sent all the same, so it says that.
 - It's also why the request doesn't say that it comes from Passtivus: that would tell them what to try. The API doesn't require it to, and only recommends it.
 - It helps most with passwords that people bring to `airing`. Something generated with random digits and a symbol is very unlikely to have leaked.
 
@@ -237,7 +238,8 @@ Tiers are based on the targeted number. The number is always shown next to the t
 - **It flags, and never rerolls** (Rule 3). The strength shown for a generated result stays the recipe's.
 - **A leaked password is worth 31 bits at most** in `airing`, however random it looks: the list has about 2.04 billion entries (2^30.9; measured in December 2026 from 8 of its 2^20 parts), and attackers go through all of it.
 - **"Not in it" is no praise.** The report says that it doesn't make a password strong.
-- **If the lookup fails, so does the command** (exit code 1), before it prints anything. An answer in any other format counts as a failure, such as the sign-in page of a hotel's Wi-Fi. Otherwise it could pass for "not found".
+- **If the lookup fails, so does the command** (exit code 1), before it prints anything. An answer in any other format counts as a failure, such as the sign-in page of a hotel's Wi-Fi. Otherwise it could pass for "not found". For the same reason, `airing` refuses a piped password that isn't in UTF-8: it would look up some other text.
+- **While it waits, it says so.** Keys do nothing meanwhile in interactive mode and `airing`, so a password that's typed again doesn't show up on the screen. Ctrl+C calls it off. When one of several lookups fails, the others are stopped.
 
 ### `check` is an estimate, not a measurement
 
@@ -521,7 +523,7 @@ An option that belongs to another command is an error, not ignored: `passtivus -
 - Space gets another, Enter keeps this one (it's printed as usual), `c` copies, `m` masks, `r` rehearses and `q` quits.
 - It says what choosing a favorite costs: up to log₂ of how many you've seen.
 - While it's masked, Enter doesn't print it: whoever is watching would see it.
-- With `--out-there`, `o` looks this one up. It doesn't look up every one that comes by, because each lookup gives a little away (§5).
+- With `--out-there`, `o` looks this one up. It doesn't look up every one that comes by, because each lookup gives a little away (§5). Ctrl+C there only ends the lookup.
 
 **`understudy`** helps you memorize a passphrase:
 - It asks you to type the phrase from memory five times, with hidden input, and with waits of 5, 15, 30 and 60 s in between (Enter skips one).
@@ -678,7 +680,7 @@ The first release is words mode, so it doesn't wait on phrases.
 | **4 · Phrase mode** | `phrase`/`regift`, `--lines`, `--length`, extras, credit lines, "good for" guidance, `check`; phrase becomes the default | Default phrases read naturally ✓ and show the guaranteed number ✓; code review's fixes applied ✓; merged (PR #6) ✓. |
 | **5 · Depth & fun** | Character mode, `rehearse`, remaining eggs, interactive mode (space rerolls, `c` copies, `q` quits), clipboard auto-clear, `pools`, `import`/`export` | CLI 1.0: built ✓; code review's fixes applied ✓; merged (PR #7) ✓. |
 | **5.5 · CLI styling** | Room between the parts of the output, color with a meaning, and terminal graphics: a strength meter, bars, a wordmark, key hints, a live countdown (§9) | Every command is easy to scan on light and dark terminals; piped passphrases, settings and errors don't change by a byte; no new dependencies. Built ✓; code review's fixes applied ✓; merged (PR #8) ✓. |
-| **5.6 · Show names and breach check** | The show's names come first in the help, messages and saved settings, and the plain ones still work (§9); `--out-there` looks passwords up in known breaches (§5) | Everything that worked before still does ✓; nothing goes online without `--out-there` ✓; checked against the real API ✓. Built ✓; awaiting code review. |
+| **5.6 · Show names and breach check** | The show's names come first in the help, messages and saved settings, and the plain ones still work (§9); `--out-there` looks passwords up in known breaches (§5) | Everything that worked before still does ✓; nothing goes online without `--out-there` ✓; checked against the real API ✓. Built ✓; code review's fixes applied ✓; awaiting merge (PR #9). |
 | **6 · Go public + web** | Going-public checklist, npm publish, static client-side web app on `core`, CSP, offline PWA | Public CLI and site with the same guarantees |
 
 ### Backlog

@@ -130,7 +130,7 @@ That replaces the options you saved before, but your word list stays. What you t
 
 `passtivus airing --out-there` also looks the password up in [Have I Been Pwned](https://haveibeenpwned.com/Passwords)'s list of two billion leaked ones. With `passtivus` and `passtivus big-salad` it looks up what they made, and with `--interactive` you press `o` for that.
 
-Only the first 5 characters of the password's SHA-1 hash are sent, never the password. They still give something away: whoever sees them can rule out all but one in a million guesses, which is 20 bits. A default phrase has 22, so that leaves about 2 against anyone with access to the service's logs. So it makes the most sense for passwords you already have, and for strong ones such as those from `passtivus big-salad`. What Passtivus makes is very unlikely to have leaked.
+Only the first 5 characters of the password's SHA-1 hash are sent, never the password. They still give something away: whoever sees them can rule out all but one in a million guesses, which is 20 bits. A default phrase has 22, so that leaves about 2 against anyone with access to the service's logs. So it makes the most sense for passwords you already have, and for strong ones such as those from `passtivus big-salad`. What Passtivus makes is very unlikely to have leaked. Unless it has, the result says what the lookup gave away; with `--json`, `bitsAfterLookup` is the strength that's left.
 
 Nothing else in Passtivus goes online.
 
