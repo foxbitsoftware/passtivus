@@ -31,7 +31,7 @@ It starts as a CLI and grows into a web app. Both use the same core library. The
 | Famous lines in git | As pointers into the transcripts, not as text, so the repository holds no dialogue (§7) |
 | Words default | ≥ 70 bits: 6 words from the script wordlist, which is exactly 72. `--canon <n>` takes some from the canon list. |
 | Transcript source | **The Seinfeld Chronicles** (§7), downloaded and measured; see [docs/corpus-spike.md](docs/corpus-spike.md) |
-| Copyright | The public version ships no lines, except for one as the README's example. Each person fetches them once, with `passtivus library-card`, and they're built on their own computer (§11). |
+| Copyright | The public version ships no lines, except for one as the README's example and the short catchphrases in the easter eggs (§10). Each person fetches them once, with `passtivus library-card`, and they're built on their own computer (§11). |
 | Repo | Private and public-ready. Commits use the GitHub no-reply address (already set for this repo). |
 | License | MIT |
 | README | Told by "a man with a catalog", in the style of the show's Peterman; security in plain words (§11) |
@@ -666,7 +666,7 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
     - an author or committer email of the owner's that isn't a GitHub no-reply address (masked in the output). Only the owner can push to this repository, so the hook wants one under any name in a clone that pushes here, and CI in a PR from a branch here. In the rest of the history the owner is known by name, because anything else that tells them apart would give the address away. Contributors push to a fork, and decide for themselves.
   - The corpus spike refuses to write line pools inside the repository.
   - gitleaks scans for secrets in CI (whole history) and in the pre-commit hook when gitleaks is installed locally.
-  - Each package's `files` allowlist ships only `dist/`, and every package is marked `"private": true` so nothing can be published by accident.
+  - Each package's `files` allowlist ships only `dist/`, and until the launch every package was marked `"private": true`, so that nothing could be published by accident.
   - The hooks need `npm run setup:hooks` once per clone, because install scripts are off. It won't replace an existing `core.hooksPath` without `--force`.
   - `npm run package` cleans before packing, so stale build output never ships.
 
@@ -675,7 +675,7 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
 - **Don't pass on tarballs from before `library-card`.** Core's has the lines in it. Git ignores `*.tgz`.
 - `npm run check:package` tests this install in CI.
 - GitHub Actions has a monthly minutes quota on private repos; that's plenty for a project this size.
-- **One npm name is still open: `passtivus`, the CLI itself.** `npm update --global` looks installed packages up by name, so whoever publishes `passtivus` first could replace the installed CLI. The organization doesn't cover a name without a scope; only publishing claims it. The README and the manual warn about this until then, and a test makes sure that they do for as long as the package is private.
+- **One npm name is still open: `passtivus`, the CLI itself.** `npm update --global` looks installed packages up by name, so whoever publishes `passtivus` first could replace the installed CLI. The organization doesn't cover a name without a scope; only publishing claims it. The README and the manual warned about this for as long as the package was private. The launch PR takes that out, so publish soon after merging it.
 
 ### Going public (Phase 6)
 
@@ -699,7 +699,19 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
 - GitHub's two email settings (above), and two-factor login on npm.
 
 **4. Launch, in this order**
-1. Remove `"private": true`, and "Not on npm yet" from the README and the manual: a test wants both or neither. Publish `1.0.0-rc.1` by hand, `core` first, then `estimate`, then the CLI. That claims the names, and npm's trusted publishing needs packages that exist. npm only allows a free withdrawal for 72 hours.
+1. Publish `1.0.0-rc.1` by hand. That claims the names, and npm's trusted publishing needs packages that exist. npm only allows a free withdrawal for 72 hours.
+   - Ready ✓: the launch PR removes `"private": true`, and "Not on npm yet" from the README and the manual. A test wants both or neither.
+   - From an up-to-date `main`, in this order, so that nobody can install the command before what it needs:
+     ```bash
+     npm login
+     npm ci
+     npm run package
+     npm publish ./passtivus-core-1.0.0-rc.1.tgz --access public --tag next
+     npm publish ./passtivus-estimate-1.0.0-rc.1.tgz --access public --tag next
+     npm publish ./passtivus-1.0.0-rc.1.tgz --access public --tag next
+     ```
+   - Never publish a tarball from before `library-card`: those have the lines in them.
+   - Until step 2, the README's picture and links don't work on npm, because they lead to this repository.
 2. Make the repo public. Its history, PRs and CI logs become public with it. (Checked on December 23, 2026: no transcripts, pools or personal emails in any version.)
 3. Turn on branch rules for `main`, secret scanning with push protection, Dependabot alerts, private vulnerability reporting (`SECURITY.md` points to it), pinned actions only, and approval for workflow runs from outside contributors.
 4. Create the environment `npm` on GitHub: the owner has to approve, and only tags like `v*` can use it. **Do this before the first tag.** GitHub makes an environment that's missing by itself, without any protection.
@@ -734,7 +746,7 @@ The first release is words mode, so it doesn't wait on phrases.
 | **5 · Depth & fun** | Character mode, `rehearse`, remaining eggs, interactive mode (space rerolls, `c` copies, `q` quits), clipboard auto-clear, `pools`, `import`/`export` | CLI 1.0: built ✓; code review's fixes applied ✓; merged (PR #7) ✓. |
 | **5.5 · CLI styling** | Room between the parts of the output, color with a meaning, and terminal graphics: a strength meter, bars, a wordmark, key hints, a live countdown (§9) | Every command is easy to scan on light and dark terminals; piped passphrases, settings and errors don't change by a byte; no new dependencies. Built ✓; code review's fixes applied ✓; merged (PR #8) ✓. |
 | **5.6 · Show names and breach check** | The show's names come first in the help, messages and saved settings, and the plain ones still work (§9); `--out-there` looks passwords up in known breaches (§5) | Everything that worked before still does ✓; nothing goes online without `--out-there` ✓; checked against the real API ✓. Built ✓; code review's fixes applied ✓; merged (PR #9) ✓. |
-| **6 · Go public** | The CLI, without the lines: `library-card`, files for strangers, a release workflow, npm publish (§11) | `library-card` built ✓, code review's fixes applied ✓, merged (PR #10) ✓. Files for strangers and the release workflow built ✓, code review's fixes applied ✓, merged (PR #11) ✓. Owner's settings ✓ (step 3 of 4). `npm install --global passtivus`, then `passtivus library-card`, works on a clean computer; no published file has a line in it, except for the README's example; `1.0.0` comes from CI with provenance |
+| **6 · Go public** | The CLI, without the lines: `library-card`, files for strangers, a release workflow, npm publish (§11) | `library-card` built ✓, code review's fixes applied ✓, merged (PR #10) ✓. Files for strangers and the release workflow built ✓, code review's fixes applied ✓, merged (PR #11) ✓. Owner's settings ✓ (step 3 of 4). `npm install --global passtivus`, then `passtivus library-card`, works on a clean computer; no published file has a line in it, except for the README's example and the easter eggs' catchphrases; `1.0.0` comes from CI with provenance |
 | **7 · Web app** | Static client-side web app on `core`, CSP, offline PWA. Where it gets the lines is decided then. | A public site with the same guarantees |
 
 ### Backlog
@@ -780,7 +792,7 @@ The first release is words mode, so it doesn't wait on phrases.
 | **Generic lines** ("what are you talking about") are weak even untargeted | Dropped by default (44% of 5-word lines, costing 0.8 bits) |
 | **The transcript source disappears** | It's someone else's repository. `library-card` also takes files that you already have, and words mode never needs them. |
 | **Transcript quality** (scraped fan transcripts) | Quirks catalogued in the spike, each with a builder fix. Wording hasn't been checked against a second source. |
-| **Copyright & trademark** | No lines in git or in any package, except for one short, credited one as the README's example; people fetch them themselves (§11). That lowers the risk but doesn't remove it: the transcripts have no license, and Passtivus points to them. *Not legal advice.* Keep "Seinfeld" out of the name and logo, and add a non-affiliation disclaimer. |
+| **Copyright & trademark** | No lines in git or in any package, except for one short, credited one as the README's example and the catchphrases in the easter eggs (§10); people fetch them themselves (§11). That lowers the risk but doesn't remove it: the transcripts have no license, and Passtivus points to them. *Not legal advice.* Keep "Seinfeld" out of the name and logo, and add a non-affiliation disclaimer. |
 | **Offensive content in the corpus** | Blocklist, filter and manual review |
 | **Easter-egg scope creep** | The MVP egg list is fixed; everything else is tied to a later phase |
 | **`check` false confidence** | Proven estimator plus Seinfeld-line detection, always labeled as an estimate |

@@ -8,8 +8,6 @@ What each command and option does, in plain words. The [README](../README.md) ha
 
 You need [Node.js](https://nodejs.org) 24 or later.
 
-> **Not on npm yet.** Until it is, use [a clone](#from-a-clone), and don't run a bare `npm update --global` while it's installed. The name `passtivus` isn't claimed on npm, so npm would replace the command with whatever anyone has published under it. Update your other tools by name instead: `npm update --global <name>`.
-
 ```bash
 npm install --global passtivus
 passtivus library-card
@@ -24,7 +22,7 @@ To get the lines without going online, find the two transcript files some other 
 ```bash
 npm ci
 npm run package
-npm install --global ./passtivus-core-1.0.0.tgz ./passtivus-estimate-1.0.0.tgz ./passtivus-1.0.0.tgz
+npm install --global ./passtivus-core-1.0.0-rc.1.tgz ./passtivus-estimate-1.0.0-rc.1.tgz ./passtivus-1.0.0-rc.1.tgz
 passtivus library-card
 ```
 
