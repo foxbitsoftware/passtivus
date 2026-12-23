@@ -98,6 +98,21 @@ describe("library-card", () => {
     expect(stderr).toBe("");
   });
 
+  it("doesn't count backwards when a download starts over", async () => {
+    const redraw = vi.fn();
+    await getCard({
+      redraw,
+      download: async ({ name, bytes }, { tell }) => {
+        for (const more of [bytes - 1, 1 - bytes, bytes]) tell?.(more);
+        return TEXTS[name as keyof typeof TEXTS];
+      },
+    });
+    const percents = redraw.mock.calls.map(([line]) => Number(/(\d+)%/.exec(line)?.[1] ?? -1));
+    const shown = percents.filter((percent) => percent >= 0);
+    expect(shown).toEqual([...new Set(shown)].sort((a, b) => a - b));
+    expect(shown.at(-1)).toBe(100);
+  });
+
   it("says once that it's busy where that can't be done, and nothing in a pipe", async () => {
     expect((await getCard({}, undefined, false)).stderr).toBe("  Getting the transcripts…\n");
     const piped = await getCard({ interactive: false }, undefined, false);

@@ -1,5 +1,6 @@
 import { createServer, type RequestListener, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 import { download, LibraryError } from "./download.ts";
 import { SOURCE, sha256 } from "./source.ts";
@@ -38,24 +39,83 @@ describe("download", () => {
     expect(seen).not.toContain("passtivus");
   });
 
+  it("takes a compressed one, and counts what's in it", async () => {
+    const source = await serve(({ headers }, response) => {
+      expect(headers["accept-encoding"]).toBe("gzip");
+      response.writeHead(200, { "content-encoding": "gzip" }).end(gzipSync(TEXT));
+    });
+    let bytes = 0;
+    const tell = (more: number) => {
+      bytes += more;
+    };
+    expect(await download(FILE, source, { tell })).toBe(TEXT);
+    expect(bytes).toBe(FILE.bytes);
+  });
+
   it.each<[string, RequestListener, string]>([
     ["an error", (_, response) => response.writeHead(404).end("Gone"), "with an error (404)"],
     [
       "a redirect",
       (_, response) => response.writeHead(302, { location: "/sign-in" }).end(),
-      "couldn't be reached",
+      "with an error (302)",
     ],
-    ["a dropped connection", ({ socket }) => socket.destroy(), "couldn't be reached"],
-    ["silence", () => {}, "stopped answering"],
-    ["half an answer", (_, response) => response.write("a file"), "stopped answering"],
     ["more than the file", (_, response) => response.end(`${TEXT}.`), "sent something else"],
-  ])("fails on %s, and says how to do without", async (_, listener, message) => {
-    const source = await serve(listener);
+  ])("fails on %s at once, and says how to do without", async (_, listener, message) => {
+    let asked = 0;
+    const source = await serve((request, response) => {
+      asked++;
+      listener(request, response);
+    });
     const asking = download(FILE, source, { patience: 200 });
     await expect(asking).rejects.toThrow(LibraryError);
     await expect(asking).rejects.toThrow(message);
     await expect(asking).rejects.toThrow(SOURCE.page);
     await expect(asking).rejects.toThrow(/: passtivus library-card <folder>$/);
+    await expect(asking).rejects.not.toThrow("Try again");
+    expect(asked).toBe(1);
+  });
+
+  const half: RequestListener = (_, response) => {
+    response.writeHead(200, { "content-encoding": "gzip" });
+    response.write(gzipSync(TEXT).subarray(0, 30));
+  };
+  const passing: [string, RequestListener, string][] = [
+    ["a dropped connection", ({ socket }) => socket.destroy(), "couldn't be reached (ECONNRESET)"],
+    ["silence", () => {}, "stopped answering"],
+    ["half an answer", (_, response) => response.write("a file"), "stopped answering"],
+    ["half a compressed one", half, "stopped answering"],
+    ["a busy server", (_, response) => response.writeHead(503).end(), "with an error (503)"],
+  ];
+
+  it.each(passing)("tries again after %s, on another connection", async (_, listener) => {
+    const connections = new Set<unknown>();
+    const source = await serve((request, response) => {
+      connections.add(request.socket);
+      if (connections.size === 1) listener(request, response);
+      else response.end(TEXT);
+    });
+    let bytes = 0;
+    const tell = (more: number) => {
+      bytes += more;
+    };
+    expect(await download(FILE, source, { tell, patience: 400 })).toBe(TEXT);
+    expect(connections.size).toBe(2);
+    expect(bytes).toBe(FILE.bytes); // the first try doesn't count
+  });
+
+  it.each(passing)("gives up when it's %s again, and says what to do", async (_, listener, why) => {
+    let asked = 0;
+    const source = await serve((request, response) => {
+      asked++;
+      listener(request, response);
+    });
+    const asking = download(FILE, source, { patience: 200 });
+    await expect(asking).rejects.toThrow(LibraryError);
+    await expect(asking).rejects.toThrow(why);
+    await expect(asking).rejects.toThrow("\nTry again in a moment: passtivus library-card\n");
+    await expect(asking).rejects.toThrow(SOURCE.page);
+    await expect(asking).rejects.toThrow(/: passtivus library-card <folder>$/);
+    expect(asked).toBe(2);
   });
 
   it("waits longer than that for a slow one, as long as it keeps coming", async () => {
@@ -73,11 +133,14 @@ describe("download", () => {
   it("stops when nobody needs the file anymore", async () => {
     const closed = Promise.withResolvers<void>();
     const stop = new AbortController();
+    let asked = 0;
     const source = await serve(({ socket }) => {
+      asked++;
       socket.on("close", () => closed.resolve());
       stop.abort();
     });
     await expect(download(FILE, source, { signal: stop.signal })).rejects.toThrow(LibraryError);
     await closed.promise;
+    expect(asked).toBe(1);
   });
 });
