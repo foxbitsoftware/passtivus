@@ -32,7 +32,7 @@ It starts as a CLI and grows into a web app. Both use the same core library. The
 | Words default | ≥ 70 bits: 6 words from the script wordlist, which is exactly 72. `--canon <n>` takes some from the canon list. |
 | Transcript source | **The Seinfeld Chronicles** (§7), downloaded and measured; see [docs/corpus-spike.md](docs/corpus-spike.md) |
 | Copyright | The public version ships no lines, except for one as the README's example and the short catchphrases in the easter eggs (§10). Each person fetches them once, with `passtivus library-card`, and they're built on their own computer (§11). |
-| Repo | Private and public-ready. Commits use the GitHub no-reply address (already set for this repo). |
+| Repo | Public since December 23, 2026. Commits use the GitHub no-reply address (already set for this repo). |
 | License | MIT |
 | README | Told by "a man with a catalog", in the style of the show's Peterman; security in plain words (§11) |
 | First release | Words style, which works without the transcripts: both of its word lists are in git |
@@ -638,7 +638,7 @@ A ✓ marks the eggs that are built: all but one.
 
 ---
 
-## 11. Private now, public-ready
+## 11. Going public, and staying clean
 
 Making a repo public exposes its **entire history**, so hygiene starts with the first commit.
 
@@ -670,11 +670,10 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
   - The hooks need `npm run setup:hooks` once per clone, because install scripts are off. It won't replace an existing `core.hooksPath` without `--force`.
   - `npm run package` cleans before packing, so stale build output never ships.
 
-**While private**
+**While it was private**, and still true
 - Install and test with `npm run package` plus a global install of **all three** tarballs in one command (see [the manual](docs/manual.md#from-a-clone)). With the CLI's tarball alone, npm would look for `@passtivus/core` and `@passtivus/estimate` in the public registry, and might install another version.
 - **Don't pass on tarballs from before `library-card`.** Core's has the lines in it. Git ignores `*.tgz`.
 - `npm run check:package` tests this install in CI.
-- GitHub Actions has a monthly minutes quota on private repos; that's plenty for a project this size.
 - **All three npm names are ours** since the launch. Until then `passtivus` was open to anyone, because the organization doesn't cover a name without a scope, and `npm update --global` looks installed packages up by name.
 
 ### Going public (Phase 6)
@@ -699,9 +698,9 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
 - GitHub's two email settings (above), and two-factor login on npm.
 
 **4. Launch, in this order**
-1. ✓ `1.0.0-rc.1` is on npm, published by hand on December 23, 2026. That claimed the names, and npm's trusted publishing needs packages that exist. What npm has is byte for byte what was built here, and a fresh install works. Until step 2, the README's picture and links don't work there, because they lead to this repository.
-2. Make the repo public. Its history, PRs and CI logs become public with it. (Checked on December 23, 2026: no transcripts, pools or personal emails in any version of any file, in the PRs or in the CI logs.)
-3. Turn on branch rules for `main`, secret scanning with push protection, Dependabot alerts, private vulnerability reporting (`SECURITY.md` points to it), pinned actions only, and approval for workflow runs from outside contributors.
+1. ✓ `1.0.0-rc.1` is on npm, published by hand on December 23, 2026. That claimed the names, and npm's trusted publishing needs packages that exist. What npm has is byte for byte what was built here, and a fresh install works. npm also lists a `0.0.0-stage` for each: an empty placeholder that it makes for a new package.
+2. ✓ The repo is public, and with it its history, PRs and CI logs. (Checked on December 23, 2026: no transcripts, pools or personal emails in any version of any file, in the PRs or in the CI logs.)
+3. ✓ On: secret scanning with push protection, Dependabot alerts, private vulnerability reporting (`SECURITY.md` points to it), pinned actions only, and approval for every workflow run from an outside contributor. `main` can't be deleted or force-pushed. It doesn't require pull requests, because that would refuse the merges that are made locally.
 4. Create the environment `npm` on GitHub: the owner has to approve, and only tags like `v*` can use it. **Do this before the first tag.** GitHub makes an environment that's missing by itself, without any protection.
 5. Set up trusted publishing for each package, and disallow tokens. It has to be used within 2 days. It's allowed to stage only:
    ```bash
@@ -734,7 +733,7 @@ The first release is words mode, so it doesn't wait on phrases.
 | **5 · Depth & fun** | Character mode, `rehearse`, remaining eggs, interactive mode (space rerolls, `c` copies, `q` quits), clipboard auto-clear, `pools`, `import`/`export` | CLI 1.0: built ✓; code review's fixes applied ✓; merged (PR #7) ✓. |
 | **5.5 · CLI styling** | Room between the parts of the output, color with a meaning, and terminal graphics: a strength meter, bars, a wordmark, key hints, a live countdown (§9) | Every command is easy to scan on light and dark terminals; piped passphrases, settings and errors don't change by a byte; no new dependencies. Built ✓; code review's fixes applied ✓; merged (PR #8) ✓. |
 | **5.6 · Show names and breach check** | The show's names come first in the help, messages and saved settings, and the plain ones still work (§9); `--out-there` looks passwords up in known breaches (§5) | Everything that worked before still does ✓; nothing goes online without `--out-there` ✓; checked against the real API ✓. Built ✓; code review's fixes applied ✓; merged (PR #9) ✓. |
-| **6 · Go public** | The CLI, without the lines: `library-card`, files for strangers, a release workflow, npm publish (§11) | `library-card` built ✓, code review's fixes applied ✓, merged (PR #10) ✓. Files for strangers and the release workflow built ✓, code review's fixes applied ✓, merged (PR #11) ✓. Owner's settings ✓ (step 3 of 4). `1.0.0-rc.1` is on npm ✓. `npm install --global passtivus`, then `passtivus library-card`, works on a clean computer; no published file has a line in it, except for the README's example and the easter eggs' catchphrases; `1.0.0` comes from CI with provenance |
+| **6 · Go public** | The CLI, without the lines: `library-card`, files for strangers, a release workflow, npm publish (§11) | `library-card` built ✓, code review's fixes applied ✓, merged (PR #10) ✓. Files for strangers and the release workflow built ✓, code review's fixes applied ✓, merged (PR #11) ✓. Owner's settings ✓ (step 3 of 4). `1.0.0-rc.1` is on npm ✓, and the repo is public ✓. `npm install --global passtivus`, then `passtivus library-card`, works on a clean computer; no published file has a line in it, except for the README's example and the easter eggs' catchphrases; `1.0.0` comes from CI with provenance |
 | **7 · Web app** | Static client-side web app on `core`, CSP, offline PWA. Where it gets the lines is decided then. | A public site with the same guarantees |
 
 ### Backlog

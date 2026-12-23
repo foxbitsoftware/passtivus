@@ -16,7 +16,7 @@ Passtivus is a Seinfeld-themed passphrase generator: a CLI now, with a static we
 
 `packages/cli/src/library/pools.lock.json` holds the real pool sizes. [docs/corpus-spike.md](docs/corpus-spike.md) is the early measurement behind the plan, and its numbers are out of date.
 
-Roadmap status: Phases 0 (foundations), 1 (core: randomness, strength math, words mode, extras, eggs), 2 (the CLI's `words` command), 3 (corpus: line pools, script wordlist, famous lines), 4 (phrase mode, now the default, and `airing`), 5 (character mode, interactive mode, `rehearse`, `import`/`export`, a clipboard that clears itself: CLI 1.0), 5.5 (CLI styling) and 5.6 (names from the show first, and the breach check) are built. Phase 6 (going public, without the lines) is under way: `library-card`, the files for strangers and the release workflow are built. PLAN.md §11 has the other steps, which are the owner's to start. Then comes Phase 7 (the web app).
+Roadmap status: Phases 0 (foundations), 1 (core: randomness, strength math, words mode, extras, eggs), 2 (the CLI's `words` command), 3 (corpus: line pools, script wordlist, famous lines), 4 (phrase mode, now the default, and `airing`), 5 (character mode, interactive mode, `rehearse`, `import`/`export`, a clipboard that clears itself: CLI 1.0), 5.5 (CLI styling) and 5.6 (names from the show first, and the breach check) are built. Phase 6 (going public, without the lines) is under way: `library-card`, the files for strangers and the release workflow are built, `1.0.0-rc.1` is on npm and the repo is public. PLAN.md §11 has the other steps, which are the owner's to start. Then comes Phase 7 (the web app).
 
 ## Commands
 
@@ -132,7 +132,7 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
   - Output with no separator must be TitleCase.
   - A bare line, with no random digit or symbol, is refused without `--force`.
 
-## Repo hygiene (private now, built to go public)
+## Repo hygiene (public since December 23, 2026: whatever is pushed, everyone can see)
 
 - **Never commit transcripts.**
   - `corpus/` (raw CSVs and generated lines, local only) and line pools (`packages/*/data/lines/`, where they used to be, and `lines/<n>.json` anywhere) are git-ignored.
