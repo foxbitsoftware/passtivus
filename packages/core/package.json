@@ -1,6 +1,6 @@
 {
   "name": "@passtivus/core",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Passphrase generation and strength math for Passtivus. Runs in Node and in browsers.",
   "keywords": [
     "passphrase",
