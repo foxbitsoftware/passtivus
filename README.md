@@ -20,17 +20,15 @@ You need Node.js 24 or later. From a clone of this repository:
 
 ```bash
 npm ci
-npm run corpus:fetch && npm run corpus:build
 npm run package
 npm install --global ./passtivus-core-1.0.0.tgz ./passtivus-estimate-1.0.0.tgz ./passtivus-1.0.0.tgz
+passtivus library-card
 passtivus
 ```
 
-The second line downloads fan-made transcripts and builds the show's lines from them; [they aren't in this repository](#transcripts-are-not-included). Without it, everything but phrases still works.
+`passtivus library-card` gets the lines from the show: it downloads fan-made transcripts (4.5 MB) and builds the lines from them on your computer. That takes a few seconds, once. [The lines aren't part of Passtivus](#transcripts-are-not-included), so without them phrases only say what to run. Everything else works.
 
-Install all three files in one command. With only the last one, npm would look for the others in its public registry, where they aren't published. To remove them: `npm uninstall --global passtivus @passtivus/core @passtivus/estimate`.
-
-**Keep the `.tgz` files to yourself:** the core one contains the lines.
+Install all three files in one command. With only the last one, npm would look for the others in its public registry, where they aren't published. To remove them: `npm uninstall --global passtivus @passtivus/core @passtivus/estimate`. The lines are in `~/.local/share/passtivus` (or `$XDG_DATA_HOME`, or `%LOCALAPPDATA%` on Windows).
 
 **While it's installed, don't run a bare `npm update --global`.** The name `passtivus` isn't claimed on npm yet, so npm would replace the command with whatever anyone has published under it. Update your other tools by name instead: `npm update --global <name>`.
 
@@ -96,6 +94,7 @@ Commands and options with a name from the show have a plain one too, and `passti
 |---|---|---|
 | `passtivus regift` | `phrase` | A line from the show, like `passtivus` by itself |
 | `passtivus big-salad` | `words` | Random words, tossed together |
+| `passtivus library-card` | `fetch-lines` | Gets the lines from the show, once |
 | `passtivus airing` | `check` | Airs its grievances with a password |
 | `passtivus understudy` | `rehearse` | Practice, until you know your lines |
 | `passtivus bookman` | `pools` | What's in the library |
@@ -132,7 +131,7 @@ That replaces the options you saved before, but your word list stays. What you t
 
 Only the first 5 characters of the password's SHA-1 hash are sent, never the password. They still give something away: whoever sees them can rule out all but one in a million guesses, which is 20 bits. A default phrase has 22, so that leaves about 2 against anyone with access to the service's logs. So it makes the most sense for passwords you already have, and for strong ones such as those from `passtivus big-salad`. What Passtivus makes is very unlikely to have leaked. Unless it has, the result says what the lookup gave away; with `--json`, `bitsAfterLookup` is the strength that's left.
 
-Nothing else in Passtivus goes online.
+The only other thing that goes online is `passtivus library-card`, when it gets the lines. It sends nothing about you or your passwords, but GitHub sees that someone at your address downloaded the transcripts. To do without, get the two files some other way and name their folder: `passtivus library-card <folder>`.
 
 `passtivus --help` lists every option. Good to know:
 
@@ -153,16 +152,16 @@ npm run check          # lint, type-check, test, browser and install checks, lea
 
 | Script | What it does |
 |---|---|
-| `npm run build` | Compile every package to `dist/`, and add the line pools if there are any |
+| `npm run build` | Compile every package to `dist/` |
 | `npm test` | Run the tests (`npm run test:watch` to keep them running) |
 | `npm run lint` | Lint and format-check with Biome (`npm run format` fixes what it can) |
 | `npm run typecheck` | Build, then type-check the tests and tools |
 | `npm run check:browser` | Bundle the built core for browsers and run it without Node (needs a build) |
-| `npm run check:package` | Pack the packages, install them into an empty folder and run the command (needs a build) |
+| `npm run check:package` | Pack the packages, make sure that nothing from the show ships, install them into an empty folder and run the command (needs a build) |
 | `npm run guard` | Make sure no transcripts, line pools, oversized files or personal emails are tracked |
 | `npm run package` | Clean, build and pack every package into a `.tgz` |
 | `npm run corpus:fetch` | Download the transcripts into `corpus/`, which git ignores |
-| `npm run corpus:build` | Build the line pools and the script wordlist from them |
+| `npm run corpus:build` | Build the lines and the word lists from them, and compare the result with the lock file |
 | `npm run corpus:find -- <words>` | Find a line in the transcripts, to add it to the famous ones |
 
 ### Layout
@@ -170,13 +169,13 @@ npm run check          # lint, type-check, test, browser and install checks, lea
 ```
 packages/core      the generator: no dependencies, no Node APIs, runs in browsers too
 packages/estimate  strength estimates for passtivus airing, built on zxcvbn-ts
-packages/cli       the passtivus command
-tools/             the corpus builder, browser and install checks, leak guard and git hooks
+packages/cli       the passtivus command, and the part that builds the lines
+tools/             the word lists' builder, browser and install checks, leak guard and git hooks
 ```
 
 ### Transcripts are not included
 
-Phrase mode picks from line pools that are built from fan-made transcripts. They stay out of this repository: `corpus/` and the generated pools are git-ignored, and the leak guard blocks them in the pre-commit hook and in CI. Famous lines are listed only as pointers into the transcripts, not as text.
+Phrases are picked from lines that are built from fan-made transcripts. Neither is in this repository or in the packages: everyone gets them with `passtivus library-card`. `corpus/` is git-ignored, the leak guard blocks transcripts and lines in the pre-commit hook and in CI, and `check:package` looks for them in the packages. Famous lines are listed only as pointers into the transcripts, not as text.
 
 ## Disclaimer
 

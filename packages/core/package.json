@@ -10,8 +10,7 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    },
-    "./lines/*.json": "./dist/lines/*.json"
+    }
   },
   "files": [
     "dist",

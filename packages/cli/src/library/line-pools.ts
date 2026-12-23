@@ -1,7 +1,10 @@
 /** Builds the line pools: every distinct line of a given length, each with its credit. */
-import { MAX_LINE_WORDS, MIN_LINE_WORDS } from "../../packages/core/src/phrase/pool.ts";
 import { sentencesOf } from "./sentences.ts";
 import type { Speech } from "./transcript.ts";
+
+/** How many words a line can have. The same as in core, which this folder doesn't depend on. */
+export const SHORTEST = 2;
+export const LONGEST = 12;
 
 export interface Line {
   readonly text: string;
@@ -42,7 +45,7 @@ export function buildLinePools(speeches: Iterable<Speech>, rules: LineRules): Li
   for (const { text: speech, episode, character } of speeches) {
     for (const { words, cutOff } of sentencesOf(speech)) {
       // Digits would look like the random ones that get added.
-      if (words.length < MIN_LINE_WORDS || words.length > MAX_LINE_WORDS) dropped.length++;
+      if (words.length < SHORTEST || words.length > LONGEST) dropped.length++;
       else if (cutOff) dropped["cut off"]++;
       else if (words.some((word) => /[0-9]/.test(word))) dropped.digits++;
       else {
@@ -74,21 +77,38 @@ export function buildLinePools(speeches: Iterable<Speech>, rules: LineRules): Li
   return { byLength, dropped: { ...dropped, ...filtered } };
 }
 
-/** Tests a line for any of these words or phrases, matching whole words only. */
+/** Finds these words and phrases in a text, matching whole words only. */
+export function phraseFinder(phrases: readonly string[]): (text: string) => Set<string> {
+  // By first word, because trying every phrase on every line takes seconds.
+  const byFirstWord = Map.groupBy(phrases, (phrase) => phrase.split(" ", 1)[0]);
+  return (text) => {
+    const isIn = (phrase: string) => ` ${text} `.includes(` ${phrase} `);
+    return new Set(text.split(" ").flatMap((word) => byFirstWord.get(word)?.filter(isIn) ?? []));
+  };
+}
+
 export function containsAny(phrases: readonly string[]): (text: string) => boolean {
-  const spaced = phrases.map((phrase) => ` ${phrase} `);
-  return (text) => spaced.some((phrase) => ` ${text} `.includes(phrase));
+  const find = phraseFinder(phrases);
+  return (text) => find(text).size > 0;
+}
+
+/** Everything that's said in a line, from single words to all of it. */
+function piecesOf(line: string): string[] {
+  const words = line.split(" ");
+  return words.flatMap((_, from) =>
+    words.slice(from).map((_, more) => words.slice(from, from + more + 1).join(" ")),
+  );
 }
 
 function lineFilters(rules: LineRules): Record<string, (text: string) => boolean> {
   const common = withContractions(rules.common);
   const hasFamous = containsAny(rules.famous);
+  const famousPieces = new Set(rules.famous.flatMap(piecesOf));
   return {
     offensive: containsAny(rules.offensive),
     misspelled: containsAny(rules.misspelled),
     // Either way around: a longer line that contains the quote, or a piece of the quote.
-    famous: (text) =>
-      hasFamous(text) || rules.famous.some((line) => ` ${line} `.includes(` ${text} `)),
+    famous: (text) => hasFamous(text) || famousPieces.has(text),
     "hard to retype": (text) => isHardToRetype(text.split(" ")),
     generic: (text) => text.split(" ").every((word) => common.has(word)),
   };

@@ -4,17 +4,18 @@
  *   npm run corpus:build               fails if the result isn't what the lock file expects
  *   npm run corpus:build -- --update   accepts a changed result, after changing the rules
  */
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { type Lock, readLock } from "../../packages/cli/src/library/edition.ts";
+import { SOURCE } from "../../packages/cli/src/library/source.ts";
 import { readConfig } from "./config.ts";
 import { readSource } from "./download.ts";
-import { type Built, buildPools, CHARACTER_WORDS_FILE, LINES_DIR, type Lock } from "./pools.ts";
-import { SOURCE } from "./source.ts";
+import { type Built, buildPools, CHARACTER_WORDS_FILE, LINES_DIR } from "./pools.ts";
 
 const root = new URL("../../", import.meta.url);
 const inRepo = (path: string) => fileURLToPath(new URL(path, root));
-const LOCK_FILE = "tools/corpus-builder/pools.lock.json";
+const LOCK_FILE = "packages/cli/src/library/pools.lock.json";
 
 function main(args: string[]): void {
   if (args.some((arg) => arg !== "--update")) throw new Error(`the only option is --update`);
@@ -26,8 +27,7 @@ function main(args: string[]): void {
   );
 
   if (!args.includes("--update")) {
-    const expected = JSON.parse(readFileSync(inRepo(LOCK_FILE), "utf8")) as Lock;
-    const changed = differences(expected, built.lock);
+    const changed = differences(readLock(), built.lock);
     if (changed.length > 0) {
       throw new Error(
         `the result isn't what ${LOCK_FILE} expects:\n  ${changed.join("\n  ")}\n` +
@@ -40,13 +40,19 @@ function main(args: string[]): void {
 }
 
 function differences(expected: Lock, actual: Lock): string[] {
-  const paths = new Set([...Object.keys(expected.pools), ...Object.keys(actual.pools)]);
-  return [...paths].flatMap((path) => {
-    const [before, after] = [expected.pools[path], actual.pools[path]];
+  const [old, now] = [entriesOf(expected), entriesOf(actual)];
+  return [...new Set([...Object.keys(old), ...Object.keys(now)])].flatMap((path) => {
+    const [before, after] = [old[path], now[path]];
     if (before?.sha256 === after?.sha256) return [];
     if (before?.size === after?.size) return [`${path}: same size, different contents`];
     return [`${path}: ${before?.size ?? "no"} entries expected, ${after?.size ?? "none"} built`];
   });
+}
+
+/** All that the lock records, by path. */
+function entriesOf({ lines, words }: Lock): Lock["lines"] {
+  const paths = Object.entries(lines).map(([name, entry]) => [`${LINES_DIR}${name}.json`, entry]);
+  return { ...Object.fromEntries(paths), ...words };
 }
 
 function write({ files, lock }: Built): void {
@@ -62,7 +68,7 @@ function write({ files, lock }: Built): void {
 }
 
 function report({ lock, leftOut }: Built): void {
-  for (const [path, { size }] of Object.entries(lock.pools)) {
+  for (const [path, { size }] of Object.entries(entriesOf(lock))) {
     if (path.endsWith("credits.json")) continue;
     if (path === CHARACTER_WORDS_FILE) {
       console.log(`${path}: ${size} characters`);

@@ -1,26 +1,28 @@
 /** The whole build as one pure function: transcripts and config in, files out. */
 
+import type { Lock } from "../../packages/cli/src/library/edition.ts";
+import {
+  buildLineFiles,
+  type Entry,
+  readSpeeches,
+  type Transcripts,
+} from "../../packages/cli/src/library/line-files.ts";
+import { sha256 } from "../../packages/cli/src/library/source.ts";
 import { pickCharacterWords } from "./character-words.ts";
 import type { BuildConfig } from "./config.ts";
-import { sha256 } from "./download.ts";
-import { resolveFamous } from "./famous.ts";
-import { buildLinePools, type Line } from "./lines.ts";
 import { pickScriptWords } from "./script-words.ts";
-import { readTranscript } from "./transcript.ts";
 
-/** Generated line pools go here. Git ignores the folder, and the leak guard refuses it. */
-export const LINES_DIR = "packages/core/data/lines/";
+/** The lines go here, to look at. Git ignores the folder, and the leak guard refuses it. */
+export const LINES_DIR = "corpus/lines/";
 /** Committed, because it only holds single words. */
 export const SCRIPT_WORDS_FILE = "packages/core/src/words/script.ts";
 export const CHARACTER_WORDS_FILE = "packages/core/src/words/characters.ts";
 
 const LITTLE_WORDS = 200;
 
-export interface Sources {
+export interface Sources extends Transcripts {
   /** Where the transcripts came from, recorded with the pools. */
   readonly id: string;
-  readonly scripts: string;
-  readonly episodes: string;
 }
 
 export interface Built {
@@ -32,25 +34,10 @@ export interface Built {
   readonly leftOut: Readonly<Record<string, number>>;
 }
 
-export interface Lock {
-  readonly source: string;
-  readonly pools: Readonly<Record<string, { readonly size: number; readonly sha256: string }>>;
-}
-
 export function buildPools(sources: Sources, config: BuildConfig): Built {
-  const { speeches, skipped } = readTranscript(sources.scripts, sources.episodes, {
-    split: config.split,
-    renames: config.speakers,
-  });
-  const banned = [...config.keptOut, ...config.misspelled];
-  const famous = resolveFamous(config.famous, speeches, banned);
-  const { byLength, dropped } = buildLinePools(speeches, {
-    common: new Set(config.common),
-    offensive: config.keptOut,
-    misspelled: config.misspelled,
-    famous: famous.map((line) => line.text),
-  });
-  const words = pickScriptWords(
+  const { speeches, skipped } = readSpeeches(sources, config);
+  const lines = buildLineFiles(speeches, config, sources.id);
+  const script = pickScriptWords(
     speeches,
     {
       canon: config.canon,
@@ -59,55 +46,24 @@ export function buildPools(sources: Sources, config: BuildConfig): Built {
     },
     config.scriptWords,
   );
+  const characters = pickCharacterWords(speeches, script, config.characterWords);
 
-  const characters = pickCharacterWords(speeches, words, config.characterWords);
-
-  const files = new Map<string, string>();
-  const pools: Record<string, { size: number; sha256: string }> = {};
+  const files = new Map([...lines.files].map(([name, text]) => [`${LINES_DIR}${name}.json`, text]));
+  const words: Record<string, Entry> = {};
   const add = (path: string, content: string, size: number) => {
     files.set(path, content);
-    pools[path] = { size, sha256: sha256(content) };
+    words[path] = { size, sha256: sha256(content) };
   };
-  const credits = new Credits();
-  for (const [length, lines] of byLength) {
-    add(`${LINES_DIR}${length}.json`, credits.encode(lines), lines.length);
-  }
-  add(`${LINES_DIR}famous.json`, credits.encode(famous), famous.length);
-  add(`${LINES_DIR}credits.json`, credits.tables(sources.id), credits.size);
-  add(SCRIPT_WORDS_FILE, wordsModule(words), words.length);
+  add(SCRIPT_WORDS_FILE, wordsModule(script), script.length);
   add(CHARACTER_WORDS_FILE, charactersModule(characters), characters.size);
-  return { files, lock: { source: sources.id, pools }, leftOut: { ...skipped, ...dropped } };
+  return {
+    files,
+    lock: { source: sources.id, lines: lines.entries, words },
+    leftOut: { ...skipped, ...lines.dropped },
+  };
 }
 
-/** Lines store numbers into two shared tables, so names and titles aren't repeated. */
-class Credits {
-  readonly #episodes = new Map<string, { index: number; title: string }>();
-  readonly #characters = new Map<string, number>();
-
-  get size(): number {
-    return this.#episodes.size + this.#characters.size;
-  }
-
-  /** One `[text, episode, character, times]` entry per line. */
-  encode(lines: readonly Line[]): string {
-    const entries = lines.map(({ text, episode, character, times }) => {
-      const known = this.#episodes.get(episode.id);
-      const e = known ?? { index: this.#episodes.size, title: episode.title };
-      this.#episodes.set(episode.id, e);
-      const c = this.#characters.get(character) ?? this.#characters.size;
-      this.#characters.set(character, c);
-      return JSON.stringify([text, e.index, c, times]);
-    });
-    return `[\n${entries.join(",\n")}\n]\n`;
-  }
-
-  tables(source: string): string {
-    const episodes = [...this.#episodes].map(([id, { title }]) => [id, title]);
-    return `${JSON.stringify({ source, episodes, characters: [...this.#characters.keys()] })}\n`;
-  }
-}
-
-const GENERATED = `// Generated by "npm run corpus:build". Don't edit: change tools/corpus-builder/config instead.
+const GENERATED = `// Generated by "npm run corpus:build". Don't edit: change the word lists that it reads instead.
 import { WordPool } from "./pool.ts";
 `;
 

@@ -10,8 +10,8 @@ import {
   whileLookingUp,
 } from "./breaches.ts";
 import type { Host } from "./host.ts";
-import { loadKnownLines } from "./lines.ts";
-import { page, type Section, TITLE, withCommand } from "./look.ts";
+import { loadKnownLines, NoLinesError } from "./lines.ts";
+import { page, type Section, sentence, TITLE, withCommand } from "./look.ts";
 import type { Options } from "./options.ts";
 import { askFor, onePassword } from "./password.ts";
 import { strengthLine } from "./report.ts";
@@ -28,11 +28,12 @@ export async function check(
   // Loaded only here, because its word lists take a moment.
   const { createEstimator } = await import("@passtivus/estimate");
   const lines = loadKnownLines(host);
-  const looks = createEstimator(lines, own)(password);
+  const missing = lines instanceof NoLinesError ? lines : undefined;
+  const looks = createEstimator(lines instanceof NoLinesError ? undefined : lines, own)(password);
   const estimate = breaches ? leaked(looks, breaches) : looks;
 
   if (options.json) {
-    host.stdout(toJson(estimate, lines !== undefined, breaches));
+    host.stdout(toJson(estimate, missing === undefined, breaches));
     return;
   }
   const bosco = password.toLowerCase() === "bosco" ? hatch({ type: "bosco" }, { tinsel }) : [];
@@ -50,11 +51,6 @@ export async function check(
       `Against anyone who sees them, it's worth up to ${BITS_SENT} bits less.`,
     );
   }
-  if (lines === undefined) {
-    caveats.push(
-      "This copy was built without the lines from the show, so it didn't look for them.",
-    );
-  }
   const weak = bits < 60 && bitsIfRandom === undefined;
   const report = [
     bosco,
@@ -62,6 +58,12 @@ export async function check(
     [strengthLine(bits, plainName(tierFor(bits)), { tinsel, count: 1, about: true }, host)],
     ...problems(estimate, tinsel, host),
     caveats,
+    missing
+      ? [
+          `${sentence(missing.problem)}, so it didn't look for them.`,
+          withCommand(missing.advice, host),
+        ]
+      : [],
     weak ? [withCommand("For a stronger one, use: passtivus big-salad", host)] : [],
   ];
   host.stdout(page(report, host));

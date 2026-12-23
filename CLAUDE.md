@@ -14,16 +14,16 @@ Passtivus is a Seinfeld-themed passphrase generator: a CLI now, with a static we
 - public-readiness rules (§11)
 - roadmap and backlog (§12)
 
-`tools/corpus-builder/pools.lock.json` holds the real pool sizes. [docs/corpus-spike.md](docs/corpus-spike.md) is the early measurement behind the plan, and its numbers are out of date.
+`packages/cli/src/library/pools.lock.json` holds the real pool sizes. [docs/corpus-spike.md](docs/corpus-spike.md) is the early measurement behind the plan, and its numbers are out of date.
 
-Roadmap status: Phases 0 (foundations), 1 (core: randomness, strength math, words mode, extras, eggs), 2 (the CLI's `words` command), 3 (corpus: line pools, script wordlist, famous lines), 4 (phrase mode, now the default, and `airing`), 5 (character mode, interactive mode, `rehearse`, `import`/`export`, a clipboard that clears itself: CLI 1.0), 5.5 (CLI styling) and 5.6 (names from the show first, and the breach check) are built. Phase 6 (going public, and the web app) is next.
+Roadmap status: Phases 0 (foundations), 1 (core: randomness, strength math, words mode, extras, eggs), 2 (the CLI's `words` command), 3 (corpus: line pools, script wordlist, famous lines), 4 (phrase mode, now the default, and `airing`), 5 (character mode, interactive mode, `rehearse`, `import`/`export`, a clipboard that clears itself: CLI 1.0), 5.5 (CLI styling) and 5.6 (names from the show first, and the breach check) are built. Phase 6 (going public, without the lines) is under way: `library-card` is built, and PLAN.md §11 has the other steps. Then comes Phase 7 (the web app).
 
 ## Commands
 
 ```bash
 npm ci && npm run setup:hooks   # setup:hooks is needed once per clone (install scripts are off, see below)
 npm run check                   # everything CI runs: lint, typecheck, test, check:browser, check:package, guard
-npm run build                   # tsc -b → packages/*/dist, then copy the line pools into core's dist/lines
+npm run build                   # tsc -b → packages/*/dist, then copy the lists that library-card reads
 npm run clean                   # delete dist/ and build info (tsc -b --clean leaves stale outputs)
 npm run package                 # clean, build, then npm pack every workspace into ./*.tgz
 npm run typecheck               # build, then type-check tests/tools via root tsconfig.json
@@ -32,11 +32,12 @@ npx vitest run tools/guards/leaks.test.ts   # one file
 npx vitest run -t "masks addresses"         # one test by name
 npm run lint                    # biome check; `npm run format` applies fixes
 npm run check:browser           # bundle packages/core/dist and run it without Node (build first)
-npm run check:package           # install the packed tarballs offline in a temp folder and run them (build first)
+npm run check:package           # leak-check the packed tarballs, install them offline in a temp folder and run them (build first)
 npm run guard                   # leak guard over all tracked files and commit emails
 node packages/cli/dist/bin.js --help        # run the built CLI
+node packages/cli/dist/bin.js library-card corpus   # get the lines from corpus/ instead of online
 npm run corpus:fetch            # download the pinned transcripts into corpus/ (git-ignored)
-npm run corpus:build            # rebuild the pools; fails if the result differs from pools.lock.json. Then build again
+npm run corpus:build            # rebuild the word lists, and the lines into corpus/lines; fails if anything differs from pools.lock.json
 npm run corpus:build -- --update   # accept a changed result, after changing the rules or config
 npm run corpus:find -- some words  # print the famous.txt pointer for a line
 ```
@@ -79,7 +80,7 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess` and `noPropertyAccessFromIndexSignature` are on.
 
 **CLI shape:**
-- `packages/cli/src/cli.ts` exports `run(argv, host)`, which resolves to an exit code. `host.ts` lists everything it needs from outside (streams, terminal, keys, clock, randomness, color, clipboard, line files, saved settings, a typed password, leaked hashes, and doing something without being disturbed by keys), and `bin.ts` is the thin wrapper that supplies the real ones. Tests pass `fakeHost()` from `packages/cli/test/`.
+- `packages/cli/src/cli.ts` exports `run(argv, host)`, which resolves to an exit code. `host.ts` lists everything it needs from outside (streams, terminal, keys, clock, randomness, color, clipboard, the shelf with the lines, saved settings, a typed password, leaked hashes, downloads, and doing something without being disturbed by keys), and `bin.ts` is the thin wrapper that supplies the real ones. Tests pass `fakeHost()` from `packages/cli/test/`.
 - `options.ts` holds every option, and which command takes it. Mention new ones in `help.ts`, or a test fails. An option that would do nothing (`--place` without extras, or `--words` for a phrase) is an error, not ignored.
 - **Names from the show come first** (PLAN.md §9, "Names"): use them in the help, messages, docs and examples. The plain name always works too, and the help has it as `(or: --mask)`. A new command gets both, in `COMMANDS` (`cli.ts`). `vandelay` imports with a file and exports without one (`commandFor`).
 - In the code it's the other way around: `withPlainNames` sets the plain option (`--mask`) for the show's (`--yada`), so check only the plain one. A new pair goes in `SHOW_NAMES` (`options.ts`). Settings are saved by their main names (`onlyMainNames`), and read by either.
@@ -87,6 +88,7 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - `run` maps the errors in `EXPECTED` to exit `1`, and `RefusedError` to `2`.
 - When generating, only passphrases go to stdout. Strength, credits, banners and jokes go to stderr. Piped output drops all of that except errors, the `--force` warning, and what `--feats-of-strength` and `--out-there` were asked for. `--help`, `--version`, `festivus` and the report from `airing` print to stdout.
 - With `--copy`, credits are left out: speaker and episode give most of a line away to anyone who can see the screen.
+- `library-card.ts` gets the lines, and is loaded only for that. `shelf.ts` keeps them in the user's data folder, one folder per edition, and checks each file's hash whenever it's read. Whatever needs lines gets a `NoLinesError` without them, whose message says what to run. Never fall back to words, or to other lines: `standIns` (`lines.ts`) only checks settings for `vandelay`. Saving has to work while another `library-card` saves too, so never delete the lines' folder in place; move it away first. To try it by hand, set `XDG_DATA_HOME` to a scratch folder too.
 - `password.ts` reads a password from a hidden prompt or a pipe. Never print one, or any part of it, not even in an error. Whatever follows `airing` or `understudy` on the command line is taken for one: `passwordTyped` in `cli.ts` answers without quoting it.
 - `tinsel` (a terminal, and no `--no-tinsel`) decides about jokes, color and graphics; `run` hands commands a host that doesn't color without it.
 - `look.ts` has the layout, the meter, the bars and the wordmark (PLAN.md §9, "How it looks"). Commands return `Section`s, and `page` or `layOut` puts the margin and blank lines around them. A passphrase never goes through those: `paintPassphrase` colors it, and it stays alone on its line, at the very left. Draw only if `hasRoomToDraw`. `host.columns` and `host.rows` are live, so read them when drawing, and don't copy them with `{ ...host }`.
@@ -94,19 +96,23 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - `settings.ts` reads and merges what `vandelay` saves. An option can be saved only if it's in `SAVABLE` (`options.ts`): never add `force`. Options that rule each other out go in `RIVALS`, so that typing one drops the other. Saving writes a new file and renames it, so that a failure leaves the old settings alone. To try it by hand, set `XDG_CONFIG_HOME` to a scratch folder.
 - `terminal.ts` has raw keys, waiting and the second screen. Leave raw mode after every key, so a crash can't leave the terminal in it. For something slow, `undisturbed` keeps keys off the screen until it's done, and Ctrl+C aborts its signal. Use it only when `host.keyboard` is true: it reads stdin.
 - `clipboard.ts` runs the system's own tool and passes the text through stdin. `clear-later.ts` is a separate process that outlives the command and clears it. Promise that only after it has answered that it has the job. Nothing imports that file, so `check:package` makes sure it ships. Tests must not touch the real clipboard; to try `pbcopy` by hand, use `-pboard ruler`.
-- `breaches.ts` is the only code that goes online, for `--out-there` (PLAN.md §5, "Going online"); a test enforces it. A failed lookup, or an answer that isn't a list of hashes, is an error (`LookupError`), never "not found". What was looked up stays with its result (`Made.breaches`), so that every way of printing it can say what that cost. When one lookup fails, abort the others, or they keep the process alive. The request must not mention Passtivus: that would tell whoever sees it how the password was made. `fakeHost` throws if a test goes online without being given a `leakedHashes`.
+- Only two files go online (PLAN.md §5, "Going online"), and a test enforces it: `library/download.ts` for `library-card`, and `breaches.ts` for `--out-there`. The rest of this point is about `breaches.ts`. A failed lookup, or an answer that isn't a list of hashes, is an error (`LookupError`), never "not found". What was looked up stays with its result (`Made.breaches`), so that every way of printing it can say what that cost. When one lookup fails, abort the others, or they keep the process alive. The request must not mention Passtivus: that would tell whoever sees it how the password was made. `fakeHost` throws if a test goes online without being given a `leakedHashes` or a `download`.
 - `bin.ts` exits quietly on EPIPE (`passtivus | head -1`).
 - Arguments are parsed with `node:util` `parseArgs`.
 
 **Tools** (`tools/**/*.ts`) are run directly by Node's type stripping, so they have no build step.
 
-**Corpus builder** (`tools/corpus-builder/`):
-- `buildPools(sources, config)` in `pools.ts` is a pure function from the two CSVs and the config to file contents. `build.ts` is the entry file that reads, compares with the lock and writes.
-- The steps run in this order: `transcript.ts` (rows to speeches) → `sentences.ts` → `lines.ts` (filters and dedup), with `famous.ts`, `script-words.ts` and `character-words.ts` alongside.
-- Every judgment call is a word list in `config/`, not code. After changing one, run `corpus:build -- --update` and commit `pools.lock.json`, `script.ts` and `characters.ts` with it.
-- `config/famous.txt` holds pointers (row, word range, check hash, episode, label), never the lines' text. Labels are in our own words. There are exactly 256.
-- `bundle.ts` is the last step of `npm run build`: it copies the pools into core's `dist/lines/`, and fails if they don't match the lock. Without pools it only prints a note, and phrase mode throws `NoLinesError`.
-- CI can't rebuild, because it has no transcripts. `corpus-builder.test.ts` uses made-up fixtures, and `committed.test.ts` checks the committed files against each other and the lock.
+**From transcripts to lines** (`packages/cli/src/library/`), which ships with the CLI:
+- `line-files.ts` has the pure functions: `readSpeeches(transcripts, config)`, then `buildLineFiles(speeches, config, source)`. The steps run in this order: `transcript.ts` (rows to speeches) → `sentences.ts` → `line-pools.ts` (filters and dedup), with `famous.ts` alongside.
+- It imports nothing from outside its folder, not even core, so that the tools can run it without a build.
+- `edition.ts` has the transcripts' hashes and what has to come out of them. Anything that changes the lines changes the edition's ID, and then everyone has to run `library-card` again.
+- `tools/copy-library.ts` is the last step of `npm run build`. It copies `config/` and the lock next to the compiled code.
+
+**Corpus builder** (`tools/corpus-builder/`): the same lines, plus the word lists that core ships.
+- `buildPools(sources, config)` in `pools.ts` is a pure function from the two CSVs and the config to file contents. It adds `script-words.ts` and `character-words.ts` to the steps above. `build.ts` is the entry file that reads, compares with the lock and writes.
+- Every judgment call is a word list in one of the two `config/` folders, not code. After changing one, run `corpus:build -- --update` and commit `pools.lock.json`, `script.ts` and `characters.ts` with it.
+- `library/config/famous.txt` holds pointers (row, word range, check hash, episode, label), never the lines' text. Labels are in our own words. There are exactly 256.
+- CI can't rebuild, because it has no transcripts. `library.test.ts` and `corpus-builder.test.ts` use made-up fixtures, and `committed.test.ts` checks the committed files against each other and the lock.
 - `spike.mjs` is the old measuring script, kept only so docs/corpus-spike.md can be reproduced.
 
 ## Security invariants (PLAN.md §5; don't break these)
@@ -116,7 +122,7 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - **No filtering or rerolling at generation time.** Unwanted lines are removed when the pools are built. Easter eggs may react to output but never change it. The only defined exception is `--no-double-dip`.
 - **Shown strength is the targeted (guaranteed) number only**, computed as Σ log₂(pool size). Use the worst case when lengths vary. Never show a zxcvbn-style number for generated phrases: the spike showed those estimators badly overrate real sentences.
 - **Output rules:**
-  - No telemetry or logging. No network, except for `--out-there`, which sends 5 characters of a password's SHA-1 hash. That option can't be saved, and a generated result must say what it leaves to guess: those characters are worth 20 bits.
+  - No telemetry or logging. No network, except for two things that have to be typed: `library-card` downloads the transcripts, and `--out-there` sends 5 characters of a password's SHA-1 hash. `--out-there` can't be saved, and a generated result must say what it leaves to guess: those characters are worth 20 bits.
   - Secrets are never read from argv.
   - Output with no separator must be TitleCase.
   - A bare line, with no random digit or symbol, is refused without `--force`.
@@ -124,7 +130,7 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 ## Repo hygiene (private now, built to go public)
 
 - **Never commit transcripts.**
-  - `corpus/` (raw CSVs, local only) and generated line pools (`packages/*/data/lines/`, and `lines/<n>.json` anywhere) are git-ignored.
+  - `corpus/` (raw CSVs and generated lines, local only) and line pools (`packages/*/data/lines/`, where they used to be, and `lines/<n>.json` anywhere) are git-ignored.
   - Don't paste transcript excerpts into code, tests or docs, famous lines included. Test fixtures must be synthetic and go in `tools/corpus-builder/fixtures/` (32 KiB cap).
 - **The leak guard** (`tools/guards/`) runs from the git hooks in `.githooks/` and in CI. The pre-commit hook checks staged files, commit-msg checks the commit's real identity (`git var`), and CI checks every tracked file and commit. It rejects:
   - transcript paths and file names
@@ -139,6 +145,6 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - **Pre-commit lint** (`tools/hooks/lint-staged.ts`) checks the staged versions of files, not the working-tree copies. A partly staged file is judged by what will actually be committed.
 - **`.npmrc` sets `ignore-scripts=true`.** Lifecycle and pre/post scripts never run, so don't rely on them; use an explicit `npm run` step instead. Versions are saved exact.
 - **Dependency budget:** core has none, and the CLI has only core and estimate (it shells out to the system's clipboard tool). zxcvbn-ts is only in `estimate`, which the CLI loads only for `check`.
-- **Packages:** every package is `"private": true`, and its `files` ships only `dist/`. Leave both until the going-public checklist (PLAN.md §11). Core's `dist/` includes the line pools once they're built, so its tarball isn't for sharing.
+- **Packages:** every package is `"private": true`, and its `files` ships only `dist/`. Leave both until the launch (PLAN.md §11, "Going public"). Nothing from the show ships but single words: `check:package` runs the leak guard's rules over every packed file.
 - **Biome Markdown formatting is off on purpose,** so it doesn't reformat PLAN.md and the docs.
 - **CI** (`.github/workflows/ci.yml`) pins actions by commit SHA, and pins gitleaks by version and SHA-256. Keep both pinned when updating.

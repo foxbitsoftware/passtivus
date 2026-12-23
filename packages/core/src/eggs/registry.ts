@@ -28,6 +28,8 @@ export type EggEvent =
   | { readonly type: "rerolled"; readonly times: number }
   /** Bringing settings in, or taking them out. */
   | { readonly type: "import-export" }
+  /** The lines from the show have arrived. */
+  | { readonly type: "library-card" }
   /** Ctrl+C, where there's something to back out of. */
   | { readonly type: "cancelled" }
   /** No separator, asked for as a close talker. */
@@ -162,6 +164,14 @@ export const EGGS: readonly Egg[] = [
     id: "vandelay",
     trigger: "passtivus vandelay, whether it imports or exports",
     react: on("import-export", "Vandelay Industries, importer/exporter."),
+  },
+  {
+    id: "library-card",
+    trigger: "passtivus library-card, once it has the lines",
+    react: on(
+      "library-card",
+      "Take your time with these. Bookman only gets involved after 20 years.",
+    ),
   },
   {
     id: "get-out",

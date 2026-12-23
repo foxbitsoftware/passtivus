@@ -17,12 +17,13 @@ import {
 } from "@passtivus/core";
 import { describe, expect, it } from "vitest";
 import { seeded } from "../../core/test/random-sources.ts";
-import { CREDITS, fakeHost, fakeLineFile, marked } from "../test/fake-host.ts";
+import { CREDITS, fakeHost, fakeLineFile, fakeShelf, marked } from "../test/fake-host.ts";
 import { LookupError } from "./breaches.ts";
 import { EXIT, run } from "./cli.ts";
 import { ClipboardError } from "./clipboard.ts";
 import type { Host } from "./host.ts";
-import { NoLinesError } from "./lines.ts";
+import { EDITION } from "./library/edition.ts";
+import { MORE_THAN_ALL, NoLinesError } from "./lines.ts";
 import { hasRoomToDraw, rowsOf } from "./look.ts";
 import { OPTIONS } from "./options.ts";
 import { CancelledError } from "./password.ts";
@@ -162,15 +163,15 @@ describe("phrase", () => {
   });
 
   it("only reads the files it needs", async () => {
-    const read: string[] = [];
-    const lineFile = (name: string) => {
-      read.push(name);
+    const names: string[] = [];
+    const read = (name: string) => {
+      names.push(name);
       return fakeLineFile(name);
     };
-    await capture([], { lineFile });
-    await capture(["--famous", "--force"], { lineFile });
-    await words([], { lineFile });
-    expect(read).toEqual(["credits", "5", "credits", "famous"]);
+    await capture([], { shelf: fakeShelf(read) });
+    await capture(["--famous", "--force"], { shelf: fakeShelf(read) });
+    await words([], { shelf: fakeShelf(read) });
+    expect(names).toEqual(["credits", "5", "credits", "famous"]);
   });
 
   it("drops the advice once it's strong enough for anything", async () => {
@@ -201,15 +202,29 @@ describe("phrase", () => {
     }
   });
 
-  it("explains itself when this copy has no lines", async () => {
-    const lineFile = () => {
+  it("says how to get the lines, whatever needs them and wherever the output goes", async () => {
+    const shelf = fakeShelf(() => {
       throw new NoLinesError();
-    };
-    const result = await capture([], { lineFile });
-    expect(result).toMatchObject({ code: EXIT.error, stdout: "" });
-    expect(result.stderr).toContain("built without the lines from the show");
-    expect(result.stderr).toContain("use: passtivus big-salad");
-    expect((await words([], { lineFile })).code).toBe(EXIT.ok);
+    });
+    const phrases = [[], ["regift"], ["--famous"], ["--character", "Kramer"], ["-i"], ["--json"]];
+    for (const argv of phrases) {
+      const { code, stdout, stderr } = await capture(argv, { shelf });
+      expect({ code, stdout, stderr }, argv.join(" ")).toEqual({
+        code: EXIT.error,
+        stdout: "",
+        stderr:
+          "passtivus: the lines from the show aren't here yet.\n" +
+          "To get them: passtivus library-card\n" +
+          "Random words don't need them: passtivus big-salad\n",
+      });
+    }
+    // In a pipe too: a script must not get random words when it asked for a phrase.
+    expect(await capture([], { shelf, ...piped })).toMatchObject({ code: EXIT.error, stdout: "" });
+    expect((await capture([], { shelf, style: marked })).stderr).toContain(
+      "\nTo get them: <cyan>passtivus library-card</cyan>\n",
+    );
+    expect((await words([], { shelf })).code).toBe(EXIT.ok);
+    expect((await words(["--character", "Kramer"], { shelf })).code).toBe(EXIT.ok);
   });
 });
 
@@ -249,26 +264,28 @@ describe("--character", () => {
       ["spoons are banned here", 0, 0, 1],
       ["someone alphabetized the garden gnomes", 0, 1, 1],
     ];
-    const lineFile = (name: string) =>
+    const read = (name: string) =>
       name === "credits"
         ? CREDITS
         : few.filter(([text]) => text.split(" ").length === Number(name));
 
     it("puts the extras at random spots, if that's what it takes", async () => {
-      const result = await capture(["--character", "someone", "--explain"], { lineFile });
+      const result = await capture(["--character", "someone", "--explain"], {
+        shelf: fakeShelf(read),
+      });
       expect(result.code).toBe(EXIT.ok);
       expect(result.stderr).toContain("random spots for them");
     });
 
     it("refuses what's still too weak, unless forced", async () => {
       const set = ["--character", "someone", "--digits", "2", "--symbols", "1", "--lines", "1"];
-      const result = await capture([...set, "--place", "end"], { lineFile });
+      const result = await capture([...set, "--place", "end"], { shelf: fakeShelf(read) });
       expect(result).toMatchObject({ code: EXIT.refused, stdout: "" });
-      expect((await capture([...set, "--force"], { lineFile })).code).toBe(EXIT.ok);
+      expect((await capture([...set, "--force"], { shelf: fakeShelf(read) })).code).toBe(EXIT.ok);
     });
 
     it("says so when there are none", async () => {
-      const result = await capture(["--character", "everybody"], { lineFile });
+      const result = await capture(["--character", "everybody"], { shelf: fakeShelf(read) });
       expect(result.code).toBe(EXIT.error);
       expect(result.stderr).toBe(
         "passtivus: Everybody has no lines of that length. Try --length 2-12\n",
@@ -406,14 +423,16 @@ describe("--mask", () => {
 describe("eggs that depend on the result", () => {
   it("celebrates a line from the Festivus episode, once, where the credit is shown", async () => {
     const credits = { ...CREDITS, episodes: CREDITS.episodes.map(() => ["S09E10", "The Pole"]) };
-    const lineFile = (name: string) => (name === "credits" ? credits : fakeLineFile(name));
+    const read = (name: string) => (name === "credits" ? credits : fakeLineFile(name));
     const miracle = "It's a Festivus miracle!";
-    const { stderr } = await capture(["--lines", "2"], { lineFile });
+    const { stderr } = await capture(["--lines", "2"], { shelf: fakeShelf(read) });
     expect(stderr.split(miracle)).toHaveLength(2);
     expect((await capture([])).stderr).not.toContain(miracle);
     // It would give away the episode that --copy keeps quiet about.
-    expect((await capture(["--copy"], { lineFile })).stderr).not.toContain(miracle);
-    expect((await capture(["--no-tinsel"], { lineFile })).stderr).not.toContain(miracle);
+    expect((await capture(["--copy"], { shelf: fakeShelf(read) })).stderr).not.toContain(miracle);
+    expect((await capture(["--no-tinsel"], { shelf: fakeShelf(read) })).stderr).not.toContain(
+      miracle,
+    );
   });
 
   it("finds 100 bits worth a mention", async () => {
@@ -446,13 +465,15 @@ describe("pools", () => {
     expect(characters[0]).toEqual({ name: "Someone", words: 0, lines: 4506 });
   });
 
-  it("still knows the words in a copy without lines", async () => {
-    const lineFile = () => {
+  it("still knows the words without the lines", async () => {
+    const read = () => {
       throw new NoLinesError();
     };
-    const { code, stdout } = await capture(["pools"], { lineFile });
+    const { code, stdout } = await capture(["pools"], { shelf: fakeShelf(read) });
     expect(code).toBe(EXIT.ok);
-    expect(stdout).toContain("this copy was built without them");
+    expect(stdout).toContain(
+      "\n  The lines from the show aren't here yet.\n  To get them: passtivus library-card\n",
+    );
     expect(stdout).toMatch(/^ {2}Kramer +1,\d{3} +10\.5 bits$/m);
   });
 
@@ -569,14 +590,19 @@ describe("check", () => {
     });
   });
 
-  it("still works in a copy without lines, and says so", async () => {
-    const lineFile = () => {
+  it("still works without the lines, and says so", async () => {
+    const read = () => {
       throw new NoLinesError();
     };
-    const result = await check("letmein", [], { lineFile });
+    const result = await check("letmein", [], { shelf: fakeShelf(read) });
     expect(result.code).toBe(EXIT.ok);
-    expect(result.stdout).toContain("built without the lines from the show");
-    expect(JSON.parse((await check("letmein", ["--json"], { lineFile })).stdout)).toMatchObject({
+    expect(result.stdout).toContain(
+      "\n\n  The lines from the show aren't here yet, so it didn't look for them.\n" +
+        "  To get them: passtivus library-card\n\n",
+    );
+    expect(
+      JSON.parse((await check("letmein", ["--json"], { shelf: fakeShelf(read) })).stdout),
+    ).toMatchObject({
       linesKnown: false,
     });
   });
@@ -1194,14 +1220,66 @@ describe("import and export", () => {
     expect(disk.settings).toBe(before);
   });
 
-  it("can't check phrase settings without the lines, but saves them", async () => {
-    const lineFile = () => {
-      throw new NoLinesError();
-    };
-    const { type, disk } = computer();
-    const { code } = await type(["import", "x"], '{ "phrase": { "digits": 3 } }', { lineFile });
-    expect(code).toBe(EXIT.ok);
-    expect(JSON.parse(disk.settings ?? "")).toEqual({ phrase: { digits: 3 } });
+  describe("without the lines", () => {
+    const shelf = fakeShelf(() => {
+      throw new NoLinesError("unreadable", "EACCES in /home/art/lines");
+    });
+
+    it.each([
+      { digits: 3 },
+      { character: "Kramer", length: "4-6", caps: 6 },
+      { famous: true, digits: 5, caps: 3 },
+      { lines: 8, bits: 150 },
+    ])("saves %j, and says that it couldn't try everything", async (phrase) => {
+      const { type, disk } = computer();
+      const { code, stdout } = await type(["import", "x"], JSON.stringify({ phrase }), { shelf });
+      expect(code).toBe(EXIT.ok);
+      expect(JSON.parse(disk.settings ?? "")).toEqual({ phrase });
+      expect(stdout).toContain(
+        "\n\n  The lines from the show can't be read (EACCES in /home/art/lines), so the\n" +
+          "  settings for phrases couldn't be fully tried.\n" +
+          "  To get them: passtivus library-card\n\n",
+      );
+    });
+
+    it.each([
+      [{ digits: -1 }, "Digits must be a whole number from 0 to 64"],
+      [{ lines: 0 }, "Lines must be a whole number from 1 to 8"],
+      [{ length: "99" }, "Length must be from 2 to 12 words"],
+      [{ place: "nowhere" }, 'Place must be "end" or "random"'],
+      [{ "symbol-set": "aa" }, "The symbol set can only hold"],
+      [{ bits: 5000 }, "5000 bits is out of reach"],
+      [{ length: "4-6", caps: 5 }, "Can't capitalize 5 of 4 words"],
+      [{ digits: 0, symbols: 0 }, "is a quote, not a password"],
+      [{ digits: 1, symbols: 0 }, "That's below the 20-bit minimum, whatever the lines are"],
+      [{ lowercase: true, sep: "", lines: 8 }, "nothing shows where one word ends"],
+    ])("refuses %j, which no lines would help, and saves nothing", async (phrase, message) => {
+      const { type, disk } = computer();
+      const { code, stderr } = await type(["import", "x"], JSON.stringify({ phrase }), { shelf });
+      expect(code).toBe(EXIT.error);
+      expect(stderr).toContain(`the settings for "phrase" don't work: `);
+      expect(stderr).toContain(message);
+      expect(disk.settings).toBeUndefined();
+      // The real ones are refused too, so nobody is turned away without a reason.
+      const { code: withLines } = await computer().type(
+        ["import", "x"],
+        JSON.stringify({ phrase }),
+      );
+      expect(withLines).toBe(EXIT.error);
+    });
+
+    it("tries settings with more made-up lines than there are real ones", () => {
+      const { credits: _, famous: __, ...pools } = EDITION.lines;
+      const all = Object.values(pools).reduce((sum, { size }) => sum + size, 0);
+      expect(MORE_THAN_ALL).toBeGreaterThan(all);
+    });
+
+    it("has nothing to add for a word list", async () => {
+      const { type } = computer('{ "phrase": { "digits": 3 } }');
+      const { code, stdout } = await type(["import", "x"], LIST, { shelf });
+      expect(code).toBe(EXIT.ok);
+      expect(stdout).not.toContain("couldn't be fully tried");
+    });
   });
 
   it("says so when saved settings are part of the problem", async () => {
@@ -1645,7 +1723,7 @@ describe("color", () => {
     }
     expect(stdout).toContain("<dim>(default 1)</dim>");
     const usage = stdout.split("\n").filter((line) => /^ {2}\S*passtivus/.test(line));
-    expect(usage).toHaveLength(9);
+    expect(usage).toHaveLength(10);
     for (const line of usage) expect(line).toMatch(/^ {2}<cyan>passtivus[^/]*<\/cyan> {2,}\S/);
     // No color runs from one line into the next.
     for (const line of stdout.split("\n")) {
@@ -1813,10 +1891,10 @@ describe("--explain", () => {
   });
 
   it("copes with parts that are worth nothing", async () => {
-    const lineFile = (name: string) =>
+    const read = (name: string) =>
       name === "credits" ? CREDITS : [["someone alphabetized the garden gnomes", 0, 0, 1]];
     const bare = ["--digits", "0", "--symbols", "0", "--force", "--explain"];
-    const { code, stderr } = await capture(bare, { lineFile });
+    const { code, stderr } = await capture(bare, { shelf: fakeShelf(read) });
     expect(code).toBe(EXIT.ok);
     expect(stderr).toContain("  0 bits · too weak\n");
     expect(stderr).toMatch(/^ {2}0\.0 bits {2}█ {21}1 random line, 1 of 1$/m);
@@ -1994,6 +2072,7 @@ describe("the show's names", () => {
       ["big-salad", "-w", "7", "--json"],
       ["gen", "-w", "7", "--json"],
     ],
+    [["library-card"], ["fetch-lines"]],
     [["understudy"], ["rehearse"]],
     [["bookman"], ["pools"]],
     [
@@ -2046,6 +2125,7 @@ describe("the show's names", () => {
       ["passtivus regift [options] ", "phrase"],
       ["passtivus airing ", "check"],
       ["passtivus big-salad [options] ", "words, gen"],
+      ["passtivus library-card ", "fetch-lines"],
       ["passtivus understudy ", "rehearse"],
       ["passtivus bookman ", "pools"],
       ["passtivus vandelay <file> ", "import"],
@@ -2165,9 +2245,9 @@ describe("mistakes", () => {
   it("doesn't hide unexpected failures", async () => {
     const random = { getRandomValues: () => undefined };
     await expect(capture([], { random })).rejects.toThrow("random source looks broken");
-    const lineFile = () => {
+    const read = () => {
       throw new Error("disk on fire");
     };
-    await expect(capture([], { lineFile })).rejects.toThrow("disk on fire");
+    await expect(capture([], { shelf: fakeShelf(read) })).rejects.toThrow("disk on fire");
   });
 });

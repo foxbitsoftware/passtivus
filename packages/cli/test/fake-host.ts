@@ -2,6 +2,7 @@ import type { CreditsFile, LineFile } from "@passtivus/core";
 import { numberedLines } from "../../core/test/made-up-lines.ts";
 import { seeded } from "../../core/test/random-sources.ts";
 import type { Host } from "../src/host.ts";
+import type { Shelf } from "../src/shelf.ts";
 
 /** Made-up credits: nobody on the show is called this. */
 export const CREDITS: CreditsFile = {
@@ -17,6 +18,11 @@ export function fakeLineFile(name: string): CreditsFile | LineFile {
   if (name === "credits") return CREDITS;
   const [count, words] = name === "famous" ? [256, 3] : [4504, Number(name)];
   return numberedLines(count, words).map((text, i) => [text, i % 2, i % 3, 1]);
+}
+
+/** A shelf that has the made-up lines, or whatever `read` gives. */
+export function fakeShelf(read: Shelf["read"] = fakeLineFile): Shelf {
+  return { path: "/home/art/lines", read, isComplete: () => true, save: () => {} };
 }
 
 const [START, END] = ["\x1b]", "\x07"];
@@ -67,7 +73,10 @@ export function fakeHost(overrides: Partial<Host> = {}) {
       seen.copied.push(text);
       return 30;
     },
-    lineFile: fakeLineFile,
+    shelf: fakeShelf(),
+    download: async () => {
+      throw new Error("Went online without library-card");
+    },
     settingsFile: {
       path: "/home/art/settings.json",
       read: () => seen.settings,

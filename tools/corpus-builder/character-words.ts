@@ -1,6 +1,6 @@
 /** Picks the words that each character favors, for `passtivus words --character`. */
-import { wordsOf } from "./sentences.ts";
-import type { Speech } from "./transcript.ts";
+import { wordsOf } from "../../packages/cli/src/library/sentences.ts";
+import type { Speech } from "../../packages/cli/src/library/transcript.ts";
 
 /** With fewer, each word would be worth less than 7.6 bits, and a passphrase would need many. */
 export const FEWEST_CHARACTER_WORDS = 200;

@@ -2,7 +2,8 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ensureSource, readSource, sha256 } from "./download.ts";
+import { sha256 } from "../../packages/cli/src/library/source.ts";
+import { ensureSource, readSource } from "./download.ts";
 
 const CONTENT = "a file about nothing\n";
 const FILE = { name: "nothing.csv", bytes: CONTENT.length, sha256: sha256(CONTENT) };

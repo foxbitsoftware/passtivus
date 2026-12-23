@@ -1,13 +1,8 @@
-import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { SourceFile } from "./source.ts";
+import { type SourceFile, sha256 } from "../../packages/cli/src/library/source.ts";
 
 const TIMEOUT_MS = 60_000;
-
-export function sha256(content: string | Uint8Array): string {
-  return createHash("sha256").update(content).digest("hex");
-}
 
 /** Reads a source file, and refuses one that isn't exactly the pinned version. */
 export function readSource(folder: string, file: SourceFile): Uint8Array {

@@ -1,65 +1,67 @@
 {
   "source": "github.com/4m4n5/the-seinfeld-chronicles@a0846b42d77b48efc0fab59e2949af1b413bbaf1",
-  "pools": {
-    "packages/core/data/lines/2.json": {
+  "lines": {
+    "2": {
       "size": 2684,
       "sha256": "1f4e48c7418ad51e3e4bec8c1f6cbfb7946741c8ad2efa3d879d47778e2f5355"
     },
-    "packages/core/data/lines/3.json": {
+    "3": {
       "size": 3494,
       "sha256": "ceafeab3f07e5dd9d071ae474f3403206dbd08b0c546236f57b17127156b840c"
     },
-    "packages/core/data/lines/4.json": {
+    "4": {
       "size": 4384,
       "sha256": "700c42d74afa6eaeec3aa8aaf7a0f0a419effc855decc655c16e924ccc21ba28"
     },
-    "packages/core/data/lines/5.json": {
+    "5": {
       "size": 4504,
       "sha256": "3bdbeca1a47313b5c484599e52c04c0fbe28583fff5ee4dc37fdafc2344fe3e1"
     },
-    "packages/core/data/lines/6.json": {
+    "6": {
       "size": 4120,
       "sha256": "97e2cee1b20408781ba52c19cbcfaf5216cb0c2190297ddecfe7cc85d2708f18"
     },
-    "packages/core/data/lines/7.json": {
+    "7": {
       "size": 3632,
       "sha256": "3f28b8b325827a3a032329d75f10dbb127e602e1cdd37aa77681913bed2cfe90"
     },
-    "packages/core/data/lines/8.json": {
+    "8": {
       "size": 2942,
       "sha256": "d939f32f34cf8b1631c56497d2718f3bcf6109475fa001ac33a2398b442515ec"
     },
-    "packages/core/data/lines/9.json": {
+    "9": {
       "size": 2378,
       "sha256": "d67ec5a76ad2d8911e9b8ef7c60beee3ad4c71c1f9b03074daeacda30bd4f59d"
     },
-    "packages/core/data/lines/10.json": {
+    "10": {
       "size": 1886,
       "sha256": "29855a0a48b844e65161d6f7ac3b207de02b3258a8331c7e6d4bf13893f443ff"
     },
-    "packages/core/data/lines/11.json": {
+    "11": {
       "size": 1517,
       "sha256": "3113e5f418bfe32a07a59f5e420d1ffafdcf45cdcfdb53f507903770e14018e0"
     },
-    "packages/core/data/lines/12.json": {
+    "12": {
       "size": 1201,
       "sha256": "4c45f3a91fc83fc0e24ced4fc4e4f578566f1065e3e8cf7d825b8c0a032f9813"
     },
-    "packages/core/data/lines/famous.json": {
+    "famous": {
       "size": 256,
       "sha256": "8d06b8ddd4d4452f1527e8975628f4f1ef4e01ba15acebef2643d30b59e2c29d"
     },
-    "packages/core/data/lines/credits.json": {
+    "credits": {
       "size": 1005,
       "sha256": "5905828b8782267987e6b3c8f99fb525508e120715fc1edac9de733dc82a22a5"
-    },
+    }
+  },
+  "words": {
     "packages/core/src/words/script.ts": {
       "size": 4096,
-      "sha256": "8085058028f05187a9eed0ddba2837a14f4c52cf16052aa790a6667c64f62500"
+      "sha256": "b364dcac824ce03fa4923fb5629cdb61538a1ccba5cd07afa46b199913aed683"
     },
     "packages/core/src/words/characters.ts": {
       "size": 11,
-      "sha256": "52b7099c3a32765bcd0e45e65e022f818f12eac79aa1b956b46d1349ebf53c11"
+      "sha256": "2358974bc59934d01faa7ae9c283d8488b0246a0477646e4a6173af94527197c"
     }
   }
 }

@@ -4,13 +4,16 @@ import {
   DEFAULT_PHRASE_SEPARATOR,
   FLOOR_BITS,
   hatch,
+  type LinePool,
   type PhraseRecipe,
   planPhrase,
+  RefusedError,
+  SettingsError,
   tierFor,
 } from "@passtivus/core";
 import type { Plan } from "./generate.ts";
 import type { Host } from "./host.ts";
-import { loadPool } from "./lines.ts";
+import { loadPool, standIns } from "./lines.ts";
 import { maskEnds } from "./mask.ts";
 import { extrasFrom, type Options, toNumber } from "./options.ts";
 
@@ -21,16 +24,7 @@ export function phrasePlan(
   host: Host,
 ): Plan {
   const { pool, character } = loadPool(options, host);
-  // Most characters have too few lines for the usual recipe, so it goes as far as it takes.
-  const least = character !== undefined && !options.famous ? FLOOR_BITS : undefined;
-  const recipe = planPhrase({
-    ...extrasFrom(options, DEFAULT_PHRASE_EXTRAS),
-    pool,
-    lines: toNumber(options.lines),
-    bits: toNumber(options.bits) ?? least,
-    separator: options.sep,
-    force: options.force,
-  });
+  const recipe = recipeFor(options, pool);
   const [thanks = "Said by"] = regifted ? hatch({ type: "regift" }, { tinsel }) : ["—"];
   return {
     mode: "phrase",
@@ -50,6 +44,30 @@ export function phrasePlan(
     creditLine: (credit) => `${thanks} ${creditText(credit)}`,
     ...guidance(recipe, { famous: options.famous === true, character, tinsel }),
   };
+}
+
+function recipeFor(options: Options, pool: LinePool): PhraseRecipe {
+  // Most characters have too few lines for the usual recipe, so it goes as far as it takes.
+  const least = options.character !== undefined && !options.famous ? FLOOR_BITS : undefined;
+  return planPhrase({
+    ...extrasFrom(options, DEFAULT_PHRASE_EXTRAS),
+    pool,
+    lines: toNumber(options.lines),
+    bits: toNumber(options.bits) ?? least,
+    separator: options.sep,
+    force: options.force,
+  });
+}
+
+/** Throws if the settings can't work, whatever the lines are. For when they aren't here. */
+export function checkWithoutLines(options: Options): void {
+  try {
+    recipeFor(options, standIns(options));
+  } catch (error) {
+    if (!(error instanceof RefusedError) || error.reason !== "too weak") throw error;
+    // Its message has a number in it, but with the real lines that would be lower still.
+    throw new SettingsError(`That's below the ${FLOOR_BITS}-bit minimum, whatever the lines are`);
+  }
 }
 
 function creditText({ speaker, title, episode }: Credit): string {

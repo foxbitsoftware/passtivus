@@ -138,6 +138,11 @@ export function withCommand(line: string, host: Host): string {
   return line.replace(/(?<=: )passtivus .+$/, (command) => host.style("cyan", command));
 }
 
+/** Starts with a capital, for text that errors have after "passtivus:". */
+export function sentence(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** What the keys do. Where they can't look like keys, it takes a colon to tell them apart. */
 export function keyHints(keys: readonly (readonly [string, string])[], host: Host): string {
   const plain = host.style("inverse", "key") === "key";

@@ -3,9 +3,9 @@
  * repository then holds no dialogue, and every quote is word for word what the source
  * says, with its speaker and episode.
  */
-import { createHash } from "node:crypto";
-import { containsAny, isHardToRetype, type Line } from "./lines.ts";
+import { containsAny, isHardToRetype, type Line, phraseFinder } from "./line-pools.ts";
 import { wordsOf } from "./sentences.ts";
+import { sha256 } from "./source.ts";
 import type { Speech } from "./transcript.ts";
 
 export interface Pointer {
@@ -38,7 +38,7 @@ export function formatPointer({ row, first, count, check, episode }: Pointer): s
 }
 
 export function lineCheck(text: string): string {
-  return createHash("sha256").update(text).digest("hex").slice(0, 8);
+  return sha256(text).slice(0, 8);
 }
 
 /**
@@ -53,7 +53,6 @@ export function resolveFamous(
 ): Line[] {
   const isBanned = containsAny(banned);
   const byRow = new Map(speeches.map((speech) => [speech.row, speech]));
-  const said = speeches.map((speech) => ` ${wordsOf(speech.text).join(" ")} `);
   const lines = new Map<string, Line>();
   for (const pointer of pointers) {
     const { row, first, count, check, episode } = pointer;
@@ -69,10 +68,24 @@ export function resolveFamous(
       throw new Error(`This can't be a passphrase line: ${formatPointer(pointer)}`);
     }
     if (lines.has(text)) throw new Error(`Listed twice: ${formatPointer(pointer)}`);
-    const times = said.filter((speechText) => speechText.includes(` ${text} `)).length;
-    lines.set(text, { text, episode: speech.episode, character: speech.character, times });
+    lines.set(text, { text, episode: speech.episode, character: speech.character, times: 0 });
   }
-  return [...lines.values()].sort((a, b) => (a.text < b.text ? -1 : 1));
+  const times = countSpeeches([...lines.keys()], speeches);
+  return [...lines.values()]
+    .map((line) => ({ ...line, times: times.get(line.text) ?? 0 }))
+    .sort((a, b) => (a.text < b.text ? -1 : 1));
+}
+
+/** In how many speeches each of these lines is said. */
+function countSpeeches(lines: readonly string[], speeches: readonly Speech[]): Map<string, number> {
+  const find = phraseFinder(lines);
+  const times = new Map<string, number>();
+  for (const speech of speeches) {
+    for (const line of find(wordsOf(speech.text).join(" "))) {
+      times.set(line, (times.get(line) ?? 0) + 1);
+    }
+  }
+  return times;
 }
 
 /** Every place where these words are said in a row. */

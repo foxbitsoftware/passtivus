@@ -7,6 +7,7 @@ import { helpText } from "./help.ts";
 import type { Host } from "./host.ts";
 import { exportCommand, importCommand } from "./import.ts";
 import { interactive } from "./interactive.ts";
+import { LibraryError } from "./library/download.ts";
 import { NoLinesError } from "./lines.ts";
 import { page, poster, withCommand, wrap } from "./look.ts";
 import {
@@ -36,6 +37,8 @@ const COMMANDS: ReadonlyMap<string, Command> = new Map([
   ["big-salad", "words"],
   ["words", "words"],
   ["gen", "words"],
+  ["library-card", "fetch-lines"],
+  ["fetch-lines", "fetch-lines"],
   ["airing", "check"],
   ["check", "check"],
   ["understudy", "rehearse"],
@@ -56,8 +59,11 @@ function commandFor(typed: string, file: string | undefined): Command | undefine
 /** These ask for a password, so whatever is typed after them is probably that. */
 const ASKS: ReadonlySet<Command | undefined> = new Set<Command>(["check", "rehearse"]);
 
+/** What can come after a command's name. The others take nothing. */
+const ARGUMENT: Partial<Record<Command, string>> = { import: "file", "fetch-lines": "folder" };
+
 /** Mistakes and missing pieces that a message can explain. Anything else is a bug. */
-const EXPECTED = [SettingsError, ClipboardError, NoLinesError, LookupError];
+const EXPECTED = [SettingsError, ClipboardError, NoLinesError, LookupError, LibraryError];
 
 /** How to get past a refusal, besides --force. */
 const STRONGER: Partial<Record<Command, string>> = {
@@ -108,10 +114,12 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
   // They take no option with a value, so "-secret" isn't one, though it reads as --sep.
   const hasValue = Object.values(options).some((value) => typeof value === "string");
   if (ASKS.has(command) && (extra !== undefined || hasValue)) return passwordTyped(typed, host);
-  if (command === "import" ? more !== undefined : extra !== undefined) {
-    return command === "import"
-      ? fail(`"${typed}" takes one file at a time. Try --help.`, host)
-      : fail(`"${typed}" doesn't take arguments, but got "${extra}". Try --help.`, host);
+  const argument = ARGUMENT[command];
+  if (argument !== undefined && more !== undefined) {
+    return fail(`"${typed}" takes one ${argument} at a time. Try --help.`, host);
+  }
+  if (argument === undefined && extra !== undefined) {
+    return fail(`"${typed}" doesn't take arguments, but got "${extra}". Try --help.`, host);
   }
   /** Saved options that are part of what went wrong. */
   let blamed: readonly string[] = [];
@@ -121,6 +129,12 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
     if (command === "import") {
       if (extra === undefined) throw new SettingsError("import what? Name a file after it");
       importCommand(extra, tinsel, host);
+      return EXIT.ok;
+    }
+    if (command === "fetch-lines") {
+      // Loaded only here, because it's needed once.
+      const { libraryCard } = await import("./library-card.ts");
+      await libraryCard(extra, tinsel, host);
       return EXIT.ok;
     }
     if (saved instanceof Error) {
@@ -246,8 +260,9 @@ function fail(message: string, host: Host): ExitCode {
 }
 
 function complaint(message: string, host: Host): string {
-  const line = `${host.style(["bold", "red"], "passtivus:")} ${withCommand(message, host)}`;
-  return host.interactive ? wrap(line, host.columns).join("\n") : line;
+  const [first = "", ...others] = message.split("\n").map((line) => withCommand(line, host));
+  const lines = [`${host.style(["bold", "red"], "passtivus:")} ${first}`, ...others];
+  return lines.flatMap((line) => (host.interactive ? wrap(line, host.columns) : [line])).join("\n");
 }
 
 /** What follows `airing` or `understudy` is probably the password, so this never repeats any of it. */

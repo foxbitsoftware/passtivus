@@ -122,7 +122,7 @@ describe("fetchLeakedHashes", () => {
 });
 
 describe("everything else", () => {
-  it("has no way to go online", () => {
+  it("has no way to go online, except to get the lines", () => {
     const online = /\bfetch\(|\b(node:)?(https?|http2|net|tls|dgram|dns)["']|WebSocket|EventSource/;
     const packages = join(import.meta.dirname, "..", "..");
     const files = readdirSync(packages, { recursive: true, encoding: "utf8" }).filter(
@@ -130,6 +130,9 @@ describe("everything else", () => {
     );
     const found = files.filter((file) => online.test(readFileSync(join(packages, file), "utf8")));
     expect(files.length).toBeGreaterThan(40);
-    expect(found).toEqual([join("cli", "src", "breaches.ts")]);
+    expect(found.sort()).toEqual([
+      join("cli", "src", "breaches.ts"),
+      join("cli", "src", "library", "download.ts"),
+    ]);
   });
 });

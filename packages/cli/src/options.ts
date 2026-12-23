@@ -43,7 +43,8 @@ export type OptionName = keyof typeof OPTIONS;
 export type Options = ReturnType<typeof parseOptions>["values"];
 /** The commands that generate something. */
 export type Mode = "phrase" | "words";
-export type Command = Mode | "check" | "rehearse" | "pools" | "import" | "export" | "festivus";
+export type Command =
+  Mode | "fetch-lines" | "check" | "rehearse" | "pools" | "import" | "export" | "festivus";
 
 /** Splits the command line into options and the rest. Throws on unknown options. */
 export function parseOptions(argv: readonly string[]) {
@@ -112,6 +113,7 @@ const ONLY_FOR: Partial<Record<OptionName, Mode>> = {
 };
 /** Commands that generate nothing, and the few options they do take. */
 const TAKES: Partial<Record<Command, readonly OptionName[]>> = {
+  "fetch-lines": ["defaults"],
   check: ["json", "breach-check", "out-there", "defaults"],
   rehearse: ["defaults"],
   pools: ["json", "defaults"],

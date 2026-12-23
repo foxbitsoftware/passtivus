@@ -39,7 +39,7 @@ pnpm-debug.log*
 # Transcripts live here locally; only derived, curated wordlists are committed.
 corpus/
 *.corpus.*
-# Line pools generated from the corpus are bundled at build time, never committed.
+# Line pools generated from the corpus. Everyone builds their own; they never ship either.
 packages/*/data/lines/
 **/lines/[0-9]*.json
 

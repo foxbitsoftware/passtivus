@@ -2,6 +2,7 @@
  * Packs the packages, installs the tarballs into an empty folder the way a person
  * would, and runs the installed command. This catches what tests of the sources
  * can't: a file missing from the tarball, a broken bin entry, or test code that ships.
+ * It also makes sure that nothing from the show ships, with the leak guard's rules.
  *
  * Needs a build first: npm run build && npm run check:package
  */
@@ -20,12 +21,20 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  EDITION,
+  type Lock,
+  makeEdition,
+  readLock,
+} from "../../packages/cli/src/library/edition.ts";
+import { sha256 } from "../../packages/cli/src/library/source.ts";
 import { MAX_LINE_WORDS, MIN_LINE_WORDS } from "../../packages/core/src/index.ts";
+import { checkFile } from "../guards/leaks.ts";
 
 const MIN_BITS = 70;
 /** All a package may contain. npm adds the README and license if there are any. */
 const ALLOWED =
-  /^(dist\/(?!.*\.test\.).+\.(js|d\.ts)(\.map)?|dist\/lines\/(\d+|famous|credits)\.json|package\.json|README\.md|LICENSE)$/;
+  /^(dist\/(?!.*\.test\.).+\.(js|d\.ts)(\.map)?|dist\/library\/(config\/[a-z-]+\.txt|pools\.lock\.json)|package\.json|README\.md|LICENSE)$/;
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), "passtivus-package-"));
@@ -59,15 +68,30 @@ function check(folder: string): string {
   const tarballs = readdirSync(packed).map((file) => join(packed, file));
   npm(["install", "--global", "--offline", "--prefix", prefix, ...tarballs]);
 
+  const modules = join(prefix, "lib/node_modules");
+  for (const { name, files } of Object.values(report)) {
+    for (const { path } of files) {
+      const [leak] = checkFile(path, readFileSync(join(modules, name, path)));
+      assert(leak === undefined, `${name} would ship ${path}: ${leak?.reason}`);
+    }
+  }
+
   const { version } = JSON.parse(readFileSync(join(root, "packages/cli/package.json"), "utf8")) as {
     version: string;
   };
+  const data = join(folder, "data");
   const passtivus = (...args: string[]) => passtivusWith("", ...args);
   const passtivusWith = (input: string, ...args: string[]) => {
     const { status, stdout, stderr, error } = spawnSync(join(prefix, "bin/passtivus"), args, {
       cwd: folder, // so nothing resolves from the repository
-      // Settings that someone saved on this computer would change what it does.
-      env: { ...process.env, XDG_CONFIG_HOME: folder, APPDATA: folder },
+      // Settings and lines that someone has on this computer would change what it does.
+      env: {
+        ...process.env,
+        XDG_CONFIG_HOME: folder,
+        APPDATA: folder,
+        XDG_DATA_HOME: data,
+        LOCALAPPDATA: data,
+      },
       encoding: "utf8",
       input,
     });
@@ -89,13 +113,10 @@ function check(folder: string): string {
   assert(bits >= MIN_BITS, `words are only ${bits} bits; they should be at least ${MIN_BITS}`);
   assert.equal(passtivus("words", "--words", "1").status, 2, "a weak passphrase wasn't refused");
 
-  const lines = join(prefix, "lib/node_modules/@passtivus/core/dist/lines");
-  if (!existsSync(lines)) {
-    const missing = passtivus();
-    assert.equal(missing.status, 1, "phrase mode didn't notice that it has no lines");
-    assert.match(missing.stderr, /built without the lines/);
-    writeMadeUpLines(lines);
-  }
+  const missing = passtivus();
+  assert.equal(missing.status, 1, "phrase mode didn't notice that it has no lines");
+  assert.match(missing.stderr, /^To get them: passtivus library-card$/m);
+  getLines(folder, join(data, "passtivus"), join(modules, "passtivus/dist/library"), passtivus);
   const phrase = passtivus();
   assert.equal(phrase.status, 0, phrase.stderr);
   assert.match(phrase.stdout, /^[a-z]+( [a-z]+){4} \d\d[^\w\s]\n$/);
@@ -103,7 +124,7 @@ function check(folder: string): string {
 
   // Trying --copy would overwrite the clipboard. Its helper is a file that nothing imports,
   // so make sure that it's there.
-  const helper = join(prefix, "lib/node_modules/passtivus/dist/clear-later.js");
+  const helper = join(modules, "passtivus/dist/clear-later.js");
   assert(existsSync(helper), "the helper that clears the clipboard is missing");
 
   const check = passtivusWith(phrase.stdout, "check", "--json");
@@ -137,14 +158,46 @@ function dependencies(): string[] {
     .map(([path]) => `./${path}`);
 }
 
+/** Gets the lines the way anyone would, if the transcripts are here. This check never goes online. */
+function getLines(
+  folder: string,
+  shelves: string,
+  library: string,
+  passtivus: (...args: string[]) => { status: number | null; stderr: string },
+): void {
+  // Reading its lists comes first, so this fails if one of them didn't ship.
+  const { scripts, episodes } = EDITION.source;
+  for (const { name } of [scripts, episodes]) writeFileSync(join(folder, name), "made up\n");
+  const refused = passtivus("library-card", folder);
+  assert.equal(refused.status, 1, "library-card took made-up transcripts for the real ones");
+  assert.match(refused.stderr, /isn't the version that Passtivus knows/);
+  assert(!existsSync(shelves), "library-card saved something that it had refused");
+
+  const corpus = join(root, "corpus");
+  if (![scripts, episodes].every(({ name }) => existsSync(join(corpus, name)))) {
+    // The installed copy only takes the lines in its lock, so it gets another lock.
+    const lines = writeMadeUpLines((id) => join(shelves, `lines-${id}`));
+    writeFileSync(join(library, "pools.lock.json"), JSON.stringify({ ...readLock(), lines }));
+    return;
+  }
+  const card = passtivus("library-card", corpus);
+  assert.equal(card.status, 0, card.stderr);
+  assert.deepEqual(
+    readdirSync(join(shelves, `lines-${EDITION.id}`)).sort(),
+    Object.keys(EDITION.lines)
+      .map((name) => `${name}.json`)
+      .sort(),
+  );
+}
+
 /**
  * CI has no transcripts, so it tries phrase mode on lines like "abca irons a wetsuit twice".
  * Every file is there, as in a real build, or `check` would take the set for missing.
  */
-function writeMadeUpLines(folder: string): void {
+function writeMadeUpLines(folderFor: (id: string) => string): Lock["lines"] {
   const rest = "irons a wetsuit twice while my parrot whistles opera very loudly".split(" ");
-  const write = (name: string, contents: unknown) =>
-    writeFileSync(join(folder, `${name}.json`), JSON.stringify(contents));
+  const files = new Map<string, string>();
+  const write = (name: string, contents: unknown) => files.set(name, JSON.stringify(contents));
   const lines = (count: number, words: number) =>
     Array.from({ length: count }, (_, i) => [
       [spell(i), ...rest.slice(0, words - 1)].join(" "),
@@ -153,12 +206,19 @@ function writeMadeUpLines(folder: string): void {
       1,
     ]);
 
-  mkdirSync(folder);
   for (let words = MIN_LINE_WORDS; words <= MAX_LINE_WORDS; words++) {
     write(String(words), lines(4096, words));
   }
   write("famous", [["that sandwich hired an agent", 0, 0, 1]]);
   write("credits", { episodes: [["S99E01", "The Wetsuit"]], characters: ["Nobody"] });
+
+  const entries = Object.fromEntries(
+    [...files].map(([name, text]) => [name, { size: 1, sha256: sha256(text) }]),
+  );
+  const folder = folderFor(makeEdition(EDITION.source, entries).id);
+  mkdirSync(folder, { recursive: true });
+  for (const [name, text] of files) writeFileSync(join(folder, `${name}.json`), text);
+  return entries;
 }
 
 function npm(args: string[]): string {
