@@ -37,8 +37,8 @@ $ passtivus
 
   Serenity now, breaches never.
 
-nobody irons a wetsuit twice 49@
-  — Nobody, "The Wetsuit" (S99E01)
+festivus is all too real 49@
+  — George, "The Strike" (S09E10)
 
   █████ ▌░░░░ ░░░░░ ░░░░░ ░░░░░  22 bits · Shrinkage (weak)
 
@@ -48,7 +48,7 @@ nobody irons a wetsuit twice 49@
   For a password manager or disk encryption, use: passtivus big-salad
 ```
 
-That line is made up, so that this page doesn't quote the show. The real ones are real.
+That line is from the show, like every one that `passtivus` gives you. It's the only one that this page and the README quote.
 
 | Command | What you get |
 |---|---|

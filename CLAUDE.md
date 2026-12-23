@@ -105,7 +105,7 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 **Docs:**
 - `README.md` is the tour, told by "a man with a catalog": never name him, and keep the part about security in plain words. `docs/manual.md` has the details, `CONTRIBUTING.md` is for developers, and `packages/{core,estimate}/README.md` are those packages' pages on npm.
 - `packages/cli/README.md` and every package's `LICENSE` are copies that the build makes (`tools/copy-docs.ts`), and git ignores them. Edit the ones in the root.
-- `tools/docs/docs.test.ts` checks the names from the show, the commands, their strengths, the number of lines and the links. A new name goes in both the README and the manual.
+- `tools/docs/docs.test.ts` checks the names from the show, the commands, their strengths, the number of lines, the links, and that the example is the same everywhere. A new name goes in both the README and the manual.
 
 **From transcripts to lines** (`packages/cli/src/library/`), which ships with the CLI:
 - `line-files.ts` has the pure functions: `readSpeeches(transcripts, config)`, then `buildLineFiles(speeches, config, source)`. The steps run in this order: `transcript.ts` (rows to speeches) → `sentences.ts` → `line-pools.ts` (filters and dedup), with `famous.ts` alongside.
@@ -136,7 +136,7 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 
 - **Never commit transcripts.**
   - `corpus/` (raw CSVs and generated lines, local only) and line pools (`packages/*/data/lines/`, where they used to be, and `lines/<n>.json` anywhere) are git-ignored.
-  - Don't paste transcript excerpts into code, tests or docs, famous lines included. Test fixtures must be synthetic and go in `tools/corpus-builder/fixtures/` (32 KiB cap).
+  - Don't paste transcript excerpts into code, tests or docs, famous lines included. The owner allows one line, as the example in the README, its picture and the manual: don't add others. Test fixtures must be synthetic and go in `tools/corpus-builder/fixtures/` (32 KiB cap).
 - **The leak guard** (`tools/guards/`) runs from the git hooks in `.githooks/` and in CI. The pre-commit hook checks staged files, commit-msg checks the commit's real identity (`git var`), and CI checks every tracked file and commit. It rejects:
   - transcript paths and file names
   - line pools, by path (`lines/<n>.json` anywhere) or by shape (`[text, episode, character, count]` JSON)
@@ -146,7 +146,7 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 
   When adding a rule, change `leaks.ts` and its test together.
 - **Commits** use the repo-level `user.email`, a `@users.noreply.github.com` address. Keep personal emails out of commits and files.
-- **Merge PRs locally** (`git merge --no-ff <branch>` on an up-to-date `main`, then push), until the owner confirms GitHub's "Keep my email addresses private" is on. A merge made on GitHub is authored with the account's commit email. GitHub marks the PR merged once its commits reach `main`.
+- **Merge PRs locally** (`git merge --no-ff <branch>` on an up-to-date `main`, then push), so that the hooks check the merge commit. The owner has turned on GitHub's "Keep my email addresses private" (December 23, 2026), so a merge made on GitHub wouldn't show a personal address either. GitHub marks the PR merged once its commits reach `main`.
 - **Pre-commit lint** (`tools/hooks/lint-staged.ts`) checks the staged versions of files, not the working-tree copies. A partly staged file is judged by what will actually be committed.
 - **`.npmrc` sets `ignore-scripts=true`.** Lifecycle and pre/post scripts never run, so don't rely on them; use an explicit `npm run` step instead. Versions are saved exact.
 - **Dependency budget:** core has none, and the CLI has only core and estimate (it shells out to the system's clipboard tool). zxcvbn-ts is only in `estimate`, which the CLI loads only for `check`.

@@ -91,6 +91,16 @@ describe("the README and the manual", () => {
     expect(read(README)).toContain(`There are ${lines.toLocaleString("en-US")}.`);
   });
 
+  it("quote the same line from the show, and so does the picture", () => {
+    const [, line = "", credit = ""] =
+      /^\$ passtivus\n\n(.+ \d\d[^\w\s])\n {2}— (.+)$/m.exec(read(README)) ?? [];
+    expect(credit).toMatch(/^\w+, ".+" \(S\d\dE\d\d\)$/);
+    expect(read(MANUAL)).toContain(`${line}\n  — ${credit}\n`);
+    const picture = read("docs/images/hero.svg").replace(/<[^>]*>/g, "");
+    expect(picture).toContain(line);
+    expect(picture.replace(/[“”]/g, '"')).toContain(credit);
+  });
+
   it("never say who the man with the catalog is", () => {
     for (const page of [README, MANUAL]) expect(read(page)).not.toMatch(/peterman/i);
   });
