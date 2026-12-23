@@ -146,7 +146,7 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 
   When adding a rule, change `leaks.ts` and its test together.
 - **Commits** use the repo-level `user.email`, a `@users.noreply.github.com` address. Keep personal emails out of commits and files.
-- **Merge PRs locally** (`git merge --no-ff <branch>` on an up-to-date `main`, then push), until the owner confirms GitHub's "Keep my email addresses private" is on. A merge made on GitHub is authored with the account's commit email. GitHub marks the PR merged once its commits reach `main`.
+- **Merge PRs locally** (`git merge --no-ff <branch>` on an up-to-date `main`, then push), so that the hooks check the merge commit. The owner has turned on GitHub's "Keep my email addresses private" (December 23, 2026), so a merge made on GitHub wouldn't show a personal address either. GitHub marks the PR merged once its commits reach `main`.
 - **Pre-commit lint** (`tools/hooks/lint-staged.ts`) checks the staged versions of files, not the working-tree copies. A partly staged file is judged by what will actually be committed.
 - **`.npmrc` sets `ignore-scripts=true`.** Lifecycle and pre/post scripts never run, so don't rely on them; use an explicit `npm run` step instead. Versions are saved exact.
 - **Dependency budget:** core has none, and the CLI has only core and estimate (it shells out to the system's clipboard tool). zxcvbn-ts is only in `estimate`, which the CLI loads only for `check`.

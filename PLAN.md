@@ -648,8 +648,8 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
 - ✓ The npm organization `passtivus` exists, so only its members can publish under `@passtivus`. That covers `@passtivus/core` and `@passtivus/estimate`, but not the CLI's own name, `passtivus` (see "While private").
 
 **Your side (GitHub settings → Emails)**
-- Turn on "Keep my email addresses private". Until it's on, PRs are merged locally rather than on GitHub, because a merge made on GitHub is authored with the account's commit email.
-- Turn on "Block command line pushes that expose my email".
+- ✓ "Keep my email addresses private" is on. A merge made on GitHub is authored with the account's commit email, which is the no-reply address now. PRs are still merged locally, because the hooks check the merge commit there.
+- ✓ "Block command line pushes that expose my email" is on.
 
 **From Phase 0** (built)
 - ✓ **Files written for strangers:**
@@ -695,7 +695,7 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
 - **No real lines in the docs or the tools.** They're still in the history, which isn't worth rewriting for a few short quotes.
 - **A release workflow** (`release.yml`), described under "Releasing". It refuses to run while the packages are private.
 
-**3. Owner's settings**
+**3. Owner's settings**: done ✓ (December 23, 2026)
 - GitHub's two email settings (above), and two-factor login on npm.
 
 **4. Launch, in this order**
@@ -734,7 +734,7 @@ The first release is words mode, so it doesn't wait on phrases.
 | **5 · Depth & fun** | Character mode, `rehearse`, remaining eggs, interactive mode (space rerolls, `c` copies, `q` quits), clipboard auto-clear, `pools`, `import`/`export` | CLI 1.0: built ✓; code review's fixes applied ✓; merged (PR #7) ✓. |
 | **5.5 · CLI styling** | Room between the parts of the output, color with a meaning, and terminal graphics: a strength meter, bars, a wordmark, key hints, a live countdown (§9) | Every command is easy to scan on light and dark terminals; piped passphrases, settings and errors don't change by a byte; no new dependencies. Built ✓; code review's fixes applied ✓; merged (PR #8) ✓. |
 | **5.6 · Show names and breach check** | The show's names come first in the help, messages and saved settings, and the plain ones still work (§9); `--out-there` looks passwords up in known breaches (§5) | Everything that worked before still does ✓; nothing goes online without `--out-there` ✓; checked against the real API ✓. Built ✓; code review's fixes applied ✓; merged (PR #9) ✓. |
-| **6 · Go public** | The CLI, without the lines: `library-card`, files for strangers, a release workflow, npm publish (§11) | `library-card` built ✓, code review's fixes applied ✓, merged (PR #10) ✓. Files for strangers and the release workflow built ✓, code review's fixes applied ✓ (step 2 of 4). `npm install --global passtivus`, then `passtivus library-card`, works on a clean computer; no published file has a line in it; `1.0.0` comes from CI with provenance |
+| **6 · Go public** | The CLI, without the lines: `library-card`, files for strangers, a release workflow, npm publish (§11) | `library-card` built ✓, code review's fixes applied ✓, merged (PR #10) ✓. Files for strangers and the release workflow built ✓, code review's fixes applied ✓, merged (PR #11) ✓. Owner's settings ✓ (step 3 of 4). `npm install --global passtivus`, then `passtivus library-card`, works on a clean computer; no published file has a line in it; `1.0.0` comes from CI with provenance |
 | **7 · Web app** | Static client-side web app on `core`, CSP, offline PWA. Where it gets the lines is decided then. | A public site with the same guarantees |
 
 ### Backlog
