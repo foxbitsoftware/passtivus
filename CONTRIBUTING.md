@@ -4,7 +4,7 @@ Bug reports, ideas and pull requests are welcome. For anything bigger than a fix
 
 ## Three rules
 
-- **Nothing from the show.** No lines, no transcripts and no quotes, in code, tests, docs, commit messages or issues. Use made-up ones, such as "nobody irons a wetsuit twice". Single words are fine.
+- **Nothing from the show.** No lines, no transcripts and no quotes, in code, tests, docs, commit messages or issues. Use made-up ones, such as "nobody irons a wetsuit twice". Single words are fine. The one real line in the README, which the manual shows too, is the only exception.
 - **Never weaken the randomness, and never overstate the strength.** [PLAN.md](PLAN.md) §5 has the rules. A new option needs a test that the strength shown is exact.
 - **The name from the show comes first,** in the help, the messages and the docs. A new command or option gets a plain name too (PLAN.md §9).
 

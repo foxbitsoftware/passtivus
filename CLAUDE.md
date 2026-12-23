@@ -105,7 +105,7 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 **Docs:**
 - `README.md` is the tour, told by "a man with a catalog": never name him, and keep the part about security in plain words. `docs/manual.md` has the details, `CONTRIBUTING.md` is for developers, and `packages/{core,estimate}/README.md` are those packages' pages on npm.
 - `packages/cli/README.md` and every package's `LICENSE` are copies that the build makes (`tools/copy-docs.ts`), and git ignores them. Edit the ones in the root.
-- `tools/docs/docs.test.ts` checks the names from the show, the commands, their strengths, the number of lines and the links. A new name goes in both the README and the manual.
+- `tools/docs/docs.test.ts` checks the names from the show, the commands, their strengths, the number of lines, the links, and that the example is the same everywhere. A new name goes in both the README and the manual.
 
 **From transcripts to lines** (`packages/cli/src/library/`), which ships with the CLI:
 - `line-files.ts` has the pure functions: `readSpeeches(transcripts, config)`, then `buildLineFiles(speeches, config, source)`. The steps run in this order: `transcript.ts` (rows to speeches) → `sentences.ts` → `line-pools.ts` (filters and dedup), with `famous.ts` alongside.
@@ -136,7 +136,7 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 
 - **Never commit transcripts.**
   - `corpus/` (raw CSVs and generated lines, local only) and line pools (`packages/*/data/lines/`, where they used to be, and `lines/<n>.json` anywhere) are git-ignored.
-  - Don't paste transcript excerpts into code, tests or docs, famous lines included. Test fixtures must be synthetic and go in `tools/corpus-builder/fixtures/` (32 KiB cap).
+  - Don't paste transcript excerpts into code, tests or docs, famous lines included. The owner allows one line, as the example in the README, its picture and the manual: don't add others. Test fixtures must be synthetic and go in `tools/corpus-builder/fixtures/` (32 KiB cap).
 - **The leak guard** (`tools/guards/`) runs from the git hooks in `.githooks/` and in CI. The pre-commit hook checks staged files, commit-msg checks the commit's real identity (`git var`), and CI checks every tracked file and commit. It rejects:
   - transcript paths and file names
   - line pools, by path (`lines/<n>.json` anywhere) or by shape (`[text, episode, character, count]` JSON)

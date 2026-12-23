@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/hero.svg" width="760" alt="A terminal showing the Passtivus wordmark, with a Festivus pole for the letter I, and a made-up passphrase: nobody irons a wetsuit twice 49@, worth 22 bits">
+  <img src="docs/images/hero.svg" width="760" alt="A terminal showing the Passtivus wordmark, with a Festivus pole for the letter I, and a passphrase: festivus is all too real 49@, worth 22 bits">
 </p>
 
 <p align="center">
@@ -26,15 +26,15 @@ I bought him a mint tea. I took notes.
 ```
 $ passtivus
 
-nobody irons a wetsuit twice 49@
-  — Nobody, "The Wetsuit" (S99E01)
+festivus is all too real 49@
+  — George, "The Strike" (S09E10)
 ```
 
 A real line from the show, word for word. Beneath it, on a small card, who said it and in which episode. Then two digits and a symbol, drawn at random. Don't remove them. Without them it's only a quotation, and anyone can own a quotation.
 
 You'll read it once. You'll laugh, somewhere laughing isn't done. Eleven days later, on a night train, it will still be with you.
 
-*(The one above is made up, so that this page gives none away. The real ones are real. There are 32,742.)*
+*(There are 32,742. The one above is the only one this page gives away.)*
 
 ## Send for it
 
@@ -80,7 +80,7 @@ Some sites won't admit a space. We keep a tailor.
 
 | You type | What's altered |
 |---|---|
-| `passtivus --close-talker` | Nothing between the words, and every one capitalized: `NobodyIronsAWetsuitTwice49@`. It stands closer than you'd like, and it's just as strong |
+| `passtivus --close-talker` | Nothing between the words, and every one capitalized: `FestivusIsAllTooReal49@`. It stands closer than you'd like, and it's just as strong |
 | `passtivus --low-talker` | No capitals. Not one. Lean in, but be careful what you agree to |
 | `passtivus big-salad --no-double-dip` | No word comes up twice. There are other people at this party |
 
@@ -115,7 +115,7 @@ Most have a plain name as well, for customs forms: `airing` is also `check`, and
 
 ## The fine print
 
-Passtivus is an unofficial fan project. It is not affiliated with, endorsed by or sponsored by the creators, producers, broadcasters, distributors or rights holders of *Seinfeld*. The show's name is used only to describe where the lines come from. The lines aren't part of this package: `library-card` builds them on your computer from fan-made transcripts.
+Passtivus is an unofficial fan project. It is not affiliated with, endorsed by or sponsored by the creators, producers, broadcasters, distributors or rights holders of *Seinfeld*. The show's name is used only to describe where the lines come from. Apart from the example above, the lines aren't part of this package: `library-card` builds them on your computer from fan-made transcripts.
 
 The code is under the [MIT license](LICENSE).
 

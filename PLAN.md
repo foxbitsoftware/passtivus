@@ -31,7 +31,7 @@ It starts as a CLI and grows into a web app. Both use the same core library. The
 | Famous lines in git | As pointers into the transcripts, not as text, so the repository holds no dialogue (§7) |
 | Words default | ≥ 70 bits: 6 words from the script wordlist, which is exactly 72. `--canon <n>` takes some from the canon list. |
 | Transcript source | **The Seinfeld Chronicles** (§7), downloaded and measured; see [docs/corpus-spike.md](docs/corpus-spike.md) |
-| Copyright | The public version ships no lines. Each person fetches them once, with `passtivus library-card`, and they're built on their own computer (§11). |
+| Copyright | The public version ships no lines, except for one as the README's example. Each person fetches them once, with `passtivus library-card`, and they're built on their own computer (§11). |
 | Repo | Private and public-ready. Commits use the GitHub no-reply address (already set for this repo). |
 | License | MIT |
 | README | Told by "a man with a catalog", in the style of the show's Peterman; security in plain words (§11) |
@@ -687,12 +687,12 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
 - Tarballs packed before this still have the lines in them.
 
 **2. Ready for strangers**, in a second PR: built ✓
-- **A README that sells it:** fun and easy to remember first, details later, in the voice of J. Peterman's catalog. The page never names him, because there's a real J. Peterman with a real catalog: the narrator is "a man with a catalog". It has every name from the show, commands and options alike. The facts about security are in plain words, without a voice. No real lines, and nothing that looks like a quote from the show. The details are in [docs/manual.md](docs/manual.md).
+- **A README that sells it:** fun and easy to remember first, details later, in the voice of J. Peterman's catalog. The page never names him, because there's a real J. Peterman with a real catalog: the narrator is "a man with a catalog". It has every name from the show, commands and options alike. The facts about security are in plain words, without a voice. The example is a real line, with its credit, so that people recognize it (the owner's choice on December 23, 2026: a made-up one didn't show what it's about). It's the only one, and nothing else looks like a quote from the show. The details are in [docs/manual.md](docs/manual.md).
 - **Tests keep the docs right** (`tools/docs/`): every name from the show is in the README and the manual, every command in them works, the strengths and the number of lines are right, and every link leads somewhere.
 - **Each package has a README and a LICENSE,** since npm takes them from the package's folder. The build copies the license, and the command's README with links that work anywhere. `core` and `estimate` have a page of their own.
 - **[CONTRIBUTING.md](CONTRIBUTING.md).** The leak guard holds only the owner's commits to a no-reply address now.
 - **No source maps:** they'd point to `src/`, which doesn't ship. `check:package` refuses them, and a package without a README or a license.
-- **No real lines in the docs or the tools.** They're still in the history, which isn't worth rewriting for a few short quotes.
+- **No real lines in the docs or the tools,** except for that example, which the manual and the picture show too. The others are still in the history, which isn't worth rewriting for a few short quotes.
 - **A release workflow** (`release.yml`), described under "Releasing". It refuses to run while the packages are private.
 
 **3. Owner's settings**: done ✓ (December 23, 2026)
@@ -734,7 +734,7 @@ The first release is words mode, so it doesn't wait on phrases.
 | **5 · Depth & fun** | Character mode, `rehearse`, remaining eggs, interactive mode (space rerolls, `c` copies, `q` quits), clipboard auto-clear, `pools`, `import`/`export` | CLI 1.0: built ✓; code review's fixes applied ✓; merged (PR #7) ✓. |
 | **5.5 · CLI styling** | Room between the parts of the output, color with a meaning, and terminal graphics: a strength meter, bars, a wordmark, key hints, a live countdown (§9) | Every command is easy to scan on light and dark terminals; piped passphrases, settings and errors don't change by a byte; no new dependencies. Built ✓; code review's fixes applied ✓; merged (PR #8) ✓. |
 | **5.6 · Show names and breach check** | The show's names come first in the help, messages and saved settings, and the plain ones still work (§9); `--out-there` looks passwords up in known breaches (§5) | Everything that worked before still does ✓; nothing goes online without `--out-there` ✓; checked against the real API ✓. Built ✓; code review's fixes applied ✓; merged (PR #9) ✓. |
-| **6 · Go public** | The CLI, without the lines: `library-card`, files for strangers, a release workflow, npm publish (§11) | `library-card` built ✓, code review's fixes applied ✓, merged (PR #10) ✓. Files for strangers and the release workflow built ✓, code review's fixes applied ✓, merged (PR #11) ✓. Owner's settings ✓ (step 3 of 4). `npm install --global passtivus`, then `passtivus library-card`, works on a clean computer; no published file has a line in it; `1.0.0` comes from CI with provenance |
+| **6 · Go public** | The CLI, without the lines: `library-card`, files for strangers, a release workflow, npm publish (§11) | `library-card` built ✓, code review's fixes applied ✓, merged (PR #10) ✓. Files for strangers and the release workflow built ✓, code review's fixes applied ✓, merged (PR #11) ✓. Owner's settings ✓ (step 3 of 4). `npm install --global passtivus`, then `passtivus library-card`, works on a clean computer; no published file has a line in it, except for the README's example; `1.0.0` comes from CI with provenance |
 | **7 · Web app** | Static client-side web app on `core`, CSP, offline PWA. Where it gets the lines is decided then. | A public site with the same guarantees |
 
 ### Backlog
@@ -780,7 +780,7 @@ The first release is words mode, so it doesn't wait on phrases.
 | **Generic lines** ("what are you talking about") are weak even untargeted | Dropped by default (44% of 5-word lines, costing 0.8 bits) |
 | **The transcript source disappears** | It's someone else's repository. `library-card` also takes files that you already have, and words mode never needs them. |
 | **Transcript quality** (scraped fan transcripts) | Quirks catalogued in the spike, each with a builder fix. Wording hasn't been checked against a second source. |
-| **Copyright & trademark** | No lines in git or in any package; people fetch them themselves (§11). That lowers the risk but doesn't remove it: the transcripts have no license, and Passtivus points to them. *Not legal advice.* Keep "Seinfeld" out of the name and logo, and add a non-affiliation disclaimer. |
+| **Copyright & trademark** | No lines in git or in any package, except for one short, credited one as the README's example; people fetch them themselves (§11). That lowers the risk but doesn't remove it: the transcripts have no license, and Passtivus points to them. *Not legal advice.* Keep "Seinfeld" out of the name and logo, and add a non-affiliation disclaimer. |
 | **Offensive content in the corpus** | Blocklist, filter and manual review |
 | **Easter-egg scope creep** | The MVP egg list is fixed; everything else is tied to a later phase |
 | **`check` false confidence** | Proven estimator plus Seinfeld-line detection, always labeled as an estimate |
