@@ -157,6 +157,11 @@ describe("download", () => {
       asked.push(url);
       response.end(TEXT);
     });
+    // Node 24 wants a tunnel, and Node 26 just asks. What comes through the tunnel is for us too.
+    server?.on("connect", (_, socket) => {
+      socket.write("HTTP/1.1 200 OK\r\n\r\n");
+      server?.emit("connection", socket);
+    });
     const source = { ...SOURCE, baseUrl: "http://nowhere.invalid/" };
     // Before Node 24.5, only fetch goes by that setting. An agent of its own makes http the same.
     const script = `
@@ -166,7 +171,7 @@ describe("download", () => {
       const [file, source] = ${JSON.stringify([FILE, source])};
       process.stdout.write(await download(file, source));`;
     expect(await runBehind(new URL(proxy.baseUrl).origin, script)).toBe(TEXT);
-    expect(asked).toHaveLength(1);
+    expect(asked).toEqual([expect.stringMatching(/\/nothing\.csv$/)]);
   });
 
   it("waits longer than that for a slow one, as long as it keeps coming", async () => {
