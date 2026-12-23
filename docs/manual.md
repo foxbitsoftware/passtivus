@@ -13,7 +13,7 @@ npm install --global passtivus
 passtivus library-card
 ```
 
-`passtivus library-card` gets the lines from the show: it downloads fan-made transcripts (4.5 MB) and builds the lines from them on your computer. That takes a few seconds, once. The lines aren't part of Passtivus, so without them phrases only say what to run. Everything else works. If an update changes the lines, Passtivus asks you to run it again.
+`passtivus library-card` gets the lines from the show: it downloads fan-made transcripts (4.5 MB) and builds the lines from them on your computer. That takes a few seconds, once. If the download stalls, it tries once more by itself. The lines aren't part of Passtivus, so without them phrases only say what to run. Everything else works. If an update changes the lines, Passtivus asks you to run it again.
 
 To get the lines without going online, find the two transcript files some other way and name their folder: `passtivus library-card <folder>`. It only takes the version that it knows.
 

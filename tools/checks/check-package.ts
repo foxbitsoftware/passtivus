@@ -90,18 +90,19 @@ function check(folder: string): string {
     version: string;
   };
   const data = join(folder, "data");
+  // Settings and lines that someone has on this computer would change what it does.
+  const env = {
+    ...process.env,
+    XDG_CONFIG_HOME: folder,
+    APPDATA: folder,
+    XDG_DATA_HOME: data,
+    LOCALAPPDATA: data,
+  };
   const passtivus = (...args: string[]) => passtivusWith("", ...args);
   const passtivusWith = (input: string, ...args: string[]) => {
     const { status, stdout, stderr, error } = spawnSync(join(prefix, "bin/passtivus"), args, {
       cwd: folder, // so nothing resolves from the repository
-      // Settings and lines that someone has on this computer would change what it does.
-      env: {
-        ...process.env,
-        XDG_CONFIG_HOME: folder,
-        APPDATA: folder,
-        XDG_DATA_HOME: data,
-        LOCALAPPDATA: data,
-      },
+      env,
       encoding: "utf8",
       input,
     });
@@ -117,6 +118,13 @@ function check(folder: string): string {
   assert.equal(words.status, 0, words.stderr);
   assert.match(words.stdout, /^[a-z]+(-[a-z]+)+\n$/);
   assert.equal(words.stderr, "");
+
+  // It has to end even if something keeps Node busy, as `fetch` can on Node 24.
+  const busy = "data:text/javascript,setInterval(() => {}, 1000)";
+  const bin = join(modules, "passtivus/dist/bin.js");
+  const args = ["--import", busy, bin, "words"];
+  const ended = spawnSync(process.execPath, args, { cwd: folder, env, timeout: 10_000 });
+  assert.equal(ended.status, 0, "the command didn't end after it was done");
   assert.notEqual(passtivus("words").stdout, words.stdout, "two runs gave the same passphrase");
 
   const { bits } = JSON.parse(passtivus("words", "--json").stdout) as { bits: number };

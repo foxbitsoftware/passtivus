@@ -66,8 +66,9 @@ async function fetchAll({ source }: Edition, host: Host): Promise<Transcripts> {
         tell: (more) => {
           bytes += more;
           const now = Math.floor((bytes / total) * 100);
-          if (now > percent) say(`${says} ${now}%`);
+          if (now <= percent) return; // a second try starts over, but this doesn't go back
           percent = now;
+          say(`${says} ${now}%`);
         },
       });
       if (sha256(text) === file.sha256) return text;

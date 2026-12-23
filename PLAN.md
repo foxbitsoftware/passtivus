@@ -220,6 +220,8 @@ Tiers are based on the targeted number. The number is always shown next to the t
 
 **`library-card`** downloads the two transcript files from GitHub, once (§11). It sends nothing about any password, and the request doesn't mention Passtivus. GitHub still sees that someone at that address got the transcripts. `library-card <folder>` does without.
 
+A download that stalls or gets cut off is tried once more, on a new connection: after 10 seconds of silence the first time, and 20 the second. The first try uses `fetch`, which goes through a proxy if `NODE_USE_ENV_PROXY` says so (`node:https` only does since Node 24.5). The second uses `node:https` and keeps no connection open, because on Node 26 `fetch` goes on using the one that stalled.
+
 Whoever could swap the lines could make phrases easy to guess. So the hashes of both files, and of every file made from them, ship with Passtivus:
 - Nothing is saved unless everything matches.
 - Each file is checked again whenever it's read. One that was changed counts as damaged, and isn't used.
