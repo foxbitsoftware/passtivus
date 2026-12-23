@@ -50,7 +50,9 @@ export function dataFolder(
 }
 
 /** Each edition has a folder of its own, so that lines never get mixed up with another's. */
-const FOLDER = /^lines-[0-9a-f]{8}(?:\.\w+)?$/;
+const FOLDER = /^lines-[0-9a-f]{8}$/;
+/** The folder of an edition, or a draft of one that never got finished. */
+const FOLDER_OR_DRAFT = /^lines-[0-9a-f]{8}(?:\.\w+)?$/;
 
 /** `Host.shelf` for real. Without a folder, there are no lines, and none can be saved. */
 export function makeShelf(folder: string | undefined, { id, lines }: Edition): Shelf {
@@ -68,7 +70,8 @@ export function makeShelf(folder: string | undefined, { id, lines }: Edition): S
   }
 
   const own = path.join(folder, `lines-${id}`);
-  const others = () => foldersIn(folder).filter((name) => path.join(folder, name) !== own);
+  const others = (kind: RegExp) =>
+    namesIn(folder).filter((name) => kind.test(name) && path.join(folder, name) !== own);
   const textOf = (name: string) => readFileSync(path.join(own, `${name}.json`), "utf8");
   const isIntact = (name: string, text: string) => sha256(text) === lines[name]?.sha256;
   return {
@@ -82,7 +85,7 @@ export function makeShelf(folder: string | undefined, { id, lines }: Edition): S
         if (code !== "ENOENT" && code !== "ENOTDIR") {
           throw new SettingsError(`Couldn't read the lines in ${own} (${code})`);
         }
-        throw new NoLinesError(others().length > 0 ? "outdated" : "missing");
+        throw new NoLinesError(others(FOLDER).length > 0 ? "outdated" : "missing");
       }
       if (!isIntact(name, text)) throw new NoLinesError("damaged");
       return JSON.parse(text);
@@ -105,7 +108,7 @@ export function makeShelf(folder: string | undefined, { id, lines }: Edition): S
         }
         rmSync(own, { recursive: true, force: true });
         renameSync(draft, own);
-        for (const name of others()) {
+        for (const name of others(FOLDER_OR_DRAFT)) {
           rmSync(path.join(folder, name), { recursive: true, force: true });
         }
       } catch (error) {
@@ -117,10 +120,9 @@ export function makeShelf(folder: string | undefined, { id, lines }: Edition): S
   };
 }
 
-/** The folders of all editions, and drafts that never got finished. */
-function foldersIn(folder: string): string[] {
+function namesIn(folder: string): string[] {
   try {
-    return readdirSync(folder).filter((name) => FOLDER.test(name));
+    return readdirSync(folder);
   } catch {
     return [];
   }

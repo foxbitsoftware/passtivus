@@ -103,7 +103,9 @@ describe("the shelf", () => {
     mkdirSync(join(folder, `lines-${edition.id}.Ab12cD`), { recursive: true });
     mkdirSync(join(folder, "lines-of-my-own"));
     writeFileSync(join(folder, "notes.txt"), "mine");
-    makeShelf(folder, edition).save(files);
+    const shelf = makeShelf(folder, edition);
+    expect(() => shelf.read("5")).toThrow("aren't here yet");
+    shelf.save(files);
     expect(readdirSync(folder).sort()).toEqual(
       [`lines-${edition.id}`, "lines-of-my-own", "notes.txt"].sort(),
     );
