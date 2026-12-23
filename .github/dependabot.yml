@@ -9,6 +9,11 @@ updates:
     groups:
       dev-tools:
         dependency-type: development
+    ignore:
+      # The types have to be those of the oldest Node that we support ("engines" in package.json).
+      # Newer ones would let through what that version doesn't have.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
