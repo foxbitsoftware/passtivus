@@ -38,6 +38,14 @@ class Trouble extends Error {
   }
 }
 
+/** What a server answered, however it was asked. */
+interface Answer {
+  readonly status: number;
+  readonly body: AsyncIterable<Uint8Array> | Iterable<Uint8Array>;
+}
+
+type Ask = (url: URL, signal: AbortSignal) => Promise<Answer>;
+
 /** Tries twice, if that could help. Whoever calls this has to check that it's the right file. */
 export async function download(
   file: SourceFile,
@@ -45,13 +53,14 @@ export async function download(
   { tell, signal, patience = PATIENCE }: Downloading = {},
 ): Promise<string> {
   const url = new URL(file.name, baseUrl);
-  const attempt = (wait: number) => tryOnce(url, file.bytes, { tell, signal, patience: wait });
+  const attempt = (ask: Ask, wait: number) =>
+    tryOnce(ask, url, file.bytes, { tell, signal, patience: wait });
   const again = (trouble: Trouble) => {
     if (!trouble.passing || signal?.aborted) throw trouble;
-    return attempt(patience);
+    return attempt(askAnew, patience);
   };
   try {
-    return await attempt(patience / 2).catch(again);
+    return await attempt(askFirst, patience / 2).catch(again);
   } catch (error) {
     const { message, passing } = error as Trouble;
     const files = `${scripts.name} and ${episodes.name} from ${page}`;
@@ -66,6 +75,7 @@ export async function download(
 }
 
 async function tryOnce(
+  ask: Ask,
   url: URL,
   most: number,
   { tell, signal, patience }: Downloading & { readonly patience: number },
@@ -76,13 +86,12 @@ async function tryOnce(
   signal?.addEventListener("abort", cancel);
   let size = 0;
   try {
-    const response = await ask(url, stop.signal);
-    const { statusCode: status = 0 } = response;
+    const { status, body } = await ask(url, stop.signal);
     if (status !== 200) {
       throw new Trouble(`answered with an error (${status})`, status === 429 || status >= 500);
     }
     const pieces: Uint8Array[] = [];
-    for await (const piece of unpacked(response)) {
+    for await (const piece of body) {
       late.refresh();
       if (size + piece.length > most) throw new Trouble("sent something else", false);
       pieces.push(piece);
@@ -94,7 +103,8 @@ async function tryOnce(
     tell?.(-size);
     if (error instanceof Trouble) throw error;
     if (stop.signal.reason instanceof Trouble) throw stop.signal.reason;
-    const { code } = error as NodeJS.ErrnoException;
+    const { cause = error } = error as Error; // fetch wraps what went wrong
+    const { code } = cause as NodeJS.ErrnoException;
     throw new Trouble(`couldn't be reached${code === undefined ? "" : ` (${code})`}`, true);
   } finally {
     clearTimeout(late);
@@ -103,16 +113,23 @@ async function tryOnce(
   }
 }
 
+/** With `fetch`, because that follows NODE_USE_ENV_PROXY. `node:https` only does since Node 24.5. */
+async function askFirst(url: URL, signal: AbortSignal): Promise<Answer> {
+  const { status, body } = await fetch(url, { redirect: "manual", signal });
+  return { status, body: body ?? [] };
+}
+
 /**
- * Not with `fetch`: that can share one connection between requests (HTTP/2), and goes on using it
- * after a request on it has stalled. Here such a request takes its connection with it, so the
- * second try gets another one.
+ * On a connection of its own. `fetch` can share one between requests (HTTP/2), and goes on using it
+ * after a request on it has stalled. Closing each one keeps `node:https` from using it again.
  */
-function ask(url: URL, signal: AbortSignal): Promise<IncomingMessage> {
+async function askAnew(url: URL, signal: AbortSignal): Promise<Answer> {
   const get = url.protocol === "http:" ? getPlain : getSecure; // only tests go without the "s"
-  return new Promise((resolve, reject) => {
-    get(url, { signal, headers: { "accept-encoding": "gzip" } }, resolve).on("error", reject);
+  const headers = { "accept-encoding": "gzip", connection: "close" };
+  const response = await new Promise<IncomingMessage>((resolve, reject) => {
+    get(url, { signal, headers }, resolve).on("error", reject);
   });
+  return { status: response.statusCode ?? 0, body: unpacked(response) };
 }
 
 function unpacked(response: IncomingMessage): Readable {
