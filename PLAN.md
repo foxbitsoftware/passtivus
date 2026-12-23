@@ -716,7 +716,7 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
 3. Approve the job on GitHub. It stages the packages on npm, where nobody can install them yet. It's the only job that npm trusts, so it runs no code from the repository or its dependencies.
 4. Look at them on npm, and approve them there with a second factor: `core` first, then `estimate`, then the CLI. npm adds the provenance, which says which commit and workflow they came from.
 
-A version such as `1.1.0-rc.1` gets the tag `next`, so nobody gets it without asking. If staging stops halfway, reject what's staged before running it again: npm takes each version only once.
+A version such as `1.1.0-rc.1` gets the tag `next`, so nobody gets it without asking. Any other becomes `latest`, and npm refuses to stage it if a higher one is out already. It only looks when staging, so approve or reject one version before staging the next. If staging stops halfway, reject what's staged before running it again: npm takes each version only once.
 
 ---
 

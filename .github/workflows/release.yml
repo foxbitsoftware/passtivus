@@ -65,10 +65,12 @@ jobs:
           name: packages
       - name: Stage
         run: |
+          # Without a tag it's "latest", and npm refuses if a higher version is out already. With
+          # one, even "latest", npm doesn't look.
+          tag=()
           case "$GITHUB_REF_NAME" in
-            *-*) tag=next ;; # such as v1.1.0-rc.1
-            *) tag=latest ;;
+            *-*) tag=(--tag next) ;; # such as v1.1.0-rc.1
           esac
           for name in passtivus-core passtivus-estimate passtivus; do
-            npm stage publish "./$name-${GITHUB_REF_NAME#v}.tgz" --tag "$tag" --access public --ignore-scripts
+            npm stage publish "./$name-${GITHUB_REF_NAME#v}.tgz" "${tag[@]}" --access public --ignore-scripts
           done
