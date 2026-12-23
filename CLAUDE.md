@@ -81,7 +81,8 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 **CLI shape:**
 - `packages/cli/src/cli.ts` exports `run(argv, host)`, which resolves to an exit code. `host.ts` lists everything it needs from outside (streams, terminal, keys, clock, randomness, color, clipboard, line files, saved settings, a typed password), and `bin.ts` is the thin wrapper that supplies the real ones. Tests pass `fakeHost()` from `packages/cli/test/`.
 - `options.ts` holds every option, and which command takes it. Mention new ones in `help.ts`, or a test fails. An option that would do nothing (`--place` without extras, or `--words` for a phrase) is an error, not ignored.
-- The show's names for options (`--yada`) are in `ALIASES`. `withAliases` sets the plain one (`--mask`), so check only that one.
+- **Names from the show come first** (PLAN.md §9, "Names"): use them in the help, messages, docs and examples. The plain name always works too, and the help has it as `(or: --mask)`.
+- In the code it's the other way around: `withPlainNames` sets the plain option (`--mask`) for the show's (`--yada`), so check only the plain one. A new pair goes in `SHOW_NAMES` (`options.ts`). Settings are saved by their main names (`onlyMainNames`), and read by either.
 - `phrase.ts` (the default command) and `words.ts` each turn options into a `Plan`, and `generate.ts`, or `interactive.ts` with `-i`, does the rest the same way for both. `check.ts` loads the estimate package only when it runs.
 - `run` maps the errors in `EXPECTED` to exit `1`, and `RefusedError` to `2`.
 - When generating, only passphrases go to stdout. Strength, credits, banners and jokes go to stderr. Piped output drops all of that except errors, the `--force` warning and a requested `--explain`. `--help`, `--version`, `festivus` and the report from `check` print to stdout.

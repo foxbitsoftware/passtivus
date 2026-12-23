@@ -1,4 +1,4 @@
-/** Hides a passphrase from anyone who can see the screen, for --mask. */
+/** Hides a passphrase from anyone who can see the screen, for --yada. */
 
 /**
  * "giddyup yada yada yada sponge", or only the middle if the ends can't be shown. There are

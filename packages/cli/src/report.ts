@@ -66,7 +66,7 @@ const PART_STYLES: Partial<Record<StrengthPart["kind"], Style>> = {
 };
 const STEPS = 20;
 
-/** What each part of the recipe adds, for --explain. */
+/** What each part of the recipe adds, for --feats-of-strength. */
 function breakdown({ parts }: Strength, { tinsel, count }: ReportOptions, host: Host): Section[] {
   const [title = "Strength"] = hatch({ type: "explain" }, { tinsel });
   const numbers = parts.map((part) => tenths(part.bits).toFixed(1));

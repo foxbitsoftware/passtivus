@@ -145,7 +145,7 @@ export const EGGS: readonly Egg[] = [
   },
   {
     id: "yada-yada",
-    trigger: "hidden words, with --mask or --yada",
+    trigger: "hidden words, with --yada",
     react: on("mask", "yada"),
   },
   {
@@ -193,7 +193,7 @@ export const EGGS: readonly Egg[] = [
   },
   {
     id: "airing-of-grievances",
-    trigger: "what's wrong with a password, in the check command",
+    trigger: "what's wrong with a password, in the airing command",
     react: on("grievances", "The Airing of Grievances"),
   },
   {

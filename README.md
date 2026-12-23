@@ -72,7 +72,8 @@ nobody irons a wetsuit twice 49@
 | `passtivus words --canon 3` | The first 3 words come from a hand-picked list with more of the show in it |
 | `passtivus words --bits 80` | As few words as reach 80 bits |
 | `passtivus words --words 6 --digits 2 --symbols 1` | 6 words, then 2 random digits and a symbol |
-| `passtivus words --sep ""` | `EveryWordCapitalized`, with nothing in between |
+| `passtivus words --close-talker` | `EveryWordCapitalized`, with nothing in between |
+| `passtivus words --no-double-dip` | No word comes up twice |
 
 ### Both
 
@@ -81,9 +82,12 @@ nobody irons a wetsuit twice 49@
 | `--character Kramer` | Only lines that Kramer says, or Kramer's favorite words. `passtivus pools` lists who there is |
 | `--interactive` | Shows one at a time: space for another, enter to keep it, `c` to copy, `m` to mask, `r` to rehearse, `q` to quit |
 | `--copy` | Copies to the clipboard instead of printing, and clears it after 30 seconds |
-| `--copy --mask` | The same, with a masked version on the screen, in case someone is watching |
-| `--explain` | Shows what each part adds to the strength |
+| `--copy --yada` | The same, with a masked version on the screen, in case someone is watching |
+| `--feats-of-strength` | Shows what each part adds to the strength |
+| `--low-talker` | No capitals at all |
 | `--count 5 --json` | Five of them, as JSON |
+
+Options and commands with a name from the show have a plain one too: `--mask` is the same as `--yada`, and `passtivus check` the same as `passtivus airing`. The help lists both.
 
 ### Learning it by heart
 
@@ -107,7 +111,7 @@ That replaces the options you saved before, but your word list stays. What you t
 
 ### Checking a password
 
-`passtivus check` asks for a password without showing it, estimates how strong it is and lists what's wrong with it. It knows a line from the show when it sees one. You can also pipe one in: `pbpaste | passtivus check`. Nothing is stored or sent anywhere.
+`passtivus airing` (as in "of grievances") asks for a password without showing it, estimates how strong it is and lists what's wrong with it. It knows a line from the show when it sees one. You can also pipe one in: `pbpaste | passtivus airing`. Nothing is stored or sent anywhere.
 
 `passtivus --help` lists every option. Good to know:
 
@@ -144,7 +148,7 @@ npm run check          # lint, type-check, test, browser and install checks, lea
 
 ```
 packages/core      the generator: no dependencies, no Node APIs, runs in browsers too
-packages/estimate  strength estimates for passtivus check, built on zxcvbn-ts
+packages/estimate  strength estimates for passtivus airing, built on zxcvbn-ts
 packages/cli       the passtivus command
 tools/             the corpus builder, browser and install checks, leak guard and git hooks
 ```

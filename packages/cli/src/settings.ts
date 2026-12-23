@@ -12,7 +12,15 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { SettingsError, WordPool } from "@passtivus/core";
 import type { Host } from "./host.ts";
-import { canSave, type Mode, OPTIONS, type OptionName, type Options } from "./options.ts";
+import {
+  canSave,
+  type Mode,
+  OPTIONS,
+  type OptionName,
+  type Options,
+  onlyMainNames,
+  onlyPlainNames,
+} from "./options.ts";
 
 export interface Settings {
   readonly phrase?: Options;
@@ -165,7 +173,8 @@ function parseOptionsFor(mode: Mode, json: unknown): Options {
     }
     return [name, String(value)];
   });
-  return Object.fromEntries(options.filter(([, value]) => value !== undefined)) as Options;
+  // The rest of the code goes by the plain names, such as RIVALS.
+  return onlyPlainNames(Object.fromEntries(options.filter(([, value]) => value !== undefined)));
 }
 
 function parseSavedWords(list: unknown): WordPool {
@@ -195,18 +204,18 @@ export function settingsText(settings: Settings): string {
   const { "word-list": list, phrase, words, ...rest } = settings;
   const document = {
     ...rest,
-    ...(phrase ? { phrase: withNumbers(phrase) } : {}),
-    ...(words ? { words: withNumbers(words) } : {}),
+    ...(phrase ? { phrase: asSaved(phrase) } : {}),
+    ...(words ? { words: asSaved(words) } : {}),
     ...(list ? { "word-list": list.words.join(" ") } : {}),
   };
   return `${JSON.stringify(document, null, 2)}\n`;
 }
 
-/** Numbers look better without quotes. Separators and symbols stay text: "007" isn't 7. */
-function withNumbers(options: Options): Record<string, unknown> {
+/** By their main names. Numbers look better without quotes. Separators and symbols stay text: "007" isn't 7. */
+function asSaved(options: Options): Record<string, unknown> {
   const isText = new Set(["sep", "symbol-set", "character", "length"]);
   return Object.fromEntries(
-    Object.entries(options).map(([name, value]) => [
+    Object.entries(onlyMainNames(options)).map(([name, value]) => [
       name,
       typeof value === "string" && !isText.has(name) && /^\d+(\.\d+)?$/.test(value)
         ? Number(value)
@@ -227,15 +236,14 @@ const RIVALS: readonly (readonly [OptionName, OptionName])[] = [
 export function withSaved(
   typed: Options,
   saved: Options = {},
-): { readonly options: Options; readonly used: readonly string[] } {
+): { readonly options: Options; readonly used: Options } {
   const isTyped = (name: string) => typed[name as OptionName] !== undefined;
   const isRivaled = (name: string) =>
     RIVALS.some(([a, b]) => (name === a && isTyped(b)) || (name === b && isTyped(a)));
-  const used = Object.entries(saved).filter(([name]) => !isTyped(name) && !isRivaled(name));
-  return {
-    options: { ...Object.fromEntries(used), ...typed } as Options,
-    used: used.map(([name]) => name),
-  };
+  const used: Options = Object.fromEntries(
+    Object.entries(saved).filter(([name]) => !isTyped(name) && !isRivaled(name)),
+  );
+  return { options: { ...used, ...typed }, used };
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

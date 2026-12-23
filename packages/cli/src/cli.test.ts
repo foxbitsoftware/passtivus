@@ -57,6 +57,9 @@ function expectedPhrases(options: Partial<PhraseOptions> = {}, count = 1): Phras
 const expectedPhrase = (options: Partial<PhraseOptions> = {}) =>
   `${expectedPhrases(options)[0]?.passphrase}\n`;
 
+/** The options that have a name from the show, which is their main one. */
+const PLAIN = ["mask", "explain", "lowercase", "no-repeats"];
+
 describe("phrase", () => {
   it("is the default: a line, its credit, its strength, and what that's good for", async () => {
     const result = await capture([]);
@@ -853,7 +856,7 @@ describe("import and export", () => {
   it("exports what it can import again", async () => {
     const file = {
       phrase: { length: "4-6", sep: "007", place: "random", digits: 3 },
-      words: { imported: true, "no-repeats": true, "symbol-set": "12", symbols: 1 },
+      words: { imported: true, "no-double-dip": true, "symbol-set": "12", symbols: 1 },
       "word-list": made.join(" "),
     };
     const first = computer();
@@ -958,6 +961,12 @@ describe("import and export", () => {
     const { type } = computer('{ "words": { "caps": 1, "digits": 2 } }');
     const hint = "Your saved settings count too (--caps, --digits). To leave them out, add --def";
     expect((await type(["words", "--sep", ""])).stderr).toContain(hint);
+    const { stderr } = await computer('{ "words": { "lowercase": true, "sep": "-" } }').type([
+      "words",
+      "--sep",
+      "",
+    ]);
+    expect(stderr).toContain("Your saved settings count too (--low-talker).");
     // These would go wrong without them too.
     for (const argv of [
       ["-w", "1", "--digits", "0"],
@@ -1305,12 +1314,9 @@ describe("color", () => {
       expect(stdout).toContain(`\n<bold cyan>${title}</bold cyan>\n`);
     }
     for (const [name, option] of Object.entries(OPTIONS)) {
-      if (
-        ["no-double-dip", "close-talker", "low-talker", "yada", "feats-of-strength"].includes(name)
-      )
-        continue; // in the text of the options that they're aliases for
+      if (PLAIN.includes(name)) continue; // next to the name from the show
       const usage = "short" in option ? `-${option.short}, --${name}` : `--${name}`;
-      expect(stdout).toMatch(new RegExp(`^ +<cyan>${usage}( <[^>]+>)?</cyan> `, "m"));
+      expect(stdout).toMatch(new RegExp(`^ +<cyan>${usage}( <[^>]+>)?</cyan>( |$)`, "m"));
     }
     expect(stdout).toContain("<dim>(default 1)</dim>");
     // No color runs from one line into the next.
@@ -1476,10 +1482,6 @@ describe("--explain", () => {
       ].join("\n"),
     );
     expect(stderr).toContain("77 bits · ");
-  });
-
-  it("has an alias", async () => {
-    expect(await words(["--feats-of-strength"])).toEqual(await words(["--explain"]));
   });
 
   it("copes with parts that are worth nothing", async () => {
@@ -1652,6 +1654,69 @@ describe("tinsel", () => {
   });
 });
 
+describe("the show's names", () => {
+  /** What tells them apart: the jokes that go by the name, and nothing else. */
+  const JOKES = /^ {2}(Close talker|Low talker|No double-dipping):.*\n/gm;
+
+  it.each<[string[], string[]]>([
+    [["airing"], ["check"]],
+    [
+      ["airing", "--json"],
+      ["check", "--json"],
+    ],
+    [
+      ["regift", "--no-tinsel", "--copy"],
+      ["phrase", "--no-tinsel", "--copy"],
+    ],
+    [
+      ["words", "--feats-of-strength"],
+      ["words", "--explain"],
+    ],
+    [
+      ["words", "--close-talker"],
+      ["words", "--sep", ""],
+    ],
+    [["--low-talker"], ["--lowercase"]],
+    [
+      ["words", "--no-double-dip"],
+      ["words", "--no-repeats"],
+    ],
+    [
+      ["words", "--copy", "--yada"],
+      ["words", "--copy", "--mask"],
+    ],
+  ])("do the same as the plain ones: %j and %j", async (show, plain) => {
+    const [one, other] = await Promise.all(
+      [show, plain].map(async (argv) => {
+        const result = await capture(argv);
+        // The joke is a section of its own, so its blank line goes too.
+        const stderr = result.stderr.replace(JOKES, "").replace(/\n{2,}/g, "\n");
+        return { ...result, stderr };
+      }),
+    );
+    expect(one).toEqual(other);
+    expect(one?.code).toBe(EXIT.ok);
+  });
+
+  it("come first in the help, with the plain one next to them", async () => {
+    const { stdout } = await capture(["--help"], piped);
+    const entries = stdout.split(/\n(?= {2}passtivus| {2}-| {6}--|\n)/);
+    for (const [show, plain] of [
+      ["passtivus regift [options] ", "phrase"],
+      ["passtivus airing ", "check"],
+      ["--yada ", "--mask"],
+      ["--feats-of-strength\n", "--explain"],
+      ["--close-talker ", '--sep ""'],
+      ["--low-talker ", "--lowercase"],
+      ["--no-double-dip ", "--no-repeats"],
+    ] as const) {
+      const entry = entries.find((text) => text.trimStart().startsWith(show));
+      expect(entry, show).toContain(`(or: ${plain})`);
+    }
+    for (const name of PLAIN) expect(stdout).not.toMatch(new RegExp(`^ +--${name}\\b`, "m"));
+  });
+});
+
 describe("--help and --version", () => {
   it("prints help on stdout", async () => {
     const result = await capture(["--help"]);
@@ -1717,17 +1782,20 @@ describe("mistakes", () => {
     [["--famous", "--length", "4"], "--length doesn't go with it"],
     [["--words", "5"], '--words only works with "passtivus words"'],
     [["regift", "--canon", "1"], '--canon only works with "passtivus words"'],
-    [["words", "--lines", "2"], '--lines only works with "passtivus phrase"'],
-    [["words", "--length", "5"], '--length only works with "passtivus phrase"'],
-    [["gen", "--famous"], '--famous only works with "passtivus phrase"'],
+    [["words", "--lines", "2"], '--lines only works with "passtivus regift"'],
+    [["words", "--length", "5"], '--length only works with "passtivus regift"'],
+    [["gen", "--famous"], '--famous only works with "passtivus regift"'],
     [["festivus", "--count", "2"], `"festivus" doesn't take --count`],
     [["check", "--copy"], `"check" doesn't take --copy`],
+    [["airing", "--copy"], `"airing" doesn't take --copy`],
+    [["--mask"], "--mask hides most of the passphrase"],
+    [["--yada"], "--yada hides most of the passphrase"],
     [["check", "--no-double-dip"], '--no-double-dip only works with "passtivus words"'],
     [["--no-double-dip"], '--no-double-dip only works with "passtivus words"'],
     [["pools", "--copy"], `"pools" doesn't take --copy`],
     [["--close-talker", "--sep", "-"], "--close-talker means --sep"],
     [["--low-talker", "--caps", "1"], "can't be all lowercase"],
-    [["check", "--famous"], '--famous only works with "passtivus phrase"'],
+    [["check", "--famous"], '--famous only works with "passtivus regift"'],
   ])("rejects %j as an error, with no output", async (argv, message) => {
     const result = await capture(argv);
     expect(result).toMatchObject({ code: EXIT.error, stdout: "", copied: [] });

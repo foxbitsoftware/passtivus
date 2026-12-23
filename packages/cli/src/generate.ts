@@ -38,7 +38,7 @@ export interface Plan {
   readonly notes?: readonly string[] | undefined;
   /** What to use where this isn't enough. */
   readonly advice?: string | undefined;
-  /** For --mask. */
+  /** For --yada. */
   readonly masked: {
     /** What to show instead of a passphrase, with `word` for what's hidden. */
     hide(passphrase: string, word: string): string;
@@ -60,8 +60,9 @@ export async function generate(
     throw new SettingsError("--json prints the passphrase and --copy doesn't, so pick one");
   }
   if (options.mask && !options.copy) {
+    const name = options.yada ? "--yada" : "--mask";
     throw new SettingsError(
-      "--mask hides most of the passphrase, so it needs --copy or --interactive",
+      `${name} hides most of the passphrase, so it needs --copy or --interactive`,
     );
   }
   const count = wholeNumber("Count", toNumber(options.count) ?? 1, 1, MAX_COUNT);

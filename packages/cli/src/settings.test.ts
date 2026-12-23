@@ -13,7 +13,14 @@ import { join } from "node:path";
 import { SettingsError } from "@passtivus/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readFile } from "./import.ts";
-import { homeFolder, settingsFile, settingsPath, withSaved } from "./settings.ts";
+import {
+  homeFolder,
+  parseSettings,
+  settingsFile,
+  settingsPath,
+  settingsText,
+  withSaved,
+} from "./settings.ts";
 
 describe("settingsPath", () => {
   it.each([
@@ -122,11 +129,40 @@ describe("withSaved", () => {
     const saved = { words: "8", character: "Jerry", caps: "2", sep: "." };
     expect(withSaved({}, saved)).toEqual({
       options: saved,
-      used: ["words", "character", "caps", "sep"],
+      used: saved,
     });
     expect(withSaved({ bits: "60", imported: true, lowercase: true, sep: "" }, saved)).toEqual({
       options: { bits: "60", imported: true, lowercase: true, sep: "" },
-      used: [],
+      used: {},
     });
+  });
+});
+
+describe("the show's names", () => {
+  const show = { "no-double-dip": true, "close-talker": true, "low-talker": false, bits: 80 };
+  const plain = { "no-repeats": true, sep: "", bits: 80 };
+
+  it("work in settings, and are the ones that get saved", () => {
+    const settings = parseSettings(JSON.stringify({ words: show }));
+    expect(settings).toEqual({ words: { "no-repeats": true, sep: "", bits: "80" } });
+    expect(parseSettings(JSON.stringify({ words: plain }))).toEqual(settings);
+    expect(JSON.parse(settingsText(settings))).toEqual({
+      words: { "no-double-dip": true, "close-talker": true, bits: 80 },
+    });
+    expect(JSON.parse(settingsText({ phrase: { sep: "-", lowercase: true } }))).toEqual({
+      phrase: { sep: "-", "low-talker": true },
+    });
+  });
+
+  it("follow the same rules as the plain ones", () => {
+    for (const phrase of [show, plain]) {
+      expect(() => parseSettings(JSON.stringify({ phrase }))).toThrow(
+        `can't be saved for "phrase"`,
+      );
+    }
+    expect(() => parseSettings('{ "words": { "close-talker": true, "sep": "-" } }')).toThrow(
+      "--close-talker means --sep",
+    );
+    expect(() => parseSettings('{ "words": { "constructor": true } }')).toThrow("can't be saved");
   });
 });

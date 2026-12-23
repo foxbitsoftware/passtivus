@@ -53,24 +53,48 @@ export function parseOptions(argv: readonly string[]) {
   });
 }
 
-/** The show's names for plainly named options. Both are in the help text. */
-const ALIASES = {
+/**
+ * The options that have a name from the show, and what each stands for. The show's name is the
+ * main one, for the help and the messages. The rest of the code only checks the plain one.
+ */
+const SHOW_NAMES = {
   "feats-of-strength": { explain: true },
   "close-talker": { sep: "" },
   "low-talker": { lowercase: true },
   "no-double-dip": { "no-repeats": true },
   yada: { mask: true },
 } as const satisfies Partial<Record<OptionName, Options>>;
-export type Alias = keyof typeof ALIASES;
+type ShowName = keyof typeof SHOW_NAMES;
+const showNames = Object.keys(SHOW_NAMES) as ShowName[];
 
-/** Sets what the aliases stand for. They stay set as well, for the jokes. */
-export function withAliases(options: Options): Options {
+/** Sets the plain options as well. The show's names stay set, for the jokes. */
+export function withPlainNames(options: Options): Options {
   if (options["close-talker"] && options.sep) {
     throw new SettingsError(`--close-talker means --sep "", so it doesn't go with another --sep`);
   }
-  const used = (Object.keys(ALIASES) as Alias[]).filter((name) => options[name]);
-  return Object.assign({}, options, ...used.map((name) => ALIASES[name]));
+  const used = showNames.filter((name) => options[name]);
+  return Object.assign({}, options, ...used.map((name) => SHOW_NAMES[name]));
 }
+
+/** The same options, with only the plain names. */
+export function onlyPlainNames(options: Options): Options {
+  const isPlain = ([name]: [string, unknown]) => !showNames.includes(name as ShowName);
+  return Object.fromEntries(Object.entries(withPlainNames(options)).filter(isPlain));
+}
+
+/** The other way around: the show's name for everything that has one. */
+export function onlyMainNames(options: Options): Options {
+  const main = Object.entries(options).map(([name, value]) => {
+    const showName = showNames.find((each) =>
+      Object.entries(SHOW_NAMES[each]).some(([plain, meant]) => plain === name && meant === value),
+    );
+    return showName === undefined ? [name, value] : [showName, true];
+  });
+  return Object.fromEntries(main);
+}
+
+/** What to call the modes in messages: by the show's name, if there is one. */
+const MAIN_NAMES: Record<Mode, string> = { phrase: "regift", words: "words" };
 
 const EVERYWHERE: readonly OptionName[] = ["no-tinsel", "help", "version"];
 const ONLY_FOR: Partial<Record<OptionName, Mode>> = {
@@ -114,19 +138,26 @@ const SAVABLE: readonly OptionName[] = [
 ];
 
 export function canSave(mode: Mode, name: string): name is OptionName {
-  return SAVABLE.includes(name as OptionName) && (ONLY_FOR[name as OptionName] ?? mode) === mode;
+  const showName = showNames.find((each) => each === name);
+  const plain = showName ? Object.keys(SHOW_NAMES[showName]) : [name];
+  return (plain as OptionName[]).every(
+    (each) => SAVABLE.includes(each) && (ONLY_FOR[each] ?? mode) === mode,
+  );
 }
 
-/** Refuses options the command has no use for, rather than looking as if they'd worked. */
-export function checkOptionsFor(command: Command, options: Options): void {
+/**
+ * Refuses options the command has no use for, rather than looking as if they'd worked. `typed` is
+ * the name that the command was asked for with.
+ */
+export function checkOptionsFor(command: Command, options: Options, typed: string): void {
   for (const name of Object.keys(options) as OptionName[]) {
     if (EVERYWHERE.includes(name)) continue;
     const owner = ONLY_FOR[name];
     if (owner !== undefined && owner !== command) {
-      throw new SettingsError(`--${name} only works with "passtivus ${owner}"`);
+      throw new SettingsError(`--${name} only works with "passtivus ${MAIN_NAMES[owner]}"`);
     }
     if (TAKES[command]?.includes(name) === false) {
-      throw new SettingsError(`"${command}" doesn't take --${name}`);
+      throw new SettingsError(`"${typed}" doesn't take --${name}`);
     }
   }
 }

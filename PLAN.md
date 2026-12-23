@@ -51,7 +51,7 @@ Alternatives considered:
 | Name | Why it's fun | Better used as… |
 |---|---|---|
 | **Bosco** | George's ATM PIN in *The Secret Code*, the show's own password episode | The `check` easter egg |
-| **Regift** | Passing off someone else's line as your own | Alias for phrase mode |
+| **Regift** | Passing off someone else's line as your own | The phrase command |
 | **Spongeworthy** | "Is this passphrase spongeworthy?" | A strength tier |
 | **Vandelay** | Importer/exporter | The import/export command |
 | **Yada Yada** | Iconic | The masked-display flag |
@@ -198,8 +198,8 @@ Longer lines are *not* stronger: the show has fewer of them, so a 10-word line c
 - **Look-alikes count once.** Random spots are picked uniformly among the layouts that look different, not separately for each digit and symbol.
 - **Duplicates count once.** A line said many times ("what are you doing here") counts once, so the pool isn't inflated.
 - **The floor, not the average.** When settings allow several lengths, the reported number is the worst case: the strength of the result that's easiest to guess.
-- **Lines that run together count once.** With several lengths, "one two" + "three" reads the same as "one" + "two three", so an attacker gets both with one guess. `--lines 2 --length 4-6` loses up to 1.6 bits to this, and `--explain` lists it. It can't happen when every line has the same length, or when no line starts with another whole line, as with the famous ones.
-- **Picking your favorite costs bits.** Choosing the best of N results costs up to log₂ N bits; `--explain` and the interactive mode say so.
+- **Lines that run together count once.** With several lengths, "one two" + "three" reads the same as "one" + "two three", so an attacker gets both with one guess. `--lines 2 --length 4-6` loses up to 1.6 bits to this, and `--feats-of-strength` lists it. It can't happen when every line has the same length, or when no line starts with another whole line, as with the famous ones.
+- **Picking your favorite costs bits.** Choosing the best of N results costs up to log₂ N bits; `--feats-of-strength` and the interactive mode say so.
 
 ### Tiers
 
@@ -422,7 +422,7 @@ It has more of the show in it than the script wordlist, but fewer words, so `--c
 
 ## 8. Generation modes
 
-### 1. Phrase (`passtivus phrase`, alias `regift`): the default
+### 1. Phrase (`passtivus`, or `passtivus regift`): the default
 
 ```
 $ passtivus
@@ -470,9 +470,9 @@ Works in both modes: Kramer's favorite words in words mode, lines Kramer actuall
 
 ```
 passtivus                          # phrase mode
-passtivus phrase [options]         # alias: regift
-passtivus words [options]          # alias: gen
-passtivus check                    # hidden prompt, or: pbpaste | passtivus check (alias: airing)
+passtivus regift [options]         # the same, with another credit line (or: phrase)
+passtivus words [options]          # or: gen
+passtivus airing                   # hidden prompt, or: pbpaste | passtivus airing (or: check)
 passtivus rehearse                 # practice typing a passphrase from memory
 passtivus pools                    # pool sizes, bits per pick, characters, versions
 passtivus import <file>            # save a word list of your own, or settings as JSON
@@ -488,7 +488,7 @@ Words options
   -w, --words <n>        exact word count (overrides --bits)
       --canon <n>        take the first n words from the canon list
       --imported         use your own word list, from import
-      --no-repeats       never the same word twice               (alias: --no-double-dip)
+      --no-double-dip    never the same word twice                  (or: --no-repeats)
 
 Extras (both modes)
       --digits <n>       random digits                 (default: 2 phrases, 0 words)
@@ -501,14 +501,15 @@ Shared options
   -n, --count <n>        how many results                         (default 1)
   -b, --bits <n>         minimum targeted strength
   -s, --sep <str>        separator          (default: space for phrases, "-" for words)
+      --close-talker     nothing between words, all capitalized         (or: --sep "")
+      --low-talker       no capitals at all                          (or: --lowercase)
       --character <c>    one character's words or lines
-      --lowercase        no capitals at all                      (alias: --low-talker)
   -i, --interactive      one at a time, with keys to choose
       --copy             copy instead of printing; cleared after 30 s
-      --mask             show a masked version, with --copy or -i  (alias: --yada)
+      --yada             show a masked version, with --copy or -i         (or: --mask)
       --defaults         leave out the saved settings
       --json             machine-readable output, including credits and bits
-      --explain          per-part strength breakdown          (always part of --json)
+      --feats-of-strength  per-part strength breakdown; always in --json  (or: --explain)
       --no-tinsel        plain output: no color, graphics, banner or jokes
       --force            allow results below the floor (with a warning)
 ```
@@ -529,20 +530,21 @@ An option that belongs to another command is an error, not ignored: `passtivus -
 - **A word list** has one word per line; Diceware's dice numbers are fine. Lines that aren't one word of letters a–z are left out and counted. It needs at least 128 words.
 - **A JSON file** has default options for `phrase` and `words`, `no-tinsel`, and maybe a word list. It replaces the settings from before, but a saved word list stays unless the file has one of its own. An empty one, `{}`, clears everything. A word list replaces only the list.
 - Options that are typed win. A typed option also drops a saved one that it rules out: `--words 5` drops a saved `bits`.
+- Options with a name from the show are saved by that name; a file can use either.
 - Import tries the settings out first, and saves nothing if they can't work. If saving fails half way, the old settings stay. `--force` and one-off options such as `--copy` can't be saved.
 - When saved settings are part of an error, the message says so.
 
 **How it looks** (`look.ts`), at a terminal:
 - **The passphrase is alone on its line and starts at the very left**, so selecting that line copies nothing else. That rules out a box around it. Everything else has a margin, and a blank line between its parts.
 - **Color never says anything by itself**, because not everybody sees it, and `NO_COLOR` turns it off. It uses the terminal's own 16 colors, so it fits light and dark themes.
-- **Magenta means added at random:** the digits and symbols in a passphrase, and the bars in `--explain` for whatever is added to the words.
+- **Magenta means added at random:** the digits and symbols in a passphrase, and the bars in `--feats-of-strength` for whatever is added to the words.
 - **The strength meter** has five groups worth 20 bits each, so each tier starts a new group. It's rounded down, like the number next to it.
-- **Bars** show what each part adds (`--explain`) and how large each pool is (`pools`).
+- **Bars** show what each part adds (`--feats-of-strength`) and how large each pool is (`pools`).
 - **The wordmark** has the Festivus pole for an "I". It's on top of `--help`, and of `--interactive` if there are at least 32 rows.
 - **`--interactive` always keeps the passphrase on the screen.** If there are too few rows for everything, it leaves out the header first, then the blank lines, then the end of the details.
 - **`rehearse` counts down** on a single line. Where a line can't be rewritten, it says once how long it takes.
 - Text wraps between words, at 80 columns or less. Under 80 columns, the graphics give way to the text. If the terminal is resized, the next thing drawn goes by its new size.
-- Nothing of this is in piped output. Reports such as `check` have the same parts there, without the margin.
+- Nothing of this is in piped output. Reports such as `airing` have the same parts there, without the margin.
 
 **Names:** where a feature has a name from the show, that's its main name: the help lists it first, and messages, examples and `export` use it. Its plain name always works too, and the help has it right next to the other, with a description that makes sense without knowing the show. So the jokes never hide what something does.
 
@@ -578,19 +580,19 @@ A ✓ marks the eggs that are built: all but one.
 | **`--no-tinsel`** | flag | Plain output. *"I find tinsel distracting."* | ✓ |
 | **Strength tiers** | every result | Shrinkage · Yada yada · Spongeworthy · Master of your domain | ✓ |
 | **Soup Nazi** | below the floor; a bare line; lowercase with no separator | *"NO PASSPHRASE FOR YOU! Come back, one year."* | ✓ |
-| **Feats of Strength** | `--feats-of-strength` (alias of `--explain`) | Per-part strength breakdown | ✓ |
+| **Feats of Strength** | `--feats-of-strength` (or `--explain`) | Per-part strength breakdown | ✓ |
 | **Giddy-up!** | `--copy` succeeds | Kramer-style confirmation | ✓ |
 | **Festivus pole** | `passtivus festivus` | ASCII aluminum pole | ✓ |
 | **Festivus day** | run on Dec 23 (local time) | Holiday banner and pole | ✓ |
 | **Moops** | mistyped command | *"Did you mean "words"? It's Moors, not Moops."* | ✓ |
 | **What's the deal…** | `--help` header | *"What's the deal with passphrases?"* | ✓ |
-| **Regift** | `passtivus regift` (alias of `phrase`) | The credit line reads "Regifted from…" (plain "Said by…" with `--no-tinsel`) | ✓ |
+| **Regift** | `passtivus regift` | The credit line reads "Regifted from…" (plain "Said by…" with `--no-tinsel`) | ✓ |
 | **Everybody knows that one** | `--famous` | *"That's a famous line. Attackers know it too."* | ✓ |
-| **Airing of Grievances** | `passtivus airing` (alias of `check`) | Lists everything wrong with your password | ✓ |
-| **Bosco** | entering `bosco` in `check` | *"Everyone knows your code is Bosco, George."* | ✓ |
-| **Yada yada** | `--yada` (alias of `--mask`) | Masks the passphrase on screen, a real shoulder-surfing guard. Always three yadas, so it doesn't give the length away. Words mode shows the first and last word if there are at least four and the others are still worth 20 bits; a line is hidden whole, because its ends would give it away. | ✓ |
-| **Talkers** | `--close-talker` / `--low-talker` | Aliases for no separator / all lowercase. Both at once is refused, since word boundaries would be lost. | ✓ |
-| **No double-dipping** | `--no-double-dip` (alias of `--no-repeats`) | No repeated words in words mode, with exact math | ✓ |
+| **Airing of Grievances** | `passtivus airing` (or `check`) | Lists everything wrong with your password | ✓ |
+| **Bosco** | entering `bosco` in `airing` | *"Everyone knows your code is Bosco, George."* | ✓ |
+| **Yada yada** | `--yada` (or `--mask`) | Masks the passphrase on screen, a real shoulder-surfing guard. Always three yadas, so it doesn't give the length away. Words mode shows the first and last word if there are at least four and the others are still worth 20 bits; a line is hidden whole, because its ends would give it away. | ✓ |
+| **Talkers** | `--close-talker` / `--low-talker` | No separator / all lowercase. Both at once is refused, since word boundaries would be lost. | ✓ |
+| **No double-dipping** | `--no-double-dip` (or `--no-repeats`) | No repeated words in words mode, with exact math | ✓ |
 | **Vandelay Industries** | `import` / `export` | Custom wordlists and config. *"Importer/exporter."* | ✓ |
 | **Festivus miracle** | the line's credit falls on Festivus ("The Strike") by chance | *"It's a Festivus miracle!"* | ✓ |
 | **That's gold!** | requesting ≥ 100 bits | Kenny Bania cameo. The trigger is the request, because strength belongs to the settings, not the string. | ✓ |

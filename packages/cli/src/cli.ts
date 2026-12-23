@@ -12,8 +12,9 @@ import {
   type Command,
   checkOptionsFor,
   type Options,
+  onlyMainNames,
   parseOptions,
-  withAliases,
+  withPlainNames,
 } from "./options.ts";
 import { CancelledError } from "./password.ts";
 import { phrasePlan } from "./phrase.ts";
@@ -27,14 +28,14 @@ import { wordsPlan } from "./words.ts";
 export const EXIT = { ok: 0, error: 1, refused: 2 } as const;
 export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
 
-/** What can be typed, and the command it runs. */
+/** What can be typed, and the command it runs. The show's names come first. */
 const COMMANDS: ReadonlyMap<string, Command> = new Map([
-  ["phrase", "phrase"],
   ["regift", "phrase"],
+  ["phrase", "phrase"],
   ["words", "words"],
   ["gen", "words"],
-  ["check", "check"],
   ["airing", "check"],
+  ["check", "check"],
   ["rehearse", "rehearse"],
   ["pools", "pools"],
   ["import", "import"],
@@ -105,8 +106,8 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
   /** Saved options that are part of what went wrong. */
   let blamed: readonly string[] = [];
   try {
-    checkOptionsFor(command, options);
-    options = withAliases(options);
+    checkOptionsFor(command, options, typed);
+    options = withPlainNames(options);
     if (command === "import") {
       if (extra === undefined) throw new SettingsError("import what? Name a file after it");
       importCommand(extra, tinsel, host);
@@ -129,7 +130,9 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
           plan = planFor(all);
         } catch (error) {
           // Not their fault if it goes just as wrong without them.
-          if ((error as Error).message !== problemWith(() => planFor(options))) blamed = used;
+          if ((error as Error).message !== problemWith(() => planFor(options))) {
+            blamed = Object.keys(onlyMainNames(used));
+          }
           throw error;
         }
         const make = all.interactive ? interactive : generate;
@@ -237,7 +240,7 @@ function complaint(message: string, host: Host): string {
   return host.interactive ? wrap(line, host.columns).join("\n") : line;
 }
 
-/** What follows `check` or `rehearse` is probably the password, so this never repeats any of it. */
+/** What follows `airing` or `rehearse` is probably the password, so this never repeats any of it. */
 function passwordTyped(command: string, host: Host): ExitCode {
   return fail(
     `"${command}" asks for the password itself. One typed as part of a command is saved in ` +
