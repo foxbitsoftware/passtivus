@@ -82,18 +82,24 @@ describe("library-card", () => {
 
   it("says how far along it is, on a line that's gone afterwards", async () => {
     const redraw = vi.fn();
-    const { stderr } = await getCard({ redraw });
-    const shown = redraw.mock.calls.map(([line]) => line);
-    expect(shown[0]).toBe("  Getting the transcripts (0.0 MB)…");
-    expect(shown.at(-2)).toBe("  Getting the transcripts (0.0 MB)… 100%");
-    expect(shown.at(-1)).toBe("");
+    const { stderr } = await getCard({
+      redraw,
+      download: async ({ name, bytes }, { tell }) => {
+        for (let i = 0; i < bytes; i++) tell?.(1);
+        return TEXTS[name as keyof typeof TEXTS];
+      },
+    });
+    const percents = Array.from({ length: 100 }, (_, i) => ` ${i + 1}%`);
+    // Each only once, even though it hears about every byte.
+    expect(redraw.mock.calls.map(([line]) => line)).toEqual([
+      ...["", ...percents].map((done) => `  Getting the transcripts…${done}`),
+      "",
+    ]);
     expect(stderr).toBe("");
   });
 
   it("says once that it's busy where that can't be done, and nothing in a pipe", async () => {
-    expect((await getCard({}, undefined, false)).stderr).toBe(
-      "  Getting the transcripts (0.0 MB)…\n",
-    );
+    expect((await getCard({}, undefined, false)).stderr).toBe("  Getting the transcripts…\n");
     const piped = await getCard({ interactive: false }, undefined, false);
     expect(piped.stderr).toBe("");
     expect(piped.stdout).toMatch(/^Got \d+ lines from the show/);
@@ -185,7 +191,7 @@ describe("on the command line", () => {
       code: EXIT.error,
       stdout: "",
       stderr:
-        "  Getting the transcripts (4.5 MB)…\n" +
+        "  Getting the transcripts…\n" +
         "passtivus: No luck.\nThen name their folder: passtivus library-card <folder>\n",
     });
   });

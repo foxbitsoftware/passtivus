@@ -55,16 +55,19 @@ export async function libraryCard(
 async function fetchAll({ source }: Edition, host: Host): Promise<Transcripts> {
   const { scripts, episodes } = source;
   const total = scripts.bytes + episodes.bytes;
-  const says = `Getting the transcripts (${(total / 1e6).toFixed(1)} MB)…`;
+  const says = "Getting the transcripts…";
   const stop = new AbortController();
   let bytes = 0;
+  let percent = 0;
   return whileBusy(says, host, async (say) => {
     const get = async (file: SourceFile) => {
       const text = await host.download(file, {
         signal: stop.signal,
         tell: (more) => {
           bytes += more;
-          say(`${says} ${Math.floor((bytes / total) * 100)}%`);
+          const now = Math.floor((bytes / total) * 100);
+          if (now > percent) say(`${says} ${now}%`);
+          percent = now;
         },
       });
       if (sha256(text) === file.sha256) return text;
