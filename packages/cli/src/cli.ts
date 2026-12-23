@@ -31,7 +31,7 @@ export const EXIT = { ok: 0, error: 1, refused: 2 } as const;
 export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
 
 /** What can be typed, and the command it runs. The show's names come first. */
-const COMMANDS: ReadonlyMap<string, Command> = new Map([
+export const COMMANDS: ReadonlyMap<string, Command> = new Map([
   ["regift", "phrase"],
   ["phrase", "phrase"],
   ["big-salad", "words"],

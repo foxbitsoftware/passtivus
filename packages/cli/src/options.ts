@@ -60,7 +60,7 @@ export function parseOptions(argv: readonly string[]) {
  * The options that have a name from the show, and what each stands for. The show's name is the
  * main one, for the help and the messages. The rest of the code only checks the plain one.
  */
-const SHOW_NAMES = {
+export const SHOW_NAMES = {
   "feats-of-strength": { explain: true },
   "close-talker": { sep: "" },
   "low-talker": { lowercase: true },

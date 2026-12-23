@@ -685,7 +685,7 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
 - Tarballs packed before this still have the lines in them.
 
 **2. Ready for strangers**, in a second PR
-- **A README that sells it:** fun and easy to remember first, details later, in the voice of J. Peterman's catalog. The draft is [docs/readme-preview.md](docs/readme-preview.md). The page never names him, because there's a real J. Peterman with a real catalog: the narrator is "a man with a catalog". It has every name from the show, commands and options alike, and a test keeps it that way. The facts about security are in plain words, without a voice. No real lines, and nothing that looks like a quote from the show. The reference part moves to `docs/manual.md`.
+- **A README that sells it:** fun and easy to remember first, details later, in the voice of J. Peterman's catalog. The page never names him, because there's a real J. Peterman with a real catalog: the narrator is "a man with a catalog". It has every name from the show, commands and options alike, and a test keeps it that way. The facts about security are in plain words, without a voice. No real lines, and nothing that looks like a quote from the show. The reference part moves to `docs/manual.md`.
 - A README and a LICENSE in each package, since npm takes them from the package's folder. Links and images there must work on npm too.
 - `CONTRIBUTING.md`. The leak guard now rejects every commit email that isn't a GitHub no-reply address, so contributors would fail CI. It should hold only the owner's commits to that.
 - No source maps in the packages: they point to `src/`, which doesn't ship.
