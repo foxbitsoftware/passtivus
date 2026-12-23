@@ -3,14 +3,15 @@
  * The release workflow asks this first (.github/workflows/release.yml). It needs no `npm ci`.
  */
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { packageFolders } from "../packages.ts";
 import { type Manifest, problemsWith } from "./release.ts";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const [tag = ""] = process.argv.slice(2);
 
-const packages = readdirSync(`${root}packages`).map(
+const packages = packageFolders(root).map(
   (name) => JSON.parse(readFileSync(`${root}packages/${name}/package.json`, "utf8")) as Manifest,
 );
 const problems = problemsWith(tag, packages);
