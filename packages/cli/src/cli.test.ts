@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   CANON,
   CHARACTER_WORDS,
@@ -17,6 +18,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { seeded } from "../../core/test/random-sources.ts";
 import { CREDITS, fakeHost, fakeLineFile, marked } from "../test/fake-host.ts";
+import { LookupError } from "./breaches.ts";
 import { EXIT, run } from "./cli.ts";
 import { ClipboardError } from "./clipboard.ts";
 import type { Host } from "./host.ts";
@@ -57,6 +59,9 @@ function expectedPhrases(options: Partial<PhraseOptions> = {}, count = 1): Phras
 const expectedPhrase = (options: Partial<PhraseOptions> = {}) =>
   `${expectedPhrases(options)[0]?.passphrase}\n`;
 
+/** The options that have a name from the show, which is their main one. */
+const PLAIN = ["mask", "explain", "lowercase", "no-repeats", "breach-check"];
+
 describe("phrase", () => {
   it("is the default: a line, its credit, its strength, and what that's good for", async () => {
     const result = await capture([]);
@@ -72,7 +77,7 @@ describe("phrase", () => {
       "\n\n  █████ ▌░░░░ ░░░░░ ░░░░░ ░░░░░  22 bits · Shrinkage (weak)\n\n" +
         "  Good for everyday logins.\n" +
         "  That's against someone who knows it's from the show. Others face more work.\n\n" +
-        "  For a password manager or disk encryption, use: passtivus words\n\n",
+        "  For a password manager or disk encryption, use: passtivus big-salad\n\n",
     );
   });
 
@@ -171,7 +176,7 @@ describe("phrase", () => {
   it("drops the advice once it's strong enough for anything", async () => {
     const { stderr } = await capture(["--bits", "60"]);
     expect(stderr).toContain("Spongeworthy (strong)\n\n  Good for a password manager too.\n");
-    expect(stderr).not.toContain("use: passtivus words");
+    expect(stderr).not.toContain("use: passtivus big-salad");
   });
 
   it("is refused when bare, unless forced", async () => {
@@ -203,7 +208,7 @@ describe("phrase", () => {
     const result = await capture([], { lineFile });
     expect(result).toMatchObject({ code: EXIT.error, stdout: "" });
     expect(result.stderr).toContain("built without the lines from the show");
-    expect(result.stderr).toContain("use: passtivus words");
+    expect(result.stderr).toContain("use: passtivus big-salad");
     expect((await words([], { lineFile })).code).toBe(EXIT.ok);
   });
 });
@@ -282,7 +287,7 @@ describe("--character", () => {
     [["--character", "nobodi"], `no character called "nobodi". Did you mean Nobody?`],
     [
       ["--character", "babu"],
-      `no character called "babu". To see who there is, use: passtivus pools`,
+      `no character called "babu". To see who there is, use: passtivus bookman`,
     ],
     [["--character", ""], `no character called "". To see who`],
     [["words", "--character", "kramar"], `no word list for "kramar". Did you mean Kramer?`],
@@ -510,7 +515,7 @@ describe("check", () => {
     expect(result.stdout).toContain("  The Airing of Grievances\n\n  ✗ It's a common");
     expect(result.stdout).toContain("\n  ✗ It's short.");
     expect(result.stdout).toContain("This is an estimate.");
-    expect(result.stdout).toContain("For a stronger one, use: passtivus words\n");
+    expect(result.stdout).toContain("For a stronger one, use: passtivus big-salad\n");
     expect(result.stderr).toBe("\n");
   });
 
@@ -592,13 +597,15 @@ describe("check", () => {
     [["check", "--json=hunter2"]],
     [["--hunter2", "check"]],
     [["check", "--", "-hunter2"]],
+    [["understudy", "hunter2"]],
+    [["understudy", "--hunter2"]],
   ])("refuses a password on the command line, without repeating it: %j", async (argv) => {
     const readPassword = () => Promise.reject(new Error("shouldn't ask"));
     expect(await capture(argv, { readPassword })).toMatchObject({
       code: EXIT.error,
       stdout: "",
       stderr:
-        `passtivus: "${argv.find((arg) => /^(check|airing)$/.test(arg))}" asks for the password ` +
+        `passtivus: "${argv.find((arg) => /^(check|airing|understudy)$/.test(arg))}" asks for the password ` +
         "itself. One typed as part of a command is saved in your shell's history, so clear it " +
         "from there. For options, try --help.\n",
     });
@@ -614,6 +621,247 @@ describe("check", () => {
     expect((await capture(["check", "--no-tinsel"], { readPassword })).stderr).toBe(
       "\npasstivus: cancelled\n",
     );
+  });
+});
+
+describe("--out-there", () => {
+  const sha1 = (text: string) => createHash("sha1").update(text).digest("hex").toUpperCase();
+  /** The service, with these passwords in it, and a note of what it was asked. */
+  function service(leaked: Record<string, number> = {}) {
+    const asked: string[] = [];
+    const leakedHashes = async (start: string) => {
+      asked.push(start);
+      const real = Object.entries(leaked).map(([text, times]) => [sha1(text), times] as const);
+      const found = real.filter(([hash]) => hash.startsWith(start));
+      return [["0".repeat(40), 0] as const, ...found]
+        .map(([hash, times]) => `${hash.slice(5)}:${times}`)
+        .join("\r\n");
+    };
+    return { asked, leakedHashes };
+  }
+  const offline = async () => {
+    throw new LookupError("couldn't be reached (ENOTFOUND)");
+  };
+  const NOT_FOUND = "It isn't in any breach that Have I Been Pwned knows of.";
+  const JOKE = "It's out there, and it's loving every minute of it.";
+
+  it("says that a result hasn't leaked, and what asking gave away", async () => {
+    const { asked, leakedHashes } = service();
+    const { code, stdout, stderr } = await capture(["--out-there"], { leakedHashes });
+    expect(code).toBe(EXIT.ok);
+    expect(stdout).toBe(expectedPhrase());
+    expect(asked).toEqual([sha1(stdout.trimEnd()).slice(0, 5)]);
+    expect(stderr).toContain(
+      `\n\n  ${NOT_FOUND}\n  That sent 5 characters of its hash.\n` +
+        "  Anyone who sees them has about 2 bits left to guess.\n\n",
+    );
+    expect(stderr).toContain("22 bits · "); // the recipe's strength, as always
+    const strong = await words(["--out-there"], { leakedHashes });
+    expect(strong.stderr).toContain("has about 52 bits left to guess.");
+    const weak = await capture(["--famous", "--force", "--out-there"], { leakedHashes });
+    expect(weak.stderr).toContain("has almost nothing left to guess.");
+  });
+
+  it("flags one that has, and never swaps it for another", async () => {
+    const made = expectedPhrases({}, 3).map(({ passphrase }) => passphrase);
+    const { leakedHashes } = service({ [made[0] as string]: 1, [made[1] as string]: 1234 });
+    const one = await capture(["--out-there"], { leakedHashes });
+    expect(one).toMatchObject({ code: EXIT.ok, stdout: `${made[0]}\n` });
+    expect(one.stderr).toContain(
+      `\n\n  ${JOKE}\n  Warning: this one has leaked (seen once). Don't use it.\n\n`,
+    );
+    const three = await capture(["--out-there", "-n", "3"], { leakedHashes });
+    expect(three.stdout).toBe(made.map((each) => `${each}\n`).join(""));
+    expect(three.stderr).toContain("Warning: number 1 of these 3 has leaked (seen once).");
+    expect(three.stderr).toContain("Warning: number 2 of these 3 has leaked (seen 1,234 times).");
+    expect(three.stderr).not.toContain("number 3");
+    expect(three.stderr).toContain("has about 2 bits left to guess for each.");
+  });
+
+  it("looks up as many as there are, in order", async () => {
+    const { asked, leakedHashes } = service();
+    const { stdout, stderr } = await words(["--out-there", "-n", "25"], { leakedHashes });
+    const made = stdout.trimEnd().split("\n");
+    expect(asked).toEqual(made.map((each) => sha1(each).slice(0, 5)));
+    expect(stderr).toContain("None of these 25 is in any breach");
+  });
+
+  it("answers on stderr when piped or copied, and in JSON", async () => {
+    const [{ passphrase }] = expectedPhrases() as [Phrase];
+    const { leakedHashes } = service({ [passphrase]: 7 });
+    const flagged = "Warning: this one has leaked (seen 7 times).";
+    expect(await capture(["--out-there"], { ...piped, leakedHashes })).toMatchObject({
+      stdout: `${passphrase}\n`,
+      stderr: `${flagged} Don't use it.\n`,
+    });
+    const copied = await capture(["--out-there", "--copy", "--yada"], { leakedHashes });
+    expect(copied.copied).toEqual([passphrase]);
+    expect(copied.stderr).toContain(flagged);
+    expect(copied.stderr).not.toContain(passphrase);
+    const json = await capture(["--out-there", "--json"], { ...piped, leakedHashes });
+    expect(json.stderr).toBe("");
+    expect(JSON.parse(json.stdout).results[0]).toMatchObject({ passphrase, breaches: 7 });
+    expect(JSON.parse((await capture(["--json"])).stdout).results[0]).not.toHaveProperty(
+      "breaches",
+    );
+  });
+
+  it("says in JSON what's left to guess, and only if something was sent", async () => {
+    const { leakedHashes } = service();
+    const json = async (argv: string[]) =>
+      JSON.parse((await capture([...argv, "--json"], { leakedHashes })).stdout);
+    expect(await json(["--out-there"])).toMatchObject({ bits: 22, bitsAfterLookup: 2 });
+    expect(await json(["words", "--out-there"])).toMatchObject({ bits: 72, bitsAfterLookup: 52 });
+    expect(await json(["--famous", "--force", "--out-there"])).toMatchObject({
+      bitsAfterLookup: 0,
+    });
+    const airing = await json(["airing", "--out-there"]);
+    expect(airing.bitsAfterLookup).toBe(airing.bits - 20);
+    for (const argv of [[], ["airing"]]) {
+      expect(await json(argv)).not.toHaveProperty("bitsAfterLookup");
+    }
+  });
+
+  it("says that it's busy, on a line that's gone before anything else is printed", async () => {
+    for (const [argv, text] of [
+      [["--out-there"], "  Looking it up…"],
+      [["--out-there", "-n", "3"], "  Looking them up…"],
+      [["airing", "--out-there"], "  Looking it up…"],
+    ] as const) {
+      const lines: string[] = [];
+      const redraw = (line: string) => lines.push(line);
+      const leakedHashes = async () => {
+        lines.push("(asked)");
+        return `${"0".repeat(35)}:0`;
+      };
+      const stdout = () => lines.push("(printed)");
+      await capture([...argv], { redraw, leakedHashes, stdout });
+      expect(lines.filter((line, i) => line !== lines[i - 1])).toEqual([
+        text,
+        "(asked)",
+        "",
+        "(printed)",
+      ]);
+      // A failure doesn't leave it behind either.
+      lines.length = 0;
+      const { stderr } = await capture([...argv], { redraw, leakedHashes: offline });
+      expect(lines).toEqual([text, ""]);
+      expect(stderr).toContain("Couldn't look anything up");
+    }
+    const { leakedHashes } = service();
+    const plain = await capture(["--out-there", "--no-tinsel"], { leakedHashes });
+    expect(plain.stderr).toMatch(/^ {2}Looking it up…\n\n/);
+    expect((await capture(["--out-there"], { ...piped, leakedHashes })).stderr).not.toContain(
+      "Looking",
+    );
+  });
+
+  it("gives up on the others once one of them fails", async () => {
+    const signals: (AbortSignal | undefined)[] = [];
+    const leakedHashes = (_start: string, signal?: AbortSignal) => {
+      signals.push(signal);
+      return signals.length === 3 ? offline() : new Promise<string>(() => {});
+    };
+    const { code, stdout } = await capture(["--out-there", "-n", "25"], { leakedHashes });
+    expect({ code, stdout }).toEqual({ code: EXIT.error, stdout: "" });
+    expect(signals).toHaveLength(10);
+    expect(signals.every((signal) => signal?.aborted)).toBe(true);
+  });
+
+  it("keeps what's typed off the screen while airing asks, if someone can type", async () => {
+    const { leakedHashes } = service();
+    let quiet = 0;
+    const undisturbed: Host["undisturbed"] = (work) => {
+      quiet++;
+      return work(new AbortController().signal);
+    };
+    await capture(["airing", "--out-there"], { leakedHashes, undisturbed });
+    expect(quiet).toBe(1);
+    // A pipe has no keys, and reading from it would take what's meant for something else.
+    await capture(["airing", "--out-there"], { leakedHashes, undisturbed, keyboard: false });
+    await capture(["--out-there"], { leakedHashes, undisturbed });
+    expect(quiet).toBe(1);
+    const cancelled = await capture(["airing", "--out-there"], {
+      undisturbed: () => Promise.reject(new CancelledError()),
+    });
+    expect(cancelled).toMatchObject({ code: EXIT.error, stdout: "" });
+    expect(cancelled.stderr).toContain("cancelled");
+  });
+
+  it.each([[[]], [["-n", "20"]], [["--copy"]], [["--json"]], [["airing"]], [["airing", "--json"]]])(
+    "fails without printing anything if it can't ask: %j",
+    async (argv) => {
+      const result = await capture([...argv, "--out-there"], { leakedHashes: offline });
+      expect(result).toMatchObject({ code: EXIT.error, stdout: "", copied: [] });
+      expect(result.stderr.replace(/ {2}Looking (it|them) up…\n/, "").trim()).toBe(
+        "passtivus: Couldn't look anything up: Have I Been Pwned couldn't be reached " +
+          "(ENOTFOUND). Everything else works offline, without --out-there",
+      );
+    },
+  );
+
+  it("asks nothing about a result that's refused", async () => {
+    const { asked, leakedHashes } = service();
+    const result = await capture(["--famous", "--out-there"], { leakedHashes });
+    expect(result.code).toBe(EXIT.refused);
+    expect(asked).toEqual([]);
+  });
+
+  it("tells airing about it, whatever the password looks like", async () => {
+    const password = "kX9#vQ2$mL7p";
+    const readPassword = async () => password;
+    const { asked, leakedHashes } = service({ [password]: 52_000 });
+    const { code, stdout } = await capture(["airing", "--out-there"], {
+      readPassword,
+      leakedHashes,
+    });
+    expect(code).toBe(EXIT.ok);
+    expect(asked).toEqual([sha1(password).slice(0, 5)]);
+    expect(stdout).toContain(`\n  ${JOKE}\n\n`);
+    expect(stdout).toContain("About 31 bits · Shrinkage (weak)");
+    expect(stdout).toContain(
+      "\n  ✗ It has leaked (seen 52,000 times). Attackers try those early: don't use it.\n",
+    );
+    expect(stdout).not.toContain("If a password generator picked every character");
+    expect(stdout).not.toContain(password);
+    const json = await capture(["airing", "--out-there", "--json"], { readPassword, leakedHashes });
+    expect(JSON.parse(json.stdout)).toMatchObject({
+      bits: 31,
+      breaches: 52_000,
+      grievances: [{ kind: "leaked" }],
+    });
+  });
+
+  it("doesn't call a password strong for not having leaked", async () => {
+    const { leakedHashes } = service();
+    const { stdout } = await capture(["airing", "--out-there"], { leakedHashes });
+    const without = await capture(["airing"]);
+    const added =
+      `  ${NOT_FOUND}\n  That alone doesn't make it strong.\n` +
+      "  Looking it up sent 5 characters of its hash.\n" +
+      "  Against anyone who sees them, it's worth up to 20 bits less.\n";
+    expect(stdout).toContain(added);
+    expect(stdout.replace(added, "")).toBe(without.stdout);
+    const json = await capture(["airing", "--out-there", "--json"], { leakedHashes });
+    expect(JSON.parse(json.stdout).breaches).toBe(0);
+    expect(JSON.parse((await capture(["airing", "--json"])).stdout)).not.toHaveProperty("breaches");
+  });
+
+  it("can't raise an estimate", async () => {
+    const readPassword = async () => "password";
+    const { leakedHashes } = service({ password: 9 });
+    const bits = async (argv: string[]) =>
+      JSON.parse((await capture(argv, { readPassword, leakedHashes })).stdout).bits;
+    expect(await bits(["airing", "--json", "--out-there"])).toBe(await bits(["airing", "--json"]));
+  });
+
+  it("goes by its plain name too", async () => {
+    const { leakedHashes } = service();
+    for (const argv of [["words"], ["airing"]]) {
+      expect(await capture([...argv, "--breach-check"], { leakedHashes })).toEqual(
+        await capture([...argv, "--out-there"], { leakedHashes }),
+      );
+    }
   });
 });
 
@@ -796,7 +1044,7 @@ describe("import and export", () => {
       stdout:
         "\n  Vandelay Industries, importer/exporter.\n\n" +
         "  ✓ Imported 150 words, worth 7.2 bits each.\n\n" +
-        "  To use them: passtivus words --imported\n\n" +
+        "  To use them: passtivus big-salad --imported\n\n" +
         "  Saved in /home/art/settings.json\n\n",
       stderr: "",
     });
@@ -853,7 +1101,7 @@ describe("import and export", () => {
   it("exports what it can import again", async () => {
     const file = {
       phrase: { length: "4-6", sep: "007", place: "random", digits: 3 },
-      words: { imported: true, "no-repeats": true, "symbol-set": "12", symbols: 1 },
+      words: { imported: true, "no-double-dip": true, "symbol-set": "12", symbols: 1 },
       "word-list": made.join(" "),
     };
     const first = computer();
@@ -906,6 +1154,8 @@ describe("import and export", () => {
   it.each([
     ['{ "words": { "force": true } }', `"force" can't be saved for "words"`],
     ['{ "words": { "yada": true } }', `"yada" can't be saved`],
+    ['{ "words": { "out-there": true } }', `"out-there" can't be saved`],
+    ['{ "phrase": { "breach-check": true } }', `"breach-check" can't be saved`],
     ['{ "words": { "__proto__": 1 } }', `"__proto__" can't be saved`],
     ['{ "words": { "lines": 2 } }', `"lines" can't be saved for "words"`],
     ['{ "phrase": { "canon": 2 } }', `"canon" can't be saved for "phrase"`],
@@ -958,6 +1208,12 @@ describe("import and export", () => {
     const { type } = computer('{ "words": { "caps": 1, "digits": 2 } }');
     const hint = "Your saved settings count too (--caps, --digits). To leave them out, add --def";
     expect((await type(["words", "--sep", ""])).stderr).toContain(hint);
+    const { stderr } = await computer('{ "words": { "lowercase": true, "sep": "-" } }').type([
+      "words",
+      "--sep",
+      "",
+    ]);
+    expect(stderr).toContain("Your saved settings count too (--low-talker).");
     // These would go wrong without them too.
     for (const argv of [
       ["-w", "1", "--digits", "0"],
@@ -997,9 +1253,24 @@ describe("import and export", () => {
     );
   });
 
+  it("are both Vandelay: with a file it imports, and without one it exports", async () => {
+    const [vandelay, plain] = [computer(), computer()];
+    expect(await vandelay.type(["vandelay", "list.txt"], LIST)).toEqual(
+      await plain.type(["import", "list.txt"], LIST),
+    );
+    expect(vandelay.disk.settings).toContain(made[0]);
+    expect(vandelay.disk).toEqual(plain.disk);
+    const exported = await vandelay.type(["vandelay"], "", piped);
+    expect(exported).toEqual(await plain.type(["export"], "", piped));
+    expect(exported.stdout).toBe(vandelay.disk.settings);
+    // Nothing changed by exporting.
+    expect(vandelay.disk).toEqual(plain.disk);
+  });
+
   it("needs exactly one file", async () => {
     expect((await capture(["import"])).stderr).toContain("Name a file after it");
     expect((await capture(["import", "a", "b"])).stderr).toContain("one file at a time");
+    expect((await capture(["vandelay", "a", "b"])).stderr).toContain('"vandelay" takes one file');
     expect((await capture(["export", "a"])).stderr).toContain("doesn't take arguments");
     expect((await capture(["import", "a", "--json"])).stderr).toContain("doesn't take --json");
   });
@@ -1119,6 +1390,69 @@ describe("--interactive", () => {
     });
     expect(cancelled.code).toBe(EXIT.ok);
     expect(cancelled.screens.at(-1)).toContain(`${first}\n`);
+  });
+
+  it("looks one up with o, but only with --out-there, and only when asked", async () => {
+    const asked: string[] = [];
+    const leakedHashes = async (start: string) => {
+      asked.push(start);
+      if (asked.length > 1) throw new LookupError("took too long to answer");
+      return `${"0".repeat(35)}:0`;
+    };
+    const { screens } = await press(["--out-there"], [" ", "o", " ", "o", "q"], { leakedHashes });
+    expect(asked).toHaveLength(2);
+    expect(screens).toHaveLength(7);
+    expect(screens[0]).toContain("o: out there?");
+    expect(screens[1]).not.toContain("Have I Been Pwned");
+    expect(screens[2]).toContain("Looking it up…");
+    expect(screens[3]).toContain("It isn't in any breach that Have I Been Pwned knows of.");
+    expect(screens[3]).not.toContain("Looking it up…");
+    expect(screens[4]).not.toMatch(/Have I Been Pwned|characters of its hash/);
+    expect(screens[5]).toContain("Looking it up…");
+    expect(screens[6]).toContain("Couldn't look anything up: Have I Been Pwned took too long");
+    // Without the option, going online would throw.
+    const without = await press([], ["o", "q"]);
+    expect(without.screens[0]).not.toContain("out there");
+    expect(without.screens[1]).toBe(without.screens[0]);
+  });
+
+  it("goes on saying what a lookup found, and still does once it's kept", async () => {
+    const hash = createHash("sha1").update(first).digest("hex").toUpperCase();
+    let asked = 0;
+    const answer = (times: number) => async () => {
+      asked++;
+      return `${hash.slice(5)}:${times}`;
+    };
+    const warning = "Warning: this one has leaked (seen 12 times). Don't use it.";
+    const leaked = await press(["--out-there"], ["o", "m", "m", "c", "o", "\r"], {
+      leakedHashes: answer(12),
+    });
+    for (const screen of leaked.screens.slice(2)) expect(screen).toContain(warning);
+    expect(leaked.stderr).toContain(warning);
+    expect(leaked.stdout.endsWith(`${first}\n`)).toBe(true);
+    expect(asked).toBe(1); // It has the answer already.
+
+    const cost = "Anyone who sees them has about 2 bits left to guess.";
+    const clean = await press(["--out-there"], ["o", "\r"], { leakedHashes: answer(0) });
+    expect(clean.stderr).toContain(`That sent 5 characters of its hash.\n  ${cost}\n`);
+    // Another one hasn't been looked up.
+    const another = await press(["--out-there"], ["o", " ", "\r"], { leakedHashes: answer(12) });
+    expect(another.stderr).not.toMatch(/leaked|characters of its hash/);
+  });
+
+  it("says what a lookup may have cost when it fails or is called off", async () => {
+    const cost =
+      "Trying to look it up may have sent 5 characters of its hash.\n" +
+      "  Anyone who sees them has about 2 bits left to guess.\n";
+    const leakedHashes = () => Promise.reject(new LookupError("took too long to answer"));
+    const failed = await press(["--out-there"], ["o", "\r"], { leakedHashes });
+    expect(failed.screens.at(-1)).toContain(cost);
+    expect(failed.stderr).toContain(cost);
+    const undisturbed = () => Promise.reject(new CancelledError());
+    const cancelled = await press(["--out-there"], ["o", "\r"], { undisturbed });
+    expect(cancelled.code).toBe(EXIT.ok);
+    expect(cancelled.stderr).toContain(cost);
+    expect(cancelled.screens.at(-1)).not.toContain("Couldn't look");
   });
 
   it("ignores other keys", async () => {
@@ -1267,7 +1601,7 @@ describe("color", () => {
     expect(stderr).toContain("<dim>Serenity now, breaches never.</dim>\n");
     expect(stderr).toMatch(/ {2}<dim>— \w+, "The \w+" \(S99E0\d\)<\/dim>\n/);
     expect(stderr).toContain("<bold>22 bits</bold> · <yellow>Shrinkage (weak)</yellow>\n");
-    expect(stderr).toContain("use: <cyan>passtivus words</cyan>\n");
+    expect(stderr).toContain("use: <cyan>passtivus big-salad</cyan>\n");
   });
 
   it("changes nothing but the looks", async () => {
@@ -1305,14 +1639,14 @@ describe("color", () => {
       expect(stdout).toContain(`\n<bold cyan>${title}</bold cyan>\n`);
     }
     for (const [name, option] of Object.entries(OPTIONS)) {
-      if (
-        ["no-double-dip", "close-talker", "low-talker", "yada", "feats-of-strength"].includes(name)
-      )
-        continue; // in the text of the options that they're aliases for
+      if (PLAIN.includes(name)) continue; // next to the name from the show
       const usage = "short" in option ? `-${option.short}, --${name}` : `--${name}`;
-      expect(stdout).toMatch(new RegExp(`^ +<cyan>${usage}( <[^>]+>)?</cyan> `, "m"));
+      expect(stdout).toMatch(new RegExp(`^ +<cyan>${usage}( <[^>]+>)?</cyan>( |$)`, "m"));
     }
     expect(stdout).toContain("<dim>(default 1)</dim>");
+    const usage = stdout.split("\n").filter((line) => /^ {2}\S*passtivus/.test(line));
+    expect(usage).toHaveLength(9);
+    for (const line of usage) expect(line).toMatch(/^ {2}<cyan>passtivus[^/]*<\/cyan> {2,}\S/);
     // No color runs from one line into the next.
     for (const line of stdout.split("\n")) {
       expect(line.match(/<(bold |bold|cyan|dim)+>/g)?.length ?? 0).toBe(
@@ -1478,10 +1812,6 @@ describe("--explain", () => {
     expect(stderr).toContain("77 bits · ");
   });
 
-  it("has an alias", async () => {
-    expect(await words(["--feats-of-strength"])).toEqual(await words(["--explain"]));
-  });
-
   it("copes with parts that are worth nothing", async () => {
     const lineFile = (name: string) =>
       name === "credits" ? CREDITS : [["someone alphabetized the garden gnomes", 0, 0, 1]];
@@ -1559,6 +1889,7 @@ describe("tinsel", () => {
       { type: "low-talker" },
       { type: "no-double-dip" },
       { type: "regift" },
+      { type: "leaked" },
       { type: "famous" },
       { type: "grievances" },
       { type: "mistyped" },
@@ -1652,6 +1983,88 @@ describe("tinsel", () => {
   });
 });
 
+describe("the show's names", () => {
+  /** What tells them apart: the jokes that go by the name, and nothing else. */
+  const JOKES = /^ {2}(Close talker|Low talker|No double-dipping):.*\n/gm;
+
+  it.each<[string[], string[]]>([
+    [["airing"], ["check"]],
+    [["big-salad"], ["words"]],
+    [
+      ["big-salad", "-w", "7", "--json"],
+      ["gen", "-w", "7", "--json"],
+    ],
+    [["understudy"], ["rehearse"]],
+    [["bookman"], ["pools"]],
+    [
+      ["bookman", "--json"],
+      ["pools", "--json"],
+    ],
+    [["vandelay"], ["export"]],
+    [
+      ["airing", "--json"],
+      ["check", "--json"],
+    ],
+    [
+      ["regift", "--no-tinsel", "--copy"],
+      ["phrase", "--no-tinsel", "--copy"],
+    ],
+    [
+      ["words", "--feats-of-strength"],
+      ["words", "--explain"],
+    ],
+    [
+      ["words", "--close-talker"],
+      ["words", "--sep", ""],
+    ],
+    [["--low-talker"], ["--lowercase"]],
+    [
+      ["words", "--no-double-dip"],
+      ["words", "--no-repeats"],
+    ],
+    [
+      ["words", "--copy", "--yada"],
+      ["words", "--copy", "--mask"],
+    ],
+  ])("do the same as the plain ones: %j and %j", async (show, plain) => {
+    const [one, other] = await Promise.all(
+      [show, plain].map(async (argv) => {
+        const result = await capture(argv);
+        // The joke is a section of its own, so its blank line goes too.
+        const stderr = result.stderr.replace(JOKES, "").replace(/\n{2,}/g, "\n");
+        return { ...result, stderr };
+      }),
+    );
+    expect(one).toEqual(other);
+    expect(one?.code).toBe(EXIT.ok);
+  });
+
+  it("come first in the help, with the plain one next to them", async () => {
+    const { stdout } = await capture(["--help"], piped);
+    const entries = stdout.split(/\n(?= {2}passtivus| {2}-| {6}--|\n)/);
+    for (const [show, plain] of [
+      ["passtivus regift [options] ", "phrase"],
+      ["passtivus airing ", "check"],
+      ["passtivus big-salad [options] ", "words, gen"],
+      ["passtivus understudy ", "rehearse"],
+      ["passtivus bookman ", "pools"],
+      ["passtivus vandelay <file> ", "import"],
+      ["passtivus vandelay  ", "export"],
+      ["--yada ", "--mask"],
+      ["--feats-of-strength\n", "--explain"],
+      ["--close-talker ", '--sep ""'],
+      ["--low-talker ", "--lowercase"],
+      ["--no-double-dip ", "--no-repeats"],
+      ["--out-there ", "--breach-check"],
+    ] as const) {
+      const entry = entries.find((text) => text.trimStart().startsWith(show));
+      expect(entry, show).toContain(`(or: ${plain})`);
+    }
+    expect(stdout).not.toMatch(/^ +passtivus (phrase|words|check|rehearse|pools|import|export)/m);
+    for (const name of PLAIN) expect(stdout).not.toMatch(new RegExp(`^ +--${name}\\b`, "m"));
+  });
+});
+
 describe("--help and --version", () => {
   it("prints help on stdout", async () => {
     const result = await capture(["--help"]);
@@ -1715,19 +2128,22 @@ describe("mistakes", () => {
     [["--length", "4.5"], "Length must be from 2 to 12"],
     [["--length", ""], "Length must be from 2 to 12"],
     [["--famous", "--length", "4"], "--length doesn't go with it"],
-    [["--words", "5"], '--words only works with "passtivus words"'],
-    [["regift", "--canon", "1"], '--canon only works with "passtivus words"'],
-    [["words", "--lines", "2"], '--lines only works with "passtivus phrase"'],
-    [["words", "--length", "5"], '--length only works with "passtivus phrase"'],
-    [["gen", "--famous"], '--famous only works with "passtivus phrase"'],
+    [["--words", "5"], '--words only works with "passtivus big-salad"'],
+    [["regift", "--canon", "1"], '--canon only works with "passtivus big-salad"'],
+    [["words", "--lines", "2"], '--lines only works with "passtivus regift"'],
+    [["words", "--length", "5"], '--length only works with "passtivus regift"'],
+    [["gen", "--famous"], '--famous only works with "passtivus regift"'],
     [["festivus", "--count", "2"], `"festivus" doesn't take --count`],
     [["check", "--copy"], `"check" doesn't take --copy`],
-    [["check", "--no-double-dip"], '--no-double-dip only works with "passtivus words"'],
-    [["--no-double-dip"], '--no-double-dip only works with "passtivus words"'],
+    [["airing", "--copy"], `"airing" doesn't take --copy`],
+    [["--mask"], "--mask hides most of the passphrase"],
+    [["--yada"], "--yada hides most of the passphrase"],
+    [["check", "--no-double-dip"], '--no-double-dip only works with "passtivus big-salad"'],
+    [["--no-double-dip"], '--no-double-dip only works with "passtivus big-salad"'],
     [["pools", "--copy"], `"pools" doesn't take --copy`],
     [["--close-talker", "--sep", "-"], "--close-talker means --sep"],
     [["--low-talker", "--caps", "1"], "can't be all lowercase"],
-    [["check", "--famous"], '--famous only works with "passtivus phrase"'],
+    [["check", "--famous"], '--famous only works with "passtivus regift"'],
   ])("rejects %j as an error, with no output", async (argv, message) => {
     const result = await capture(argv);
     expect(result).toMatchObject({ code: EXIT.error, stdout: "", copied: [] });
@@ -1742,6 +2158,8 @@ describe("mistakes", () => {
     );
     expect((await capture(["wrods"], piped)).stderr).toContain(`Did you mean "words"?\n`);
     expect((await capture(["phrases"], piped)).stderr).toContain(`Did you mean "phrase"?\n`);
+    expect((await capture(["vandalay"], piped)).stderr).toContain(`Did you mean "vandelay"?\n`);
+    expect((await capture(["bigsalad"], piped)).stderr).toContain(`Did you mean "big-salad"?\n`);
   });
 
   it("doesn't hide unexpected failures", async () => {

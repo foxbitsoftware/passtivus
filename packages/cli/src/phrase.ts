@@ -76,7 +76,7 @@ function guidance(
   ];
   const advice = enough
     ? undefined
-    : "For a password manager or disk encryption, use: passtivus words";
+    : "For a password manager or disk encryption, use: passtivus big-salad";
   // Not even everyday logins, for a famous line or a bare one: those are quotes, and it
   // doesn't take a fan to guess them.
   if (famous || bare) return { notes, advice };

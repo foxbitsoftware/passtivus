@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
 import { styleText } from "node:util";
+import { fetchLeakedHashes } from "./breaches.ts";
 import { run } from "./cli.ts";
 import { copyForAWhile } from "./clipboard.ts";
 import { readFile } from "./import.ts";
@@ -8,7 +9,7 @@ import { readLineFile } from "./lines.ts";
 import { readPassword } from "./password.ts";
 import { exitOnBrokenPipe } from "./pipe.ts";
 import { homeFolder, settingsFile, settingsPath } from "./settings.ts";
-import { fullScreen, pause, readKey, redrawOn } from "./terminal.ts";
+import { fullScreen, pause, readKey, redrawOn, undisturbed } from "./terminal.ts";
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
   version: string;
@@ -43,7 +44,9 @@ process.exitCode = await run(process.argv.slice(2), {
   settingsFile: settingsFile(settingsPath(process.platform, process.env, homeFolder())),
   readFile,
   readPassword: (prompt) => readPassword(prompt, process.stdin, process.stderr),
+  leakedHashes: (start, signal) => fetchLeakedHashes(start, { signal }),
   readKey: () => readKey(process.stdin),
   pause: (ms, tick) => pause(ms, process.stdin, tick),
+  undisturbed: (work) => undisturbed(process.stdin, work),
   fullScreen: (body) => fullScreen(process.stdout, body),
 });

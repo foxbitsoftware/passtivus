@@ -28,10 +28,10 @@ function paint(text: string, host: Host): string {
   return text
     .replace(/^[A-Z][a-z ]+$/gm, (title) => host.style(TITLE, title))
     .replace(
-      /^( {2}| {6})((?:-\w, )?--[\w-]+(?: <[^>]+>)?|passtivus(?: [a-z]+)?(?: [[<]\w+[\]>])?)(?= {2})/gm,
+      /^( {2}| {6})((?:-\w, )?--[\w-]+(?: <[^>]+>)?|passtivus(?: [a-z-]+)?(?: [[<]\w+[\]>])?)(?= {2}|$)/gm,
       (_, margin, usage) => margin + host.style("cyan", usage),
     )
-    .replace(/\((?:default|alias|same as|phrases: )[^()]*\)/g, (aside) =>
+    .replace(/\((?:default|or: |same as|phrases: )[^()]*\)/g, (aside) =>
       // Line by line, so that no color runs through the margin.
       aside
         .split(/(\n +)/)
@@ -46,20 +46,24 @@ function plainHelp(tinsel: boolean): string {
   );
   const { digits, symbols } = DEFAULT_PHRASE_EXTRAS;
   return `Usage
-  passtivus [options]           a real line from the show, plus random digits
-                                and a symbol (same as: passtivus phrase)
-  passtivus words [options]     random words from the show, for more strength
-                                (alias: gen)
-  passtivus check               estimate how strong a password is; asks for one
-                                without showing it, or reads it from a pipe
-                                (alias: airing)
-  passtivus rehearse            practice typing a passphrase from memory
-  passtivus pools               what there is to pick from, and who
-  passtivus import <file>       save your own word list, or settings as JSON
-  passtivus export              print the saved settings, to import elsewhere
-  passtivus festivus            the pole
+  passtivus [options]            a real line from the show, plus random digits
+                                 and a symbol
+  passtivus regift [options]     the same, with another credit line (or: phrase)
+  passtivus big-salad [options]  random words from the show, for more strength
+                                 (or: words, gen)
+  passtivus airing               estimate how strong a password is; asks for one
+                                 without showing it, or reads it from a pipe
+                                 (or: check)
+  passtivus understudy           practice typing a passphrase from memory
+                                 (or: rehearse)
+  passtivus bookman              what there is to pick from, and who (or: pools)
+  passtivus vandelay <file>      import your own word list, or settings as JSON
+                                 (or: import)
+  passtivus vandelay             export the saved settings, to import elsewhere
+                                 (or: export)
+  passtivus festivus             the pole
 
-  "passtivus regift" is "passtivus phrase" with another credit line.
+  After "or:" is another name for the same thing.
 
 Phrases
       --lines <n>         how many lines to chain (default 1)
@@ -69,14 +73,14 @@ Phrases
 
 Phrases and words
       --character <name>  only what one character says: lines of ${CHARACTER_LENGTH} words, or
-                          favorite words. "passtivus pools" lists who there is
+                          favorite words. "passtivus bookman" lists who there is
 
 Words
   -w, --words <n>         exactly this many words; overrides --bits
       --canon <n>         take this many words from the hand-picked show words;
                           they go first, and add a little less strength each
-      --imported          use your own word list, from "passtivus import"
-      --no-repeats        never use the same word twice (alias: --no-double-dip)
+      --imported          use your own word list, from "passtivus vandelay"
+      --no-double-dip     never use the same word twice (or: --no-repeats)
 
 Strength
   -b, --bits <n>          reach at least this strength. Words: with as few words
@@ -96,26 +100,34 @@ Output
                           it, c to copy, m to mask, r to rehearse, q to quit
   -n, --count <n>         how many passphrases to make (default 1)
   -s, --sep <text>        what goes between words (default: a space in phrases,
-                          "${DEFAULT_WORDS_SEPARATOR}" in words); with "", every word is capitalized
-                          (alias for --sep "": --close-talker)
-      --lowercase         no capitals at all; refused with --sep "", since
-                          nothing would show where a word ends
-                          (alias: --low-talker)
+                          "${DEFAULT_WORDS_SEPARATOR}" in words)
+      --close-talker      nothing between words, and every word capitalized
+                          (or: --sep "")
+      --low-talker        no capitals at all; refused with --close-talker,
+                          since nothing would show where a word ends
+                          (or: --lowercase)
       --copy              copy to the clipboard instead of printing, and clear
                           that after 30 seconds; leaves out the credit too,
                           since it gives most of a line away
-      --mask              with --copy or --interactive: show a masked version,
-                          in case someone is watching (alias: --yada)
-      --json              print JSON, with the strength and credits; check and
-                          pools have it too
-      --explain           show what each part adds to the strength
-                          (alias: --feats-of-strength)
-      --defaults          leave out the settings from "passtivus import"
+      --yada              with --copy or --interactive: show a masked version,
+                          in case someone is watching (or: --mask)
+      --json              print JSON, with the strength and credits; airing
+                          and bookman have it too
+      --feats-of-strength
+                          show what each part adds to the strength
+                          (or: --explain)
+      --out-there         look it up in known breaches (airing has it too, and
+                          --interactive then does it when you press o). This
+                          goes online: Have I Been Pwned gets 5 characters of
+                          its hash, which are up to 20 bits of its strength
+                          (or: --breach-check)
+      --defaults          leave out the settings from "passtivus vandelay"
       --no-tinsel         no color, graphics, banner or jokes${aside.join("")}
   -h, --help              show this help
   -v, --version           show the version
 
 When piped, only passphrases are printed.
+Nothing goes online without --out-there.
 Exit codes: 0 OK, 1 error, 2 refused as too weak.
 `;
 }

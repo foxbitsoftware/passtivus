@@ -51,7 +51,7 @@ Alternatives considered:
 | Name | Why it's fun | Better used as… |
 |---|---|---|
 | **Bosco** | George's ATM PIN in *The Secret Code*, the show's own password episode | The `check` easter egg |
-| **Regift** | Passing off someone else's line as your own | Alias for phrase mode |
+| **Regift** | Passing off someone else's line as your own | The phrase command |
 | **Spongeworthy** | "Is this passphrase spongeworthy?" | A strength tier |
 | **Vandelay** | Importer/exporter | The import/export command |
 | **Yada Yada** | Iconic | The masked-display flag |
@@ -142,7 +142,7 @@ Online guessing against a live login (with lockouts and rate limits) is far slow
 
 ### Which passwords phrases are good for
 
-| Good for | Not enough for (use `--lines 2`, `--place random`, or `passtivus words`) |
+| Good for | Not enough for (use `--lines 2`, `--place random`, or `passtivus big-salad`) |
 |---|---|
 | Everyday site logins, unique per site | A password manager's master password |
 | Accounts with lockouts or 2FA | Disk encryption, encrypted backups and archives |
@@ -160,8 +160,8 @@ Phrase-mode output says this in one line, so nobody has to read the docs to find
    - Output without a separator always capitalizes each word.
    - All lowercase *and* no separator is refused unless `--force` is given. The strength then allows for the ambiguity: it assumes that every result can be read in as many ways as the worst one.
    - Separators and symbol sets can't contain letters, so the words always stand out. Different picks therefore always give different strings, which is what makes the count exact.
-5. **Secrets never go on the command line.** `check` reads from a hidden prompt or a pipe, and `rehearse` from a hidden prompt, never from arguments, which end up in shell history and in `ps`. The helper that clears the clipboard gets the passphrase through stdin too.
-6. **No network, no telemetry, no logs** of generated output.
+5. **Secrets never go on the command line.** `airing` reads from a hidden prompt or a pipe, and `understudy` from a hidden prompt, never from arguments, which end up in shell history and in `ps`. The helper that clears the clipboard gets the passphrase through stdin too.
+6. **No telemetry, no logs, and no network** unless someone types `--out-there`, which looks a password up in known breaches. See "Going online" below. It can't be saved as a setting, so every time is asked for.
 7. **A bare line is a quote, not a password.** Phrase output always includes at least one random digit or symbol; a bare line needs `--force`.
 8. **Only generated changes count.** Digits, symbols and capitals add strength only when Passtivus picks them at random. Adding "1!" yourself adds about nothing, because cracking rules try that first.
 
@@ -198,8 +198,8 @@ Longer lines are *not* stronger: the show has fewer of them, so a 10-word line c
 - **Look-alikes count once.** Random spots are picked uniformly among the layouts that look different, not separately for each digit and symbol.
 - **Duplicates count once.** A line said many times ("what are you doing here") counts once, so the pool isn't inflated.
 - **The floor, not the average.** When settings allow several lengths, the reported number is the worst case: the strength of the result that's easiest to guess.
-- **Lines that run together count once.** With several lengths, "one two" + "three" reads the same as "one" + "two three", so an attacker gets both with one guess. `--lines 2 --length 4-6` loses up to 1.6 bits to this, and `--explain` lists it. It can't happen when every line has the same length, or when no line starts with another whole line, as with the famous ones.
-- **Picking your favorite costs bits.** Choosing the best of N results costs up to log₂ N bits; `--explain` and the interactive mode say so.
+- **Lines that run together count once.** With several lengths, "one two" + "three" reads the same as "one" + "two three", so an attacker gets both with one guess. `--lines 2 --length 4-6` loses up to 1.6 bits to this, and `--feats-of-strength` lists it. It can't happen when every line has the same length, or when no line starts with another whole line, as with the famous ones.
+- **Picking your favorite costs bits.** Choosing the best of N results costs up to log₂ N bits; `--feats-of-strength` and the interactive mode say so.
 
 ### Tiers
 
@@ -214,6 +214,32 @@ Tiers are based on the targeted number. The number is always shown next to the t
 | ≥ 80 | **Master of your domain** |
 
 `--bits <n>` works in both modes. Phrase mode reaches the target by moving extras to random spots, then adding up to 2 digits and a symbol, then adding a line (8 at most). It only changes what the other options leave open.
+
+### Going online: `--out-there`
+
+`passtivus airing --out-there` looks up a password in [Pwned Passwords](https://haveibeenpwned.com/Passwords), Have I Been Pwned's list of leaked ones. `regift` and `big-salad` take it too, and flag a result that has leaked.
+
+**What's sent.** The first 5 characters of the password's SHA-1 hash, to `api.pwnedpasswords.com`, over HTTPS. The answer has every leaked hash that starts with those (about 2,000), and the match happens here. The password and the rest of its hash are never sent. Filler in the answer (`Add-Padding`) keeps its size from telling an eavesdropper which part of the list it is; it has a count of 0. (The API's page says padded answers have 800 to 1,000 lines. They really have about 2,100.)
+
+**What that costs.** Those 5 characters are 20 bits. Whoever sees them (the service, or anyone with its logs) and guesses that Passtivus made the password can drop all but one in a million candidates:
+
+| Made with | Worth | To someone who saw the request |
+|---|---|---|
+| The default phrase | 22 bits | about 2 bits |
+| `--lines 2 --place random` | 43 bits | about 23 bits |
+| `big-salad` | 72 bits | about 52 bits |
+
+- That's why it's off unless asked for, and why every result says what the lookup cost, unless it has leaked: then nobody should use it anyway. `--json` always has what's left as `bitsAfterLookup`.
+- In interactive mode, what a lookup found stays next to that passphrase, and is printed again if it's kept. If the lookup failed or was cancelled, the 5 characters may have been sent all the same, so it says that.
+- It's also why the request doesn't say that it comes from Passtivus: that would tell them what to try. The API doesn't require it to, and only recommends it.
+- It helps most with passwords that people bring to `airing`. Something generated with random digits and a symbol is very unlikely to have leaked.
+
+**What it changes**
+- **It flags, and never rerolls** (Rule 3). The strength shown for a generated result stays the recipe's.
+- **A leaked password is worth 31 bits at most** in `airing`, however random it looks: the list has about 2.04 billion entries (2^30.9; measured in December 2026 from 8 of its 2^20 parts), and attackers go through all of it.
+- **"Not in it" is no praise.** The report says that it doesn't make a password strong.
+- **If the lookup fails, so does the command** (exit code 1), before it prints anything. An answer in any other format counts as a failure, such as the sign-in page of a hotel's Wi-Fi. Otherwise it could pass for "not found". For the same reason, `airing` refuses a piped password that isn't in UTF-8: it would look up some other text.
+- **While it waits, it says so.** Keys do nothing meanwhile in interactive mode and `airing`, so a password that's typed again doesn't show up on the screen. Ctrl+C calls it off. When one of several lookups fails, the others are stopped.
 
 ### `check` is an estimate, not a measurement
 
@@ -238,7 +264,7 @@ It can come out below, because `check` can't tell that spots, capitals and digit
 
 - **Clipboard:** the passphrase reaches the system's clipboard tool through stdin, never as an argument. A small helper process clears it after 30 s, but only if it's still the same: anything copied since then stays. The helper answers once it has the job; if it doesn't, `--copy` says that the passphrase stays. Copying again in interactive mode starts the 30 s over. Clipboard managers may still keep a history. Tried by hand on macOS only so far; Windows and Linux use their own tools' documented commands.
 - **Terminal history:** `--interactive` runs on the terminal's second screen, which has no scrollback, so passphrases that weren't kept don't stay behind.
-- **Saved settings:** `import` refuses `--force`, so a settings file can't lower the 20-bit floor. The strength shown is always that of the settings actually used.
+- **Saved settings:** `vandelay` refuses `--force`, so a settings file can't lower the 20-bit floor. The strength shown is always that of the settings actually used.
 - **Web app:**
   - Generation runs entirely in the browser.
   - Strict CSP, no third-party scripts, no analytics on the generator.
@@ -280,9 +306,9 @@ passtivus/
   - Tests can be deterministic, and date-based eggs can be tested.
   - The CLI and the web app **never** expose a seed.
 - **CLI output:**
-  - When stdout isn't a TTY (piped), it prints only passphrases. Errors, the `--force` warning and a requested `--explain` still go to stderr.
+  - When stdout isn't a TTY (piped), it prints only passphrases. Errors, the `--force` warning, and what `--feats-of-strength` and `--out-there` were asked for still go to stderr.
   - Strength, credits, banners and jokes go to stderr. `--no-tinsel` turns off color, graphics, banner and jokes; `NO_COLOR` turns off only color, as is usual.
-  - Exit codes are meaningful: `0` OK, `1` error (bad options, or no clipboard to copy to), `2` refused.
+  - Exit codes are meaningful: `0` OK, `1` error (bad options, no clipboard to copy to, or a lookup that failed), `2` refused.
 
 **Why line pools stay out of git:**
 - Generated line pools are bundled into the package at build time (`npm run build` copies them into core's `dist/lines/`, after checking them against `pools.lock.json`) but never committed. A later decision about shipping lines publicly then needs no history rewrite (§11).
@@ -398,7 +424,7 @@ It has more of the show in it than the script wordlist, but fewer words, so `--c
 
 ## 8. Generation modes
 
-### 1. Phrase (`passtivus phrase`, alias `regift`): the default
+### 1. Phrase (`passtivus`, or `passtivus regift`): the default
 
 ```
 $ passtivus
@@ -407,7 +433,7 @@ theyre a crazy religious cult 49@
 
 22 bits · Shrinkage (weak) · good for everyday logins
 That's against someone who knows it's from the show. Others face more work.
-For a password manager or disk encryption, use: passtivus words
+For a password manager or disk encryption, use: passtivus big-salad
 ```
 
 - **The credit line is a memory hook.** It names who said the line and in which episode, and goes to stderr, so it never appears in piped output. `--copy` leaves it out, because a speaker and an episode narrow a 5-word line down to a handful, for anyone who can see the screen.
@@ -416,7 +442,7 @@ For a password manager or disk encryption, use: passtivus words
 - **Length:** `--length 5` (default) or a range such as `--length 4-6` for a bigger pool.
 - **Famous lines** need `--famous`, are refused with the default extras (17 bits), and are never called good for anything.
 
-### 2. Words (`passtivus words`)
+### 2. Words (`passtivus big-salad`)
 
 N random words, for example `giddyup-pendant-velvet-bania-pretzel-sponge`. Default ≥ 70 bits.
 - Words come from the script wordlist: 6 of them reach 72 bits.
@@ -426,7 +452,7 @@ N random words, for example `giddyup-pendant-velvet-bania-pretzel-sponge`. Defau
 
 Works in both modes: Kramer's favorite words in words mode, lines Kramer actually said in phrase mode. Draws are uniform, and the reported bits reflect the smaller pool.
 
-| | Lines of 4–6 words | A phrase | Favorite words | `words` |
+| | Lines of 4–6 words | A phrase | Favorite words | `big-salad` |
 |---|---|---|---|---|
 | Jerry | 3,426 | 21 bits | 1,921 | 7 words, 76 bits |
 | Kramer | 1,804 | 20 bits | 1,485 | 7 words, 73 bits |
@@ -434,7 +460,7 @@ Works in both modes: Kramer's favorite words in words mode, lines Kramer actuall
 | Uncle Leo | 35 | 21 bits, extras at random spots | – | – |
 
 - **Lines have 4 to 6 words,** not 5, because one character says far fewer of them. When that still isn't enough for the 20-bit floor, the digits and the symbol move to random spots.
-- Any character with lines works. `passtivus pools` lists the top 20 and everyone with a word list.
+- Any character with lines works. `passtivus bookman` lists the top 20 and everyone with a word list.
 
 ### 4. Episode (later)
 
@@ -446,13 +472,13 @@ Works in both modes: Kramer's favorite words in words mode, lines Kramer actuall
 
 ```
 passtivus                          # phrase mode
-passtivus phrase [options]         # alias: regift
-passtivus words [options]          # alias: gen
-passtivus check                    # hidden prompt, or: pbpaste | passtivus check (alias: airing)
-passtivus rehearse                 # practice typing a passphrase from memory
-passtivus pools                    # pool sizes, bits per pick, characters, versions
-passtivus import <file>            # save a word list of your own, or settings as JSON
-passtivus export                   # print the saved settings
+passtivus regift [options]         # the same, with another credit line (or: phrase)
+passtivus big-salad [options]      # random words (or: words, gen)
+passtivus airing                   # hidden prompt, or: pbpaste | passtivus airing (or: check)
+passtivus understudy               # practice typing a passphrase from memory (or: rehearse)
+passtivus bookman                  # pool sizes, bits per pick, characters, versions (or: pools)
+passtivus vandelay <file>          # save a word list of your own, or settings as JSON (or: import)
+passtivus vandelay                 # print the saved settings (or: export)
 passtivus festivus                 # the pole
 
 Phrase options
@@ -464,7 +490,7 @@ Words options
   -w, --words <n>        exact word count (overrides --bits)
       --canon <n>        take the first n words from the canon list
       --imported         use your own word list, from import
-      --no-repeats       never the same word twice               (alias: --no-double-dip)
+      --no-double-dip    never the same word twice                  (or: --no-repeats)
 
 Extras (both modes)
       --digits <n>       random digits                 (default: 2 phrases, 0 words)
@@ -477,50 +503,74 @@ Shared options
   -n, --count <n>        how many results                         (default 1)
   -b, --bits <n>         minimum targeted strength
   -s, --sep <str>        separator          (default: space for phrases, "-" for words)
+      --close-talker     nothing between words, all capitalized         (or: --sep "")
+      --low-talker       no capitals at all                          (or: --lowercase)
       --character <c>    one character's words or lines
-      --lowercase        no capitals at all                      (alias: --low-talker)
   -i, --interactive      one at a time, with keys to choose
       --copy             copy instead of printing; cleared after 30 s
-      --mask             show a masked version, with --copy or -i  (alias: --yada)
+      --yada             show a masked version, with --copy or -i         (or: --mask)
+      --out-there        look it up in known breaches, online (or: --breach-check; airing too)
       --defaults         leave out the saved settings
       --json             machine-readable output, including credits and bits
-      --explain          per-part strength breakdown          (always part of --json)
+      --feats-of-strength  per-part strength breakdown; always in --json  (or: --explain)
       --no-tinsel        plain output: no color, graphics, banner or jokes
       --force            allow results below the floor (with a warning)
 ```
 
-An option that belongs to another command is an error, not ignored: `passtivus --words 5` points to `passtivus words`.
+An option that belongs to another command is an error, not ignored: `passtivus --words 5` points to `passtivus big-salad`.
 
 **`--interactive`** shows one passphrase at a time, for either mode:
 - Space gets another, Enter keeps this one (it's printed as usual), `c` copies, `m` masks, `r` rehearses and `q` quits.
 - It says what choosing a favorite costs: up to log₂ of how many you've seen.
 - While it's masked, Enter doesn't print it: whoever is watching would see it.
+- With `--out-there`, `o` looks this one up. It doesn't look up every one that comes by, because each lookup gives a little away (§5). Ctrl+C there only ends the lookup.
 
-**`rehearse`** helps you memorize a passphrase:
+**`understudy`** helps you memorize a passphrase:
 - It asks you to type the phrase from memory five times, with hidden input, and with waits of 5, 15, 30 and 60 s in between (Enter skips one).
 - It tells you whether you got it right. After three misses in a row it stops, so you can look it up.
 - Nothing is stored; the phrase lives only in the running process.
 
-**`import` and `export`** keep settings between runs, in `~/.config/passtivus/settings.json` (or `$XDG_CONFIG_HOME`, or `%APPDATA%` on Windows):
+**`vandelay`** keeps settings between runs, in `~/.config/passtivus/settings.json` (or `$XDG_CONFIG_HOME`, or `%APPDATA%` on Windows). With a file it imports, and without one it exports:
 - **A word list** has one word per line; Diceware's dice numbers are fine. Lines that aren't one word of letters a–z are left out and counted. It needs at least 128 words.
 - **A JSON file** has default options for `phrase` and `words`, `no-tinsel`, and maybe a word list. It replaces the settings from before, but a saved word list stays unless the file has one of its own. An empty one, `{}`, clears everything. A word list replaces only the list.
 - Options that are typed win. A typed option also drops a saved one that it rules out: `--words 5` drops a saved `bits`.
+- Options with a name from the show are saved by that name; a file can use either.
 - Import tries the settings out first, and saves nothing if they can't work. If saving fails half way, the old settings stay. `--force` and one-off options such as `--copy` can't be saved.
 - When saved settings are part of an error, the message says so.
 
 **How it looks** (`look.ts`), at a terminal:
 - **The passphrase is alone on its line and starts at the very left**, so selecting that line copies nothing else. That rules out a box around it. Everything else has a margin, and a blank line between its parts.
 - **Color never says anything by itself**, because not everybody sees it, and `NO_COLOR` turns it off. It uses the terminal's own 16 colors, so it fits light and dark themes.
-- **Magenta means added at random:** the digits and symbols in a passphrase, and the bars in `--explain` for whatever is added to the words.
+- **Magenta means added at random:** the digits and symbols in a passphrase, and the bars in `--feats-of-strength` for whatever is added to the words.
 - **The strength meter** has five groups worth 20 bits each, so each tier starts a new group. It's rounded down, like the number next to it.
-- **Bars** show what each part adds (`--explain`) and how large each pool is (`pools`).
+- **Bars** show what each part adds (`--feats-of-strength`) and how large each pool is (`bookman`).
 - **The wordmark** has the Festivus pole for an "I". It's on top of `--help`, and of `--interactive` if there are at least 32 rows.
 - **`--interactive` always keeps the passphrase on the screen.** If there are too few rows for everything, it leaves out the header first, then the blank lines, then the end of the details.
-- **`rehearse` counts down** on a single line. Where a line can't be rewritten, it says once how long it takes.
+- **`understudy` counts down** on a single line. Where a line can't be rewritten, it says once how long it takes.
 - Text wraps between words, at 80 columns or less. Under 80 columns, the graphics give way to the text. If the terminal is resized, the next thing drawn goes by its new size.
-- Nothing of this is in piped output. Reports such as `check` have the same parts there, without the margin.
+- Nothing of this is in piped output. Reports such as `airing` have the same parts there, without the margin.
 
-**Principle:** every easter egg is an *alias* for a plainly named, discoverable feature. Eggs never hide functionality.
+**Names:** where a feature has a name from the show, that's its main name: the help lists it first, and messages, examples and exported settings use it. Its plain name always works too, and the help has it right next to the other, with a description that makes sense without knowing the show. So the jokes never hide what something does.
+
+| Main name | Plain name |
+|---|---|
+| `passtivus regift` | `phrase`, or nothing at all |
+| `passtivus big-salad` | `words`, `gen` |
+| `passtivus airing` | `check` |
+| `passtivus understudy` | `rehearse` |
+| `passtivus bookman` | `pools` |
+| `passtivus vandelay <file>` | `import` |
+| `passtivus vandelay` | `export` |
+| `--yada` | `--mask` |
+| `--feats-of-strength` | `--explain` |
+| `--close-talker` | `--sep ""` |
+| `--low-talker` | `--lowercase` |
+| `--no-double-dip` | `--no-repeats` |
+| `--out-there` | `--breach-check` |
+
+- An error about something that was typed calls it what was typed.
+- `--json` keeps its plain field names and values, since programs read those. So do the two groups in a settings file, `phrase` and `words`.
+- Every command has one now. Only options without a counterpart in the show go by a plain name alone.
 
 ---
 
@@ -540,24 +590,28 @@ A ✓ marks the eggs that are built: all but one.
 | **`--no-tinsel`** | flag | Plain output. *"I find tinsel distracting."* | ✓ |
 | **Strength tiers** | every result | Shrinkage · Yada yada · Spongeworthy · Master of your domain | ✓ |
 | **Soup Nazi** | below the floor; a bare line; lowercase with no separator | *"NO PASSPHRASE FOR YOU! Come back, one year."* | ✓ |
-| **Feats of Strength** | `--feats-of-strength` (alias of `--explain`) | Per-part strength breakdown | ✓ |
+| **Feats of Strength** | `--feats-of-strength` (or `--explain`) | Per-part strength breakdown | ✓ |
 | **Giddy-up!** | `--copy` succeeds | Kramer-style confirmation | ✓ |
 | **Festivus pole** | `passtivus festivus` | ASCII aluminum pole | ✓ |
 | **Festivus day** | run on Dec 23 (local time) | Holiday banner and pole | ✓ |
 | **Moops** | mistyped command | *"Did you mean "words"? It's Moors, not Moops."* | ✓ |
 | **What's the deal…** | `--help` header | *"What's the deal with passphrases?"* | ✓ |
-| **Regift** | `passtivus regift` (alias of `phrase`) | The credit line reads "Regifted from…" (plain "Said by…" with `--no-tinsel`) | ✓ |
+| **Regift** | `passtivus regift` | The credit line reads "Regifted from…" (plain "Said by…" with `--no-tinsel`) | ✓ |
 | **Everybody knows that one** | `--famous` | *"That's a famous line. Attackers know it too."* | ✓ |
-| **Airing of Grievances** | `passtivus airing` (alias of `check`) | Lists everything wrong with your password | ✓ |
-| **Bosco** | entering `bosco` in `check` | *"Everyone knows your code is Bosco, George."* | ✓ |
-| **Yada yada** | `--yada` (alias of `--mask`) | Masks the passphrase on screen, a real shoulder-surfing guard. Always three yadas, so it doesn't give the length away. Words mode shows the first and last word if there are at least four and the others are still worth 20 bits; a line is hidden whole, because its ends would give it away. | ✓ |
-| **Talkers** | `--close-talker` / `--low-talker` | Aliases for no separator / all lowercase. Both at once is refused, since word boundaries would be lost. | ✓ |
-| **No double-dipping** | `--no-double-dip` (alias of `--no-repeats`) | No repeated words in words mode, with exact math | ✓ |
-| **Vandelay Industries** | `import` / `export` | Custom wordlists and config. *"Importer/exporter."* | ✓ |
+| **Airing of Grievances** | `passtivus airing` (or `check`) | Lists everything wrong with your password | ✓ |
+| **Bosco** | entering `bosco` in `airing` | *"Everyone knows your code is Bosco, George."* | ✓ |
+| **Yada yada** | `--yada` (or `--mask`) | Masks the passphrase on screen, a real shoulder-surfing guard. Always three yadas, so it doesn't give the length away. Words mode shows the first and last word if there are at least four and the others are still worth 20 bits; a line is hidden whole, because its ends would give it away. | ✓ |
+| **Talkers** | `--close-talker` / `--low-talker` | No separator / all lowercase. Both at once is refused, since word boundaries would be lost. | ✓ |
+| **No double-dipping** | `--no-double-dip` (or `--no-repeats`) | No repeated words in words mode, with exact math | ✓ |
+| **The Big Salad** | `passtivus big-salad` (or `words`) | A word salad: random words, tossed together | ✓ |
+| **The Understudy** | `passtivus understudy` (or `rehearse`) | Practice, until you know your lines | ✓ |
+| **Bookman** | `passtivus bookman` (or `pools`) | The library cop knows what's on the shelves | ✓ |
+| **Vandelay Industries** | `passtivus vandelay` (or `import` and `export`) | Custom wordlists and config. *"Importer/exporter."* | ✓ |
 | **Festivus miracle** | the line's credit falls on Festivus ("The Strike") by chance | *"It's a Festivus miracle!"* | ✓ |
 | **That's gold!** | requesting ≥ 100 bits | Kenny Bania cameo. The trigger is the request, because strength belongs to the settings, not the string. | ✓ |
 | **Serenity now!** | 10+ rerolls in interactive mode | Frank's reminder to relax, plus the reminder that picking your favorite costs bits | ✓ |
 | **Get out!** | Ctrl+C in interactive mode or a hidden prompt | Elaine-style shove | ✓ |
+| **It's out there** | `--out-there` finds the password in a breach | *"It's out there, and it's loving every minute of it."* | ✓ |
 | *(later)* **Peterman** | `--peterman` | Describes your passphrase in catalog prose | |
 
 ---
@@ -625,7 +679,8 @@ The first release is words mode, so it doesn't wait on phrases.
 | **3 · Corpus** | Spike, `corpus:fetch`, `corpus:build`, line pools with filters, script wordlist (now the words default) and `--canon`, famous lines | Pools build reproducibly from a pinned source ✓ (`pools.lock.json`); code review's fixes applied ✓; merged (PR #5) ✓. |
 | **4 · Phrase mode** | `phrase`/`regift`, `--lines`, `--length`, extras, credit lines, "good for" guidance, `check`; phrase becomes the default | Default phrases read naturally ✓ and show the guaranteed number ✓; code review's fixes applied ✓; merged (PR #6) ✓. |
 | **5 · Depth & fun** | Character mode, `rehearse`, remaining eggs, interactive mode (space rerolls, `c` copies, `q` quits), clipboard auto-clear, `pools`, `import`/`export` | CLI 1.0: built ✓; code review's fixes applied ✓; merged (PR #7) ✓. |
-| **5.5 · CLI styling** | Room between the parts of the output, color with a meaning, and terminal graphics: a strength meter, bars, a wordmark, key hints, a live countdown (§9) | Every command is easy to scan on light and dark terminals; piped passphrases, settings and errors don't change by a byte; no new dependencies. Built ✓; code review's fixes applied ✓; awaiting merge (PR #8). |
+| **5.5 · CLI styling** | Room between the parts of the output, color with a meaning, and terminal graphics: a strength meter, bars, a wordmark, key hints, a live countdown (§9) | Every command is easy to scan on light and dark terminals; piped passphrases, settings and errors don't change by a byte; no new dependencies. Built ✓; code review's fixes applied ✓; merged (PR #8) ✓. |
+| **5.6 · Show names and breach check** | The show's names come first in the help, messages and saved settings, and the plain ones still work (§9); `--out-there` looks passwords up in known breaches (§5) | Everything that worked before still does ✓; nothing goes online without `--out-there` ✓; checked against the real API ✓. Built ✓; code review's fixes applied ✓; awaiting merge (PR #9). |
 | **6 · Go public + web** | Going-public checklist, npm publish, static client-side web app on `core`, CSP, offline PWA | Public CLI and site with the same guarantees |
 
 ### Backlog
@@ -634,16 +689,8 @@ The first release is words mode, so it doesn't wait on phrases.
   - Needs part-of-speech tagging and verb forms in the builder.
   - Lines that differ only in swappable words must count once.
 - **Untargeted estimate.** A language model of general English (with no Seinfeld knowledge) could estimate how hard a line is for a generic attacker. zxcvbn can't; see the spike.
-- **Breach check (research).** Check suggested passphrases against Have I Been Pwned's Pwned Passwords and flag risky ones. To settle:
-  - **Privacy.** The range API uses k-anonymity:
-    - Only the first 5 characters of the password's SHA-1 hash leave the machine, and the match happens locally.
-    - Optional response padding hides how many matches came back.
-    - The passphrase and its full hash are never sent.
-  - **Network.** This breaks Rule 6 (no network), so it must be opt-in (`--breach-check`) and clearly labeled. In the web app, the CSP allows that one host only when the check is on.
-  - **Flag or reroll?** Rerolling known-breached outputs would be a defined exception to Rule 3, like `--no-double-dip`. Its entropy cost is negligible, since so few outputs are affected. Pick one and document the math.
-  - **Where it helps most:** `check` (passwords people bring), `--famous`, and bare lines. Random digits and symbols make a generated phrase very unlikely to appear in a breach.
-  - **Offline option.** The full dataset is tens of GB, but a compact filter (for example, a Bloom filter of the most common entries) might allow a check with no network.
-  - **Prior art:** zxcvbn-ts has a pwned matcher (`@zxcvbn-ts/matcher-pwned`).
+- **Breach check without going online.** The full list is tens of GB, but a compact filter (for example, a Bloom filter of the most common entries) might allow `--out-there` with no network, and with nothing given away (§5).
+- **Breach check in the web app.** The API allows requests from any site. The CSP allows that one host only when the check is on.
 - **Bring your own corpus.** `--corpus <path>` (CLI) and a local file picker (web), if the going-public decision is to stop bundling lines.
 - **Line templates.** Real sentence shapes with every content word blanked; a middle ground for the public build.
 - **Episode mode**, **Peterman**, a **standalone binary** for Homebrew.
@@ -662,6 +709,7 @@ The first release is words mode, so it doesn't wait on phrases.
 - **Corpus builder:** runs on a made-up fixture corpus checked into the repo. The real build is checked against `pools.lock.json`, locally only.
 - **CLI golden tests:** TTY vs. piped output, `--json` schema, exit codes, `--no-tinsel`, every key of the interactive mode.
 - **Clipboard:** stand-in tools and a file, never the real clipboard.
+- **Breach check:** a stand-in list and a local server, never the real service. The test host throws if anything goes online unasked, and a test makes sure that only `breaches.ts` can.
 - **Pool integrity:** uniqueness, character set, sizes, blocklist, hash.
 
 ---

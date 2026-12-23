@@ -134,7 +134,7 @@ function importWords(text: string, host: Host): Imported {
         `Imported ${count(list.size)} words, worth ${Math.log2(list.size).toFixed(1)} bits each.`,
         ...(left.length > 0 ? [`Left out: ${left.join(", ")}.`] : []),
       ],
-      [withCommand("To use them: passtivus words --imported", host)],
+      [withCommand("To use them: passtivus big-salad --imported", host)],
     ],
   };
 }

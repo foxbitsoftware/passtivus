@@ -1,5 +1,14 @@
 import { hatch, type Tier, tierFor, type WordPool, wholeBits } from "@passtivus/core";
 import type { Estimate } from "@passtivus/estimate";
+import {
+  BITS_SENT,
+  bitsLeft,
+  LEAKED_BITS,
+  SENT,
+  seen,
+  timesLeaked,
+  whileLookingUp,
+} from "./breaches.ts";
 import type { Host } from "./host.ts";
 import { loadKnownLines } from "./lines.ts";
 import { page, type Section, TITLE, withCommand } from "./look.ts";
@@ -15,13 +24,15 @@ export async function check(
   host: Host,
 ): Promise<void> {
   const password = onePassword(await askFor("Password", host));
+  const breaches = options["breach-check"] ? await lookUp(password, host) : undefined;
   // Loaded only here, because its word lists take a moment.
   const { createEstimator } = await import("@passtivus/estimate");
   const lines = loadKnownLines(host);
-  const estimate = createEstimator(lines, own)(password);
+  const looks = createEstimator(lines, own)(password);
+  const estimate = breaches ? leaked(looks, breaches) : looks;
 
   if (options.json) {
-    host.stdout(toJson(estimate, lines !== undefined));
+    host.stdout(toJson(estimate, lines !== undefined, breaches));
     return;
   }
   const bosco = password.toLowerCase() === "bosco" ? hatch({ type: "bosco" }, { tinsel }) : [];
@@ -31,6 +42,14 @@ export async function check(
     const random = wholeBits(bitsIfRandom);
     caveats.push(`If a password generator picked every character, it's about ${random} bits.`);
   }
+  if (breaches === 0) {
+    caveats.push(
+      "It isn't in any breach that Have I Been Pwned knows of.",
+      "That alone doesn't make it strong.",
+      `Looking it up sent ${SENT} characters of its hash.`,
+      `Against anyone who sees them, it's worth up to ${BITS_SENT} bits less.`,
+    );
+  }
   if (lines === undefined) {
     caveats.push(
       "This copy was built without the lines from the show, so it didn't look for them.",
@@ -39,15 +58,38 @@ export async function check(
   const weak = bits < 60 && bitsIfRandom === undefined;
   const report = [
     bosco,
+    breaches ? hatch({ type: "leaked" }, { tinsel }) : [],
     [strengthLine(bits, plainName(tierFor(bits)), { tinsel, count: 1, about: true }, host)],
     ...problems(estimate, tinsel, host),
     caveats,
-    weak ? [withCommand("For a stronger one, use: passtivus words", host)] : [],
+    weak ? [withCommand("For a stronger one, use: passtivus big-salad", host)] : [],
   ];
   host.stdout(page(report, host));
 }
 
-function problems({ grievances }: Estimate, tinsel: boolean, host: Host): Section[] {
+/** Someone who thinks that it's stuck could type the password again, so nothing they type shows. */
+function lookUp(password: string, host: Host): Promise<number> {
+  return whileLookingUp(1, host, () =>
+    host.keyboard
+      ? host.undisturbed((signal) => timesLeaked(password, host, signal))
+      : timesLeaked(password, host),
+  );
+}
+
+/** What someone else has, attackers have, however random it looks. */
+type Checked = Pick<Estimate, "bits" | "bitsIfRandom"> & {
+  readonly grievances: readonly { readonly kind: string; readonly text: string }[];
+};
+
+function leaked({ bits, grievances }: Estimate, breaches: number): Checked {
+  const text = `It has leaked (${seen(breaches)}). Attackers try those early: don't use it.`;
+  return {
+    bits: Math.min(bits, LEAKED_BITS),
+    grievances: [{ kind: "leaked", text }, ...grievances],
+  };
+}
+
+function problems({ grievances }: Checked, tinsel: boolean, host: Host): Section[] {
   if (grievances.length === 0) return [];
   const [title = "What's wrong with it"] = hatch({ type: "grievances" }, { tinsel });
   const mark = tinsel ? host.style("red", "✗") : "-";
@@ -59,7 +101,11 @@ function plainName(tier: Tier): string {
   return tier === "refused" ? "too weak" : tier;
 }
 
-function toJson({ bits, bitsIfRandom, grievances }: Estimate, linesKnown: boolean): string {
+function toJson(
+  { bits, bitsIfRandom, grievances }: Checked,
+  linesKnown: boolean,
+  breaches: number | undefined,
+): string {
   const document = {
     mode: "check",
     estimate: true,
@@ -67,6 +113,8 @@ function toJson({ bits, bitsIfRandom, grievances }: Estimate, linesKnown: boolea
     tier: tierFor(bits),
     ...(bitsIfRandom === undefined ? {} : { bitsIfRandom: wholeBits(bitsIfRandom) }),
     grievances,
+    /** The second is against someone who saw what was sent. */
+    ...(breaches === undefined ? {} : { breaches, bitsAfterLookup: bitsLeft(bits) }),
     /** Whether it looked for lines from the show. */
     linesKnown,
   };

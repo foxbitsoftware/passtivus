@@ -1,4 +1,5 @@
 import { hatch, type RefusalReason, RefusedError, SettingsError } from "@passtivus/core";
+import { LookupError } from "./breaches.ts";
 import { check } from "./check.ts";
 import { ClipboardError } from "./clipboard.ts";
 import { generate, type Plan } from "./generate.ts";
@@ -12,8 +13,9 @@ import {
   type Command,
   checkOptionsFor,
   type Options,
+  onlyMainNames,
   parseOptions,
-  withAliases,
+  withPlainNames,
 } from "./options.ts";
 import { CancelledError } from "./password.ts";
 import { phrasePlan } from "./phrase.ts";
@@ -27,26 +29,35 @@ import { wordsPlan } from "./words.ts";
 export const EXIT = { ok: 0, error: 1, refused: 2 } as const;
 export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
 
-/** What can be typed, and the command it runs. */
+/** What can be typed, and the command it runs. The show's names come first. */
 const COMMANDS: ReadonlyMap<string, Command> = new Map([
-  ["phrase", "phrase"],
   ["regift", "phrase"],
+  ["phrase", "phrase"],
+  ["big-salad", "words"],
   ["words", "words"],
   ["gen", "words"],
-  ["check", "check"],
   ["airing", "check"],
+  ["check", "check"],
+  ["understudy", "rehearse"],
   ["rehearse", "rehearse"],
+  ["bookman", "pools"],
   ["pools", "pools"],
+  ["vandelay", "import"], // or export: see `commandFor`
   ["import", "import"],
   ["export", "export"],
   ["festivus", "festivus"],
 ]);
 
+/** Vandelay Industries does both: it imports a file, and without one it exports. */
+function commandFor(typed: string, file: string | undefined): Command | undefined {
+  return typed === "vandelay" && file === undefined ? "export" : COMMANDS.get(typed);
+}
+
 /** These ask for a password, so whatever is typed after them is probably that. */
 const ASKS: ReadonlySet<Command | undefined> = new Set<Command>(["check", "rehearse"]);
 
 /** Mistakes and missing pieces that a message can explain. Anything else is a bug. */
-const EXPECTED = [SettingsError, ClipboardError, NoLinesError];
+const EXPECTED = [SettingsError, ClipboardError, NoLinesError, LookupError];
 
 /** How to get past a refusal, besides --force. */
 const STRONGER: Partial<Record<Command, string>> = {
@@ -92,21 +103,21 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
   }
 
   const [typed = "phrase", extra, more] = positionals;
-  const command = COMMANDS.get(typed);
+  const command = commandFor(typed, extra);
   if (command === undefined) return unknownCommand(typed, tinsel, host);
   // They take no option with a value, so "-secret" isn't one, though it reads as --sep.
   const hasValue = Object.values(options).some((value) => typeof value === "string");
   if (ASKS.has(command) && (extra !== undefined || hasValue)) return passwordTyped(typed, host);
   if (command === "import" ? more !== undefined : extra !== undefined) {
     return command === "import"
-      ? fail('"import" takes one file at a time. Try --help.', host)
+      ? fail(`"${typed}" takes one file at a time. Try --help.`, host)
       : fail(`"${typed}" doesn't take arguments, but got "${extra}". Try --help.`, host);
   }
   /** Saved options that are part of what went wrong. */
   let blamed: readonly string[] = [];
   try {
-    checkOptionsFor(command, options);
-    options = withAliases(options);
+    checkOptionsFor(command, options, typed);
+    options = withPlainNames(options);
     if (command === "import") {
       if (extra === undefined) throw new SettingsError("import what? Name a file after it");
       importCommand(extra, tinsel, host);
@@ -129,7 +140,9 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
           plan = planFor(all);
         } catch (error) {
           // Not their fault if it goes just as wrong without them.
-          if ((error as Error).message !== problemWith(() => planFor(options))) blamed = used;
+          if ((error as Error).message !== problemWith(() => planFor(options))) {
+            blamed = Object.keys(onlyMainNames(used));
+          }
           throw error;
         }
         const make = all.interactive ? interactive : generate;
@@ -237,7 +250,7 @@ function complaint(message: string, host: Host): string {
   return host.interactive ? wrap(line, host.columns).join("\n") : line;
 }
 
-/** What follows `check` or `rehearse` is probably the password, so this never repeats any of it. */
+/** What follows `airing` or `understudy` is probably the password, so this never repeats any of it. */
 function passwordTyped(command: string, host: Host): ExitCode {
   return fail(
     `"${command}" asks for the password itself. One typed as part of a command is saved in ` +

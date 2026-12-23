@@ -8,6 +8,7 @@ import {
   wholeBits,
   wholeNumber,
 } from "@passtivus/core";
+import { breachLines, whileLookingUp, withBreaches } from "./breaches.ts";
 import type { Host } from "./host.ts";
 import { done, layOut, paintPassphrase, poster, type Section } from "./look.ts";
 import { type Options, toNumber } from "./options.ts";
@@ -19,6 +20,8 @@ const MAX_COUNT = 1000;
 export interface Made {
   readonly passphrase: string;
   readonly credits?: readonly Credit[];
+  /** How many times it has leaked, if it was looked up. */
+  readonly breaches?: number;
 }
 
 /** What a mode has to say about its settings, before anything is generated. */
@@ -38,7 +41,7 @@ export interface Plan {
   readonly notes?: readonly string[] | undefined;
   /** What to use where this isn't enough. */
   readonly advice?: string | undefined;
-  /** For --mask. */
+  /** For --yada. */
   readonly masked: {
     /** What to show instead of a passphrase, with `word` for what's hidden. */
     hide(passphrase: string, word: string): string;
@@ -60,12 +63,17 @@ export async function generate(
     throw new SettingsError("--json prints the passphrase and --copy doesn't, so pick one");
   }
   if (options.mask && !options.copy) {
+    const name = options.yada ? "--yada" : "--mask";
     throw new SettingsError(
-      "--mask hides most of the passphrase, so it needs --copy or --interactive",
+      `${name} hides most of the passphrase, so it needs --copy or --interactive`,
     );
   }
   const count = wholeNumber("Count", toNumber(options.count) ?? 1, 1, MAX_COUNT);
-  const made = Array.from({ length: count }, () => plan.make(host.random));
+  const fresh = Array.from({ length: count }, () => plan.make(host.random));
+  // Before anything is printed: if this fails, nothing should look as if it had worked.
+  const made = options["breach-check"]
+    ? await whileLookingUp(count, host, () => withBreaches(fresh, host))
+    : fresh;
 
   if (options.json) host.stdout(toJson(plan, made));
   else if (host.interactive) return show(plan, made, options, tinsel, host);
@@ -75,6 +83,9 @@ export async function generate(
   // Nobody is reading, except for what they asked for, and what --force let through.
   if (options.explain && !options.json) {
     host.stderr(layOut(describePlan(plan, options, { tinsel, count }, host), host));
+  }
+  if (options["breach-check"] && !options.json) {
+    host.stderr(layOut([breachLines(plan, made, tinsel, host)], host));
   }
   for (const warning of warnings(plan, host)) host.stderr(`${warning}\n`);
 }
@@ -119,7 +130,11 @@ async function show(
     }
     host.stderr("\n");
   }
-  say([...describePlan(plan, options, { tinsel, count: made.length }, host), warnings(plan, host)]);
+  say([
+    ...describePlan(plan, options, { tinsel, count: made.length }, host),
+    options["breach-check"] ? breachLines(plan, made, tinsel, host) : [],
+    warnings(plan, host),
+  ]);
 }
 
 /** Who said each line. Never show these for a passphrase that isn't on screen itself. */

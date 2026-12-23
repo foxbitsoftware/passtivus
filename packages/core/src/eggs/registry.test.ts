@@ -30,6 +30,7 @@ const EVENTS: EggEvent[] = [
   { type: "famous" },
   { type: "grievances" },
   { type: "bosco" },
+  { type: "leaked" },
   { type: "festivus" },
   { type: "mistyped" },
 ];
@@ -52,6 +53,7 @@ describe("egg registry", () => {
       "moops",
       "no-double-dipping",
       "no-tinsel",
+      "out-there",
       "regift",
       "serenity-now",
       "soup-nazi",

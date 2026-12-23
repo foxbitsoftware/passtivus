@@ -1,7 +1,7 @@
 import { PassThrough } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CancelledError } from "./password.ts";
-import { fullScreen, pause, readKey, redrawOn } from "./terminal.ts";
+import { fullScreen, pause, readKey, redrawOn, undisturbed } from "./terminal.ts";
 
 /** A keyboard that notes when raw mode goes on and off. */
 function keyboard() {
@@ -105,6 +105,49 @@ describe("pause", () => {
     const { input } = keyboard();
     input.write("\x03");
     await expect(pause(60_000, input)).rejects.toThrow(CancelledError);
+  });
+});
+
+describe("undisturbed", () => {
+  it("ignores keys until it's done", async () => {
+    const { input, raw } = keyboard();
+    const done = undisturbed(input, async (signal) => {
+      expect(raw).toEqual([true]);
+      for (const key of ["q", " ", "\r", "\x1b[A"]) input.write(key);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(signal.aborted).toBe(false);
+      return 5;
+    });
+    expect(await done).toBe(5);
+    expect(raw).toEqual([true, false]);
+    // None of them are left for whatever comes next.
+    const next = readKey(input);
+    input.write("c");
+    expect(await next).toBe("c");
+  });
+
+  it.each([
+    ["Ctrl+C", "\x03"],
+    ["Ctrl+D", "\x04"],
+    ["Ctrl+C after other keys", "ab\x03"],
+  ])("is called off by %s", async (_, sent) => {
+    const { input, raw } = keyboard();
+    const work = (signal: AbortSignal) =>
+      new Promise<void>((_resolve, reject) => {
+        signal.addEventListener("abort", () => reject(new Error("aborted")));
+        input.write(sent);
+      });
+    await expect(undisturbed(input, work)).rejects.toThrow(CancelledError);
+    expect(raw).toEqual([true, false]);
+    expect(input.listenerCount("data")).toBe(0);
+  });
+
+  it("passes on what went wrong, and leaves the terminal as it was", async () => {
+    const { input, raw } = keyboard();
+    await expect(undisturbed(input, () => Promise.reject(new Error("soup")))).rejects.toThrow(
+      "soup",
+    );
+    expect(raw).toEqual([true, false]);
   });
 });
 
