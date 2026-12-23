@@ -4,7 +4,7 @@
 
 <p align="center">
   <b>A passphrase generator about nothing.</b><br>
-  <a href="#send-for-it">Send for it</a> · <a href="#three-weights">Three weights</a> · <a href="#also-in-the-catalog">Also in the catalog</a> · <a href="#no-tinsel">How safe is it?</a>
+  <a href="#send-for-it">Send for it</a> · <a href="#three-weights">Three weights</a> · <a href="#alterations">Alterations</a> · <a href="#also-in-the-catalog">Also in the catalog</a> · <a href="#no-tinsel">How safe is it?</a>
 </p>
 
 <p align="center"><i>This page is narrated by a man with a catalog. He was asked for one paragraph.</i></p>
@@ -73,6 +73,16 @@ Or take random words, which don't need them: passtivus big-salad
 
 A Big Salad, as served: `location-surround-aluminum-nectarine-thumb-nightclub`. I have been to that nightclub. We won't discuss it.
 
+## Alterations
+
+Some sites won't admit a space. We keep a tailor.
+
+| You type | What's altered |
+|---|---|
+| `passtivus --close-talker` | Nothing between the words, and every one capitalized: `NobodyIronsAWetsuitTwice49@`. It stands closer than you'd like, and it's just as strong |
+| `passtivus --low-talker` | No capitals. Not one. Lean in, but be careful what you agree to |
+| `passtivus big-salad --no-double-dip` | No word comes up twice. There are other people at this party |
+
 ## Also in the catalog
 
 | You type | What arrives |
@@ -84,9 +94,11 @@ A Big Salad, as served: `location-surround-aluminum-nectarine-thumb-nightclub`. 
 | `passtivus airing` | Hand over an old password. Receive an honest appraisal. Sit down first |
 | `passtivus airing --out-there` | Learn whether your password has been seen abroad |
 | `passtivus --feats-of-strength` | The garment, turned inside out: what each part adds to the strength |
+| `passtivus regift` | The same fine line, except that the card admits it's a regift |
+| `passtivus vandelay words.txt` | The importer. Brings in a word list of your own, or your settings. Without a file, it's the exporter |
 | `passtivus festivus` | A pole. Aluminum. Nothing more need be said |
 
-Most have a plain name as well, for customs forms: `airing` is also `check`, and `big-salad` is also `words`. They're all in `passtivus --help`, and in [the manual](manual.md).
+Most have a plain name as well, for customs forms: `airing` is also `check`, and `--low-talker` is also `--lowercase`. They're all in `passtivus --help`, and in [the manual](manual.md).
 
 ## No tinsel
 
