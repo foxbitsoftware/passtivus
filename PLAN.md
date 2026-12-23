@@ -701,7 +701,7 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
 1. ✓ `1.0.0-rc.1` is on npm, published by hand on December 23, 2026. That claimed the names, and npm's trusted publishing needs packages that exist. What npm has is byte for byte what was built here, and a fresh install works. npm also lists a `0.0.0-stage` for each: an empty placeholder that it makes for a new package.
 2. ✓ The repo is public, and with it its history, PRs and CI logs. (Checked on December 23, 2026: no transcripts, pools or personal emails in any version of any file, in the PRs or in the CI logs.)
 3. ✓ On: secret scanning with push protection, Dependabot alerts, private vulnerability reporting (`SECURITY.md` points to it), pinned actions only, and approval for every workflow run from an outside contributor. `main` can't be deleted or force-pushed. It doesn't require pull requests, because that would refuse the merges that are made locally.
-4. Create the environment `npm` on GitHub: the owner has to approve, and only tags like `v*` can use it. **Do this before the first tag.** GitHub makes an environment that's missing by itself, without any protection.
+4. ✓ The environment `npm` exists on GitHub: the owner has to approve, and only tags like `v*` can use it. It had to be there before the first tag, because GitHub makes an environment that's missing by itself, without any protection.
 5. Set up trusted publishing for each package, and disallow tokens. It has to be used within 2 days. It's allowed to stage only:
    ```bash
    npm trust github <package> --repo foxbitsoftware/passtivus --file release.yml --env npm --allow-stage-publish
