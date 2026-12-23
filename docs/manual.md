@@ -11,7 +11,8 @@ You need [Node.js](https://nodejs.org) 24 or later.
 > **Not on npm yet.** Until it is, use [a clone](#from-a-clone), and don't run a bare `npm update --global` while it's installed. The name `passtivus` isn't claimed on npm, so npm would replace the command with whatever anyone has published under it. Update your other tools by name instead: `npm update --global <name>`.
 
 ```bash
-npm install --global passtivus && passtivus library-card
+npm install --global passtivus
+passtivus library-card
 ```
 
 `passtivus library-card` gets the lines from the show: it downloads fan-made transcripts (4.5 MB) and builds the lines from them on your computer. That takes a few seconds, once. The lines aren't part of Passtivus, so without them phrases only say what to run. Everything else works. If an update changes the lines, Passtivus asks you to run it again.

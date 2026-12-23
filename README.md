@@ -41,10 +41,11 @@ You'll read it once. You'll laugh, somewhere laughing isn't done. Eleven days la
 > **Not on npm yet.** Until it is, the name `passtivus` there isn't ours, so don't install it from there. [The manual](docs/manual.md#from-a-clone) has how to install it from a clone of this repository.
 
 ```bash
-npm install --global passtivus && passtivus library-card
+npm install --global passtivus
+passtivus library-card
 ```
 
-One line, two errands. First, it arrives. Then it goes to the library, alone, and comes back with the lines from the show under its arm. It never has to go again.
+Two lines, two errands. First, it arrives. Then it goes to the library, alone, and comes back with the lines from the show under its arm. It never has to go again.
 
 Requires [Node.js](https://nodejs.org) 24 or later. If you prefer to travel without luggage:
 

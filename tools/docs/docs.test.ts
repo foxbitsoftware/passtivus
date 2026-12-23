@@ -58,6 +58,11 @@ describe("the commands that the docs give", () => {
     }
   });
 
+  it.each(PAGES)("don't need a shell that knows &&: %s", (page) => {
+    // The PowerShell that comes with Windows (5.1) refuses the whole line.
+    expect(read(page)).not.toContain("&&");
+  });
+
   it("have the strength that the docs say", async () => {
     const rows = [README, MANUAL].flatMap((page) =>
       read(page)
