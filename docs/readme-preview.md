@@ -86,7 +86,7 @@ The Big Salad is random words from the show, tossed: `location-surround-aluminum
 | `passtivus --feats-of-strength` | It shows its math. You'll want to sit down |
 | `passtivus festivus` | You'll see |
 
-Every one of them has a regular name too, for regular people: `airing` is also `check`, and `big-salad` is also `words`. It's all in `passtivus --help`, and in [the manual](manual.md).
+Most of them have a regular name too, for regular people: `airing` is also `check`, and `big-salad` is also `words`. It's all in `passtivus --help`, and in [the manual](manual.md).
 
 ## No tinsel
 
