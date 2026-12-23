@@ -16,7 +16,7 @@ Passtivus is a Seinfeld-themed passphrase generator: a CLI now, with a static we
 
 `tools/corpus-builder/pools.lock.json` holds the real pool sizes. [docs/corpus-spike.md](docs/corpus-spike.md) is the early measurement behind the plan, and its numbers are out of date.
 
-Roadmap status: Phases 0 (foundations), 1 (core: randomness, strength math, words mode, extras, eggs), 2 (the CLI's `words` command), 3 (corpus: line pools, script wordlist, famous lines), 4 (phrase mode, now the default, and `check`) and 5 (character mode, interactive mode, `rehearse`, `import`/`export`, a clipboard that clears itself: CLI 1.0) and 5.5 (CLI styling) are built. Phase 6 (going public, and the web app) is next.
+Roadmap status: Phases 0 (foundations), 1 (core: randomness, strength math, words mode, extras, eggs), 2 (the CLI's `words` command), 3 (corpus: line pools, script wordlist, famous lines), 4 (phrase mode, now the default, and `airing`), 5 (character mode, interactive mode, `rehearse`, `import`/`export`, a clipboard that clears itself: CLI 1.0), 5.5 (CLI styling) and 5.6 (names from the show first, and the breach check) are built. Phase 6 (going public, and the web app) is next.
 
 ## Commands
 
@@ -79,21 +79,22 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess` and `noPropertyAccessFromIndexSignature` are on.
 
 **CLI shape:**
-- `packages/cli/src/cli.ts` exports `run(argv, host)`, which resolves to an exit code. `host.ts` lists everything it needs from outside (streams, terminal, keys, clock, randomness, color, clipboard, line files, saved settings, a typed password), and `bin.ts` is the thin wrapper that supplies the real ones. Tests pass `fakeHost()` from `packages/cli/test/`.
+- `packages/cli/src/cli.ts` exports `run(argv, host)`, which resolves to an exit code. `host.ts` lists everything it needs from outside (streams, terminal, keys, clock, randomness, color, clipboard, line files, saved settings, a typed password, leaked hashes), and `bin.ts` is the thin wrapper that supplies the real ones. Tests pass `fakeHost()` from `packages/cli/test/`.
 - `options.ts` holds every option, and which command takes it. Mention new ones in `help.ts`, or a test fails. An option that would do nothing (`--place` without extras, or `--words` for a phrase) is an error, not ignored.
 - **Names from the show come first** (PLAN.md §9, "Names"): use them in the help, messages, docs and examples. The plain name always works too, and the help has it as `(or: --mask)`.
 - In the code it's the other way around: `withPlainNames` sets the plain option (`--mask`) for the show's (`--yada`), so check only the plain one. A new pair goes in `SHOW_NAMES` (`options.ts`). Settings are saved by their main names (`onlyMainNames`), and read by either.
 - `phrase.ts` (the default command) and `words.ts` each turn options into a `Plan`, and `generate.ts`, or `interactive.ts` with `-i`, does the rest the same way for both. `check.ts` loads the estimate package only when it runs.
 - `run` maps the errors in `EXPECTED` to exit `1`, and `RefusedError` to `2`.
-- When generating, only passphrases go to stdout. Strength, credits, banners and jokes go to stderr. Piped output drops all of that except errors, the `--force` warning and a requested `--explain`. `--help`, `--version`, `festivus` and the report from `check` print to stdout.
+- When generating, only passphrases go to stdout. Strength, credits, banners and jokes go to stderr. Piped output drops all of that except errors, the `--force` warning, and what `--feats-of-strength` and `--out-there` were asked for. `--help`, `--version`, `festivus` and the report from `airing` print to stdout.
 - With `--copy`, credits are left out: speaker and episode give most of a line away to anyone who can see the screen.
-- `password.ts` reads a password from a hidden prompt or a pipe. Never print one, or any part of it, not even in an error. Whatever follows `check` or `rehearse` on the command line is taken for one: `passwordTyped` in `cli.ts` answers without quoting it.
+- `password.ts` reads a password from a hidden prompt or a pipe. Never print one, or any part of it, not even in an error. Whatever follows `airing` or `rehearse` on the command line is taken for one: `passwordTyped` in `cli.ts` answers without quoting it.
 - `tinsel` (a terminal, and no `--no-tinsel`) decides about jokes, color and graphics; `run` hands commands a host that doesn't color without it.
 - `look.ts` has the layout, the meter, the bars and the wordmark (PLAN.md §9, "How it looks"). Commands return `Section`s, and `page` or `layOut` puts the margin and blank lines around them. A passphrase never goes through those: `paintPassphrase` colors it, and it stays alone on its line, at the very left. Draw only if `hasRoomToDraw`. `host.columns` and `host.rows` are live, so read them when drawing, and don't copy them with `{ ...host }`.
 - In tests, `fakeHost` prints plain text. Pass `style: marked` only to test color: with tags in it, a test that a passphrase isn't on the screen can't fail.
 - `settings.ts` reads and merges what `import` saves. An option can be saved only if it's in `SAVABLE` (`options.ts`): never add `force`. Options that rule each other out go in `RIVALS`, so that typing one drops the other. Saving writes a new file and renames it, so that a failure leaves the old settings alone. To try it by hand, set `XDG_CONFIG_HOME` to a scratch folder.
 - `terminal.ts` has raw keys, waiting and the second screen. Leave raw mode after every key, so a crash can't leave the terminal in it.
 - `clipboard.ts` runs the system's own tool and passes the text through stdin. `clear-later.ts` is a separate process that outlives the command and clears it. Promise that only after it has answered that it has the job. Nothing imports that file, so `check:package` makes sure it ships. Tests must not touch the real clipboard; to try `pbcopy` by hand, use `-pboard ruler`.
+- `breaches.ts` is the only code that goes online, for `--out-there` (PLAN.md §5, "Going online"); a test enforces it. A failed lookup, or an answer that isn't a list of hashes, is an error (`LookupError`), never "not found". The request must not mention Passtivus: that would tell whoever sees it how the password was made. `fakeHost` throws if a test goes online without being given a `leakedHashes`.
 - `bin.ts` exits quietly on EPIPE (`passtivus | head -1`).
 - Arguments are parsed with `node:util` `parseArgs`.
 
@@ -115,7 +116,7 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - **No filtering or rerolling at generation time.** Unwanted lines are removed when the pools are built. Easter eggs may react to output but never change it. The only defined exception is `--no-double-dip`.
 - **Shown strength is the targeted (guaranteed) number only**, computed as Σ log₂(pool size). Use the worst case when lengths vary. Never show a zxcvbn-style number for generated phrases: the spike showed those estimators badly overrate real sentences.
 - **Output rules:**
-  - No network, telemetry or logging of generated output.
+  - No telemetry or logging. No network, except for `--out-there`, which sends 5 characters of a password's SHA-1 hash. That option can't be saved, and a generated result must say what it leaves to guess: those characters are worth 20 bits.
   - Secrets are never read from argv.
   - Output with no separator must be TitleCase.
   - A bare line, with no random digit or symbol, is refused without `--force`.

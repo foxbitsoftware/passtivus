@@ -219,7 +219,7 @@ Tiers are based on the targeted number. The number is always shown next to the t
 
 `passtivus airing --out-there` looks up a password in [Pwned Passwords](https://haveibeenpwned.com/Passwords), Have I Been Pwned's list of leaked ones. `regift` and `words` take it too, and flag a result that has leaked.
 
-**What's sent.** The first 5 characters of the password's SHA-1 hash, to `api.pwnedpasswords.com`, over HTTPS. The answer has every leaked hash that starts with those (about 2,000), and the match happens here. The password and the rest of its hash are never sent. Filler in the answer (`Add-Padding`) keeps its size from telling an eavesdropper which part of the list it is.
+**What's sent.** The first 5 characters of the password's SHA-1 hash, to `api.pwnedpasswords.com`, over HTTPS. The answer has every leaked hash that starts with those (about 2,000), and the match happens here. The password and the rest of its hash are never sent. Filler in the answer (`Add-Padding`) keeps its size from telling an eavesdropper which part of the list it is; it has a count of 0. (The API's page says padded answers have 800 to 1,000 lines. They really have about 2,100.)
 
 **What that costs.** Those 5 characters are 20 bits. Whoever sees them (the service, or anyone with its logs) and guesses that Passtivus made the password can drop all but one in a million candidates:
 
@@ -304,9 +304,9 @@ passtivus/
   - Tests can be deterministic, and date-based eggs can be tested.
   - The CLI and the web app **never** expose a seed.
 - **CLI output:**
-  - When stdout isn't a TTY (piped), it prints only passphrases. Errors, the `--force` warning and a requested `--explain` still go to stderr.
+  - When stdout isn't a TTY (piped), it prints only passphrases. Errors, the `--force` warning, and what `--feats-of-strength` and `--out-there` were asked for still go to stderr.
   - Strength, credits, banners and jokes go to stderr. `--no-tinsel` turns off color, graphics, banner and jokes; `NO_COLOR` turns off only color, as is usual.
-  - Exit codes are meaningful: `0` OK, `1` error (bad options, or no clipboard to copy to), `2` refused.
+  - Exit codes are meaningful: `0` OK, `1` error (bad options, no clipboard to copy to, or a lookup that failed), `2` refused.
 
 **Why line pools stay out of git:**
 - Generated line pools are bundled into the package at build time (`npm run build` copies them into core's `dist/lines/`, after checking them against `pools.lock.json`) but never committed. A later decision about shipping lines publicly then needs no history rewrite (§11).
@@ -507,6 +507,7 @@ Shared options
   -i, --interactive      one at a time, with keys to choose
       --copy             copy instead of printing; cleared after 30 s
       --yada             show a masked version, with --copy or -i         (or: --mask)
+      --out-there        look it up in known breaches, online (or: --breach-check; airing too)
       --defaults         leave out the saved settings
       --json             machine-readable output, including credits and bits
       --feats-of-strength  per-part strength breakdown; always in --json  (or: --explain)
@@ -520,6 +521,7 @@ An option that belongs to another command is an error, not ignored: `passtivus -
 - Space gets another, Enter keeps this one (it's printed as usual), `c` copies, `m` masks, `r` rehearses and `q` quits.
 - It says what choosing a favorite costs: up to log₂ of how many you've seen.
 - While it's masked, Enter doesn't print it: whoever is watching would see it.
+- With `--out-there`, `o` looks this one up. It doesn't look up every one that comes by, because each lookup gives a little away (§5).
 
 **`rehearse`** helps you memorize a passphrase:
 - It asks you to type the phrase from memory five times, with hidden input, and with waits of 5, 15, 30 and 60 s in between (Enter skips one).
@@ -598,7 +600,7 @@ A ✓ marks the eggs that are built: all but one.
 | **That's gold!** | requesting ≥ 100 bits | Kenny Bania cameo. The trigger is the request, because strength belongs to the settings, not the string. | ✓ |
 | **Serenity now!** | 10+ rerolls in interactive mode | Frank's reminder to relax, plus the reminder that picking your favorite costs bits | ✓ |
 | **Get out!** | Ctrl+C in interactive mode or a hidden prompt | Elaine-style shove | ✓ |
-| **It's out there** | `--out-there` finds the password in a breach | *"It's out there, and it's loving every minute of it."* | |
+| **It's out there** | `--out-there` finds the password in a breach | *"It's out there, and it's loving every minute of it."* | ✓ |
 | *(later)* **Peterman** | `--peterman` | Describes your passphrase in catalog prose | |
 
 ---
@@ -667,7 +669,7 @@ The first release is words mode, so it doesn't wait on phrases.
 | **4 · Phrase mode** | `phrase`/`regift`, `--lines`, `--length`, extras, credit lines, "good for" guidance, `check`; phrase becomes the default | Default phrases read naturally ✓ and show the guaranteed number ✓; code review's fixes applied ✓; merged (PR #6) ✓. |
 | **5 · Depth & fun** | Character mode, `rehearse`, remaining eggs, interactive mode (space rerolls, `c` copies, `q` quits), clipboard auto-clear, `pools`, `import`/`export` | CLI 1.0: built ✓; code review's fixes applied ✓; merged (PR #7) ✓. |
 | **5.5 · CLI styling** | Room between the parts of the output, color with a meaning, and terminal graphics: a strength meter, bars, a wordmark, key hints, a live countdown (§9) | Every command is easy to scan on light and dark terminals; piped passphrases, settings and errors don't change by a byte; no new dependencies. Built ✓; code review's fixes applied ✓; merged (PR #8) ✓. |
-| **5.6 · Show names and breach check** | The show's names come first in the help, messages and saved settings, and the plain ones still work (§9); `--out-there` looks passwords up in known breaches (§5) | Everything that worked before still does; nothing goes online without `--out-there`; checked against the real API |
+| **5.6 · Show names and breach check** | The show's names come first in the help, messages and saved settings, and the plain ones still work (§9); `--out-there` looks passwords up in known breaches (§5) | Everything that worked before still does ✓; nothing goes online without `--out-there` ✓; checked against the real API ✓. Built ✓; awaiting code review. |
 | **6 · Go public + web** | Going-public checklist, npm publish, static client-side web app on `core`, CSP, offline PWA | Public CLI and site with the same guarantees |
 
 ### Backlog
@@ -696,6 +698,7 @@ The first release is words mode, so it doesn't wait on phrases.
 - **Corpus builder:** runs on a made-up fixture corpus checked into the repo. The real build is checked against `pools.lock.json`, locally only.
 - **CLI golden tests:** TTY vs. piped output, `--json` schema, exit codes, `--no-tinsel`, every key of the interactive mode.
 - **Clipboard:** stand-in tools and a file, never the real clipboard.
+- **Breach check:** a stand-in list and a local server, never the real service. The test host throws if anything goes online unasked, and a test makes sure that only `breaches.ts` can.
 - **Pool integrity:** uniqueness, character set, sizes, blocklist, hash.
 
 ---

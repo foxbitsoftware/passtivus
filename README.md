@@ -85,6 +85,7 @@ nobody irons a wetsuit twice 49@
 | `--copy --yada` | The same, with a masked version on the screen, in case someone is watching |
 | `--feats-of-strength` | Shows what each part adds to the strength |
 | `--low-talker` | No capitals at all |
+| `--out-there` | Looks it up in known breaches, [online](#has-it-leaked) |
 | `--count 5 --json` | Five of them, as JSON |
 
 Options and commands with a name from the show have a plain one too: `--mask` is the same as `--yada`, and `passtivus check` the same as `passtivus airing`. The help lists both.
@@ -111,7 +112,15 @@ That replaces the options you saved before, but your word list stays. What you t
 
 ### Checking a password
 
-`passtivus airing` (as in "of grievances") asks for a password without showing it, estimates how strong it is and lists what's wrong with it. It knows a line from the show when it sees one. You can also pipe one in: `pbpaste | passtivus airing`. Nothing is stored or sent anywhere.
+`passtivus airing` (as in "of grievances") asks for a password without showing it, estimates how strong it is and lists what's wrong with it. It knows a line from the show when it sees one. You can also pipe one in: `pbpaste | passtivus airing`. Nothing is stored or sent anywhere, unless you add `--out-there`.
+
+### Has it leaked?
+
+`passtivus airing --out-there` also looks the password up in [Have I Been Pwned](https://haveibeenpwned.com/Passwords)'s list of two billion leaked ones. With `passtivus` and `passtivus words` it looks up what they made, and with `--interactive` you press `o` for that.
+
+Only the first 5 characters of the password's SHA-1 hash are sent, never the password. They still give something away: whoever sees them can rule out all but one in a million guesses, which is 20 bits. A default phrase has 22, so that leaves about 2 against anyone with access to the service's logs. So it makes the most sense for passwords you already have, and for strong ones such as those from `passtivus words`. What Passtivus makes is very unlikely to have leaked.
+
+Nothing else in Passtivus goes online.
 
 `passtivus --help` lists every option. Good to know:
 
