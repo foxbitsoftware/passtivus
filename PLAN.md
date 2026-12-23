@@ -704,18 +704,19 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
 2. ✓ The repo is public, and with it its history, PRs and CI logs. (Checked on December 23, 2026: no transcripts, pools or personal emails in any version of any file, in the PRs or in the CI logs.)
 3. ✓ On: secret scanning with push protection, Dependabot alerts, private vulnerability reporting (`SECURITY.md` points to it), pinned actions only, and approval for every workflow run from an outside contributor. `main` can't be deleted or force-pushed. It doesn't require pull requests, because that would refuse the merges that are made locally.
 4. ✓ The environment `npm` exists on GitHub: the owner has to approve, and only tags like `v*` can use it. It had to be there before the first tag, because GitHub makes an environment that's missing by itself, without any protection.
-5. Set up trusted publishing for each package, and disallow tokens. It has to be used within 2 days. It's allowed to stage only:
+5. ✓ npm trusts the release workflow, once per package, and only to stage:
    ```bash
    npm trust github <package> --repo foxbitsoftware/passtivus --file release.yml --env npm --allow-stage-publish
    ```
-6. Release `1.0.0`, as below. Then try the install command on a clean computer.
+   Still open, for the owner: disallow tokens, in each package's settings on npm.
+6. ✓ `1.0.0` came out on December 23, 2026, from the workflow, and npm's provenance names this repository, `release.yml` and the tagged commit. The README's install steps work with an empty home folder and npm cache, on macOS. Not tried yet: a computer that never had it, Windows and Linux.
 
 ### Releasing
 
 1. Set the new version in all three packages, in what they want of each other, and in the manual (tests find what's missing). Merge that into `main`.
 2. Tag that commit `v<version>`, and push the tag. The workflow checks that the versions match the tag and that the commit is on `main`, runs every check, and packs the packages.
 3. Approve the job on GitHub. It stages the packages on npm, where nobody can install them yet. It's the only job that npm trusts, so it runs no code from the repository or its dependencies.
-4. Look at them on npm, and approve them there with a second factor: `core` first, then `estimate`, then the CLI. npm adds the provenance, which says which commit and workflow they came from.
+4. Look at them on npm (`npm stage list <package>`), and approve them with a second factor (`npm stage approve <id>`): `core` first, then `estimate`, then the CLI. npm validates them first, which takes a few minutes. It adds the provenance, which says which commit and workflow they came from.
 
 A version such as `1.1.0-rc.1` gets the tag `next`, so nobody gets it without asking. Any other becomes `latest`, and npm refuses to stage it if a higher one is out already. It only looks when staging, so approve or reject one version before staging the next. If staging stops halfway, reject what's staged before running it again: npm takes each version only once.
 
@@ -735,7 +736,7 @@ The first release is words mode, so it doesn't wait on phrases.
 | **5 · Depth & fun** | Character mode, `rehearse`, remaining eggs, interactive mode (space rerolls, `c` copies, `q` quits), clipboard auto-clear, `pools`, `import`/`export` | CLI 1.0: built ✓; code review's fixes applied ✓; merged (PR #7) ✓. |
 | **5.5 · CLI styling** | Room between the parts of the output, color with a meaning, and terminal graphics: a strength meter, bars, a wordmark, key hints, a live countdown (§9) | Every command is easy to scan on light and dark terminals; piped passphrases, settings and errors don't change by a byte; no new dependencies. Built ✓; code review's fixes applied ✓; merged (PR #8) ✓. |
 | **5.6 · Show names and breach check** | The show's names come first in the help, messages and saved settings, and the plain ones still work (§9); `--out-there` looks passwords up in known breaches (§5) | Everything that worked before still does ✓; nothing goes online without `--out-there` ✓; checked against the real API ✓. Built ✓; code review's fixes applied ✓; merged (PR #9) ✓. |
-| **6 · Go public** | The CLI, without the lines: `library-card`, files for strangers, a release workflow, npm publish (§11) | `library-card` built ✓, code review's fixes applied ✓, merged (PR #10) ✓. Files for strangers and the release workflow built ✓, code review's fixes applied ✓, merged (PR #11) ✓. Owner's settings ✓ (step 3 of 4). `1.0.0-rc.1` is on npm ✓, and the repo is public ✓. `npm install --global passtivus`, then `passtivus library-card`, works on a clean computer; no published file has a line in it, except for the README's example and the easter eggs' catchphrases; `1.0.0` comes from CI with provenance |
+| **6 · Go public** | The CLI, without the lines: `library-card`, files for strangers, a release workflow, npm publish (§11) | `library-card` built ✓, code review's fixes applied ✓, merged (PR #10) ✓. Files for strangers and the release workflow built ✓, code review's fixes applied ✓, merged (PR #11) ✓. Owner's settings ✓ (step 3 of 4). The repo is public ✓, and `1.0.0` is on npm ✓ (step 4 of 4). `npm install --global passtivus`, then `passtivus library-card`, works on a clean computer; no published file has a line in it, except for the README's example and the easter eggs' catchphrases; `1.0.0` comes from CI with provenance |
 | **7 · Web app** | Static client-side web app on `core`, CSP, offline PWA. Where it gets the lines is decided then. | A public site with the same guarantees |
 
 ### Backlog
