@@ -16,6 +16,9 @@ out/
 
 # --- Packaging ---
 *.tgz
+# Copies that the build makes for npm (tools/copy-docs.ts)
+/packages/*/LICENSE
+/packages/cli/README.md
 
 # --- Tests & coverage ---
 coverage/

@@ -10,4 +10,7 @@ const packages = fileURLToPath(new URL("../packages/", import.meta.url));
 for (const name of readdirSync(packages)) {
   rmSync(`${packages}${name}/dist`, { recursive: true, force: true });
   rmSync(`${packages}${name}/tsconfig.tsbuildinfo`, { force: true });
+  rmSync(`${packages}${name}/LICENSE`, { force: true });
 }
+// The other packages have a README of their own; this one is a copy (copy-docs.ts).
+rmSync(`${packages}cli/README.md`, { force: true });

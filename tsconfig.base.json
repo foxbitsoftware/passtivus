@@ -1,5 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
+  "//": "No source maps: they'd point to src/, which doesn't ship.",
   "compilerOptions": {
     "target": "es2024",
     "lib": ["es2024"],
@@ -23,8 +24,6 @@
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
 
-    "declaration": true,
-    "declarationMap": true,
-    "sourceMap": true
+    "declaration": true
   }
 }

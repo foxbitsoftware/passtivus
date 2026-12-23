@@ -29,12 +29,13 @@ import {
 } from "../../packages/cli/src/library/edition.ts";
 import { sha256 } from "../../packages/cli/src/library/source.ts";
 import { MAX_LINE_WORDS, MIN_LINE_WORDS } from "../../packages/core/src/index.ts";
+import { absoluteLinks } from "../docs/links.ts";
 import { checkFile } from "../guards/leaks.ts";
 
 const MIN_BITS = 70;
-/** All a package may contain. npm adds the README and license if there are any. */
+/** All a package may contain. No source maps: they'd point to src/, which isn't in there. */
 const ALLOWED =
-  /^(dist\/(?!.*\.test\.).+\.(js|d\.ts)(\.map)?|dist\/library\/(config\/[a-z-]+\.txt|pools\.lock\.json)|package\.json|README\.md|LICENSE)$/;
+  /^(dist\/(?!.*\.test\.).+\.(js|d\.ts)|dist\/library\/(config\/[a-z-]+\.txt|pools\.lock\.json)|package\.json|README\.md|LICENSE)$/;
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), "passtivus-package-"));
@@ -58,7 +59,14 @@ function check(folder: string): string {
   ) as Record<string, { name: string; files: { path: string }[] }>;
   for (const { name, files } of Object.values(report)) {
     assert(files.length > 1, `${name} is empty. Build first: npm run build`);
-    for (const { path } of files) assert.match(path, ALLOWED, `${name} would ship ${path}`);
+    for (const { path } of files) {
+      const hint = "If it's from an older build: npm run clean";
+      assert.match(path, ALLOWED, `${name} would ship ${path}. ${hint}`);
+    }
+    for (const page of ["README.md", "LICENSE"]) {
+      const isThere = files.some(({ path }) => path === page);
+      assert(isThere, `${name} would ship without a ${page}`);
+    }
   }
 
   // Offline, so that npm can't look for our own packages in its registry, where anyone
@@ -74,6 +82,8 @@ function check(folder: string): string {
       const [leak] = checkFile(path, readFileSync(join(modules, name, path)));
       assert(leak === undefined, `${name} would ship ${path}: ${leak?.reason}`);
     }
+    const readme = readFileSync(join(modules, name, "README.md"), "utf8");
+    assert.equal(readme, absoluteLinks(readme), `${name}'s README has links that npm can't follow`);
   }
 
   const { version } = JSON.parse(readFileSync(join(root, "packages/cli/package.json"), "utf8")) as {
