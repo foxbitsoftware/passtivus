@@ -710,7 +710,7 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
    ```
    Still open, for the owner: disallow tokens, in each package's settings on npm.
 6. ✓ `1.0.0` came out on December 23, 2026, from the workflow, and npm's provenance names this repository, `release.yml` and the tagged commit. The README's install steps work with an empty home folder and npm cache, on macOS. Not tried yet: a computer that never had it, Windows and Linux.
-7. `1.0.1` fixes what the first day turned up: `library-card` tries a stalled download once more, and every command ends once its output is out (on Node 24, some didn't behind a proxy that hangs up).
+7. ✓ `1.0.1` came out on December 23, 2026, the same way. It fixes what the first day turned up: `library-card` tries a stalled download once more, and every command ends once its output is out (on Node 24, some didn't behind a proxy that hangs up). A fresh install works on Node 24 and 26, on macOS.
 
 ### Releasing
 
