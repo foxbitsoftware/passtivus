@@ -1,4 +1,5 @@
 import { PassThrough } from "node:stream";
+import { SettingsError } from "@passtivus/core";
 import { describe, expect, it, vi } from "vitest";
 import { CancelledError, onePassword, readPassword } from "./password.ts";
 
@@ -101,6 +102,18 @@ describe("a piped password", () => {
   it("survives a character split between two chunks", async () => {
     const bytes = new TextEncoder().encode("bäbka");
     expect((await piping(bytes.slice(0, 2), bytes.slice(2))).password).toBe("bäbka");
+  });
+
+  it.each([
+    ["Latin-1", [0x62, 0xe4, 0x62, 0x6b, 0x61]],
+    ["UTF-16", [0xff, 0xfe, 0x62, 0x00, 0x61, 0x00]],
+    ["half a character", [0x62, 0x61, 0xc3]],
+  ])("is refused in anything but UTF-8, without showing any of it: %s", async (_, bytes) => {
+    const problem = await piping(Uint8Array.from(bytes)).catch((error: Error) => error);
+    expect(problem).toBeInstanceOf(SettingsError);
+    expect(String(problem)).toBe(
+      "SettingsError: that password isn't in UTF-8, so not all of it can be read",
+    );
   });
 
   it("must be exactly one", async () => {

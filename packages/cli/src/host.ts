@@ -52,9 +52,9 @@ export interface Host {
   readPassword(prompt: string): Promise<string>;
   /**
    * Goes online, so only for --out-there. Returns the list of leaked hashes that start with these
-   * 5 characters, or throws a `LookupError`.
+   * 5 characters, or throws a `LookupError`. Aborting `signal` gives up on it.
    */
-  leakedHashes(start: string): Promise<string>;
+  leakedHashes(start: string, signal?: AbortSignal): Promise<string>;
   /** Waits for a single key, without showing it. Throws a `CancelledError` on Ctrl+C. */
   readKey(): Promise<string>;
   /**
@@ -62,6 +62,11 @@ export interface Host {
    * every second, with how many are left.
    */
   pause(ms: number, tick?: (left: number) => void): Promise<void>;
+  /**
+   * Does something that takes a while. Keys pressed meanwhile do nothing, and don't show. Ctrl+C
+   * aborts the signal, and then this throws a `CancelledError`. Only for when `keyboard` is true.
+   */
+  undisturbed<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T>;
   /** Runs something on a screen of its own, which leaves nothing behind. */
   fullScreen<T>(body: () => Promise<T>): Promise<T>;
 }

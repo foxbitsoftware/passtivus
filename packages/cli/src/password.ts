@@ -80,9 +80,17 @@ async function ask(
   }
 }
 
+/** Anything but UTF-8 is refused: guessing at it would be judging some other password. */
+function decode(bytes: Buffer): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new SettingsError("that password isn't in UTF-8, so not all of it can be read");
+  }
+}
+
 async function readAll(input: NodeJS.ReadableStream): Promise<string> {
   const chunks: Buffer[] = [];
   for await (const chunk of input) chunks.push(Buffer.from(chunk));
-  const text = new TextDecoder().decode(Buffer.concat(chunks));
-  return text.replace(/\r?\n$/, ""); // what echo and most tools add
+  return decode(Buffer.concat(chunks)).replace(/\r?\n$/, ""); // what echo and most tools add
 }

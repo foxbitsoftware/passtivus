@@ -8,7 +8,7 @@ import {
   wholeBits,
   wholeNumber,
 } from "@passtivus/core";
-import { breachLines, withBreaches } from "./breaches.ts";
+import { breachLines, whileLookingUp, withBreaches } from "./breaches.ts";
 import type { Host } from "./host.ts";
 import { done, layOut, paintPassphrase, poster, type Section } from "./look.ts";
 import { type Options, toNumber } from "./options.ts";
@@ -71,7 +71,9 @@ export async function generate(
   const count = wholeNumber("Count", toNumber(options.count) ?? 1, 1, MAX_COUNT);
   const fresh = Array.from({ length: count }, () => plan.make(host.random));
   // Before anything is printed: if this fails, nothing should look as if it had worked.
-  const made = options["breach-check"] ? await withBreaches(fresh, host) : fresh;
+  const made = options["breach-check"]
+    ? await whileLookingUp(count, host, () => withBreaches(fresh, host))
+    : fresh;
 
   if (options.json) host.stdout(toJson(plan, made));
   else if (host.interactive) return show(plan, made, options, tinsel, host);

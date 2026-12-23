@@ -698,7 +698,7 @@ describe("--out-there", () => {
     expect(copied.copied).toEqual([passphrase]);
     expect(copied.stderr).toContain(flagged);
     expect(copied.stderr).not.toContain(passphrase);
-    const json = await capture(["--out-there", "--json"], { leakedHashes });
+    const json = await capture(["--out-there", "--json"], { ...piped, leakedHashes });
     expect(json.stderr).toBe("");
     expect(JSON.parse(json.stdout).results[0]).toMatchObject({ passphrase, breaches: 7 });
     expect(JSON.parse((await capture(["--json"])).stdout).results[0]).not.toHaveProperty(
@@ -706,12 +706,94 @@ describe("--out-there", () => {
     );
   });
 
+  it("says in JSON what's left to guess, and only if something was sent", async () => {
+    const { leakedHashes } = service();
+    const json = async (argv: string[]) =>
+      JSON.parse((await capture([...argv, "--json"], { leakedHashes })).stdout);
+    expect(await json(["--out-there"])).toMatchObject({ bits: 22, bitsAfterLookup: 2 });
+    expect(await json(["words", "--out-there"])).toMatchObject({ bits: 72, bitsAfterLookup: 52 });
+    expect(await json(["--famous", "--force", "--out-there"])).toMatchObject({
+      bitsAfterLookup: 0,
+    });
+    const airing = await json(["airing", "--out-there"]);
+    expect(airing.bitsAfterLookup).toBe(airing.bits - 20);
+    for (const argv of [[], ["airing"]]) {
+      expect(await json(argv)).not.toHaveProperty("bitsAfterLookup");
+    }
+  });
+
+  it("says that it's busy, on a line that's gone before anything else is printed", async () => {
+    for (const [argv, text] of [
+      [["--out-there"], "  Looking it up…"],
+      [["--out-there", "-n", "3"], "  Looking them up…"],
+      [["airing", "--out-there"], "  Looking it up…"],
+    ] as const) {
+      const lines: string[] = [];
+      const redraw = (line: string) => lines.push(line);
+      const leakedHashes = async () => {
+        lines.push("(asked)");
+        return `${"0".repeat(35)}:0`;
+      };
+      const stdout = () => lines.push("(printed)");
+      await capture([...argv], { redraw, leakedHashes, stdout });
+      expect(lines.filter((line, i) => line !== lines[i - 1])).toEqual([
+        text,
+        "(asked)",
+        "",
+        "(printed)",
+      ]);
+      // A failure doesn't leave it behind either.
+      lines.length = 0;
+      const { stderr } = await capture([...argv], { redraw, leakedHashes: offline });
+      expect(lines).toEqual([text, ""]);
+      expect(stderr).toContain("Couldn't look anything up");
+    }
+    const { leakedHashes } = service();
+    const plain = await capture(["--out-there", "--no-tinsel"], { leakedHashes });
+    expect(plain.stderr).toMatch(/^ {2}Looking it up…\n\n/);
+    expect((await capture(["--out-there"], { ...piped, leakedHashes })).stderr).not.toContain(
+      "Looking",
+    );
+  });
+
+  it("gives up on the others once one of them fails", async () => {
+    const signals: (AbortSignal | undefined)[] = [];
+    const leakedHashes = (_start: string, signal?: AbortSignal) => {
+      signals.push(signal);
+      return signals.length === 3 ? offline() : new Promise<string>(() => {});
+    };
+    const { code, stdout } = await capture(["--out-there", "-n", "25"], { leakedHashes });
+    expect({ code, stdout }).toEqual({ code: EXIT.error, stdout: "" });
+    expect(signals).toHaveLength(10);
+    expect(signals.every((signal) => signal?.aborted)).toBe(true);
+  });
+
+  it("keeps what's typed off the screen while airing asks, if someone can type", async () => {
+    const { leakedHashes } = service();
+    let quiet = 0;
+    const undisturbed: Host["undisturbed"] = (work) => {
+      quiet++;
+      return work(new AbortController().signal);
+    };
+    await capture(["airing", "--out-there"], { leakedHashes, undisturbed });
+    expect(quiet).toBe(1);
+    // A pipe has no keys, and reading from it would take what's meant for something else.
+    await capture(["airing", "--out-there"], { leakedHashes, undisturbed, keyboard: false });
+    await capture(["--out-there"], { leakedHashes, undisturbed });
+    expect(quiet).toBe(1);
+    const cancelled = await capture(["airing", "--out-there"], {
+      undisturbed: () => Promise.reject(new CancelledError()),
+    });
+    expect(cancelled).toMatchObject({ code: EXIT.error, stdout: "" });
+    expect(cancelled.stderr).toContain("cancelled");
+  });
+
   it.each([[[]], [["-n", "20"]], [["--copy"]], [["--json"]], [["airing"]], [["airing", "--json"]]])(
     "fails without printing anything if it can't ask: %j",
     async (argv) => {
       const result = await capture([...argv, "--out-there"], { leakedHashes: offline });
       expect(result).toMatchObject({ code: EXIT.error, stdout: "", copied: [] });
-      expect(result.stderr.trim()).toBe(
+      expect(result.stderr.replace(/ {2}Looking (it|them) up…\n/, "").trim()).toBe(
         "passtivus: Couldn't look anything up: Have I Been Pwned couldn't be reached " +
           "(ENOTFOUND). Everything else works offline, without --out-there",
       );
@@ -754,7 +836,10 @@ describe("--out-there", () => {
     const { leakedHashes } = service();
     const { stdout } = await capture(["airing", "--out-there"], { leakedHashes });
     const without = await capture(["airing"]);
-    const added = `  ${NOT_FOUND}\n  That alone doesn't make it strong.\n`;
+    const added =
+      `  ${NOT_FOUND}\n  That alone doesn't make it strong.\n` +
+      "  Looking it up sent 5 characters of its hash.\n" +
+      "  Against anyone who sees them, it's worth up to 20 bits less.\n";
     expect(stdout).toContain(added);
     expect(stdout.replace(added, "")).toBe(without.stdout);
     const json = await capture(["airing", "--out-there", "--json"], { leakedHashes });
@@ -1316,15 +1401,58 @@ describe("--interactive", () => {
     };
     const { screens } = await press(["--out-there"], [" ", "o", " ", "o", "q"], { leakedHashes });
     expect(asked).toHaveLength(2);
+    expect(screens).toHaveLength(7);
     expect(screens[0]).toContain("o: out there?");
     expect(screens[1]).not.toContain("Have I Been Pwned");
-    expect(screens[2]).toContain("It isn't in any breach that Have I Been Pwned knows of.");
-    expect(screens[3]).not.toContain("Have I Been Pwned");
-    expect(screens[4]).toContain("Couldn't look anything up: Have I Been Pwned took too long");
+    expect(screens[2]).toContain("Looking it up…");
+    expect(screens[3]).toContain("It isn't in any breach that Have I Been Pwned knows of.");
+    expect(screens[3]).not.toContain("Looking it up…");
+    expect(screens[4]).not.toMatch(/Have I Been Pwned|characters of its hash/);
+    expect(screens[5]).toContain("Looking it up…");
+    expect(screens[6]).toContain("Couldn't look anything up: Have I Been Pwned took too long");
     // Without the option, going online would throw.
     const without = await press([], ["o", "q"]);
     expect(without.screens[0]).not.toContain("out there");
     expect(without.screens[1]).toBe(without.screens[0]);
+  });
+
+  it("goes on saying what a lookup found, and still does once it's kept", async () => {
+    const hash = createHash("sha1").update(first).digest("hex").toUpperCase();
+    let asked = 0;
+    const answer = (times: number) => async () => {
+      asked++;
+      return `${hash.slice(5)}:${times}`;
+    };
+    const warning = "Warning: this one has leaked (seen 12 times). Don't use it.";
+    const leaked = await press(["--out-there"], ["o", "m", "m", "c", "o", "\r"], {
+      leakedHashes: answer(12),
+    });
+    for (const screen of leaked.screens.slice(2)) expect(screen).toContain(warning);
+    expect(leaked.stderr).toContain(warning);
+    expect(leaked.stdout.endsWith(`${first}\n`)).toBe(true);
+    expect(asked).toBe(1); // It has the answer already.
+
+    const cost = "Anyone who sees them has about 2 bits left to guess.";
+    const clean = await press(["--out-there"], ["o", "\r"], { leakedHashes: answer(0) });
+    expect(clean.stderr).toContain(`That sent 5 characters of its hash.\n  ${cost}\n`);
+    // Another one hasn't been looked up.
+    const another = await press(["--out-there"], ["o", " ", "\r"], { leakedHashes: answer(12) });
+    expect(another.stderr).not.toMatch(/leaked|characters of its hash/);
+  });
+
+  it("says what a lookup may have cost when it fails or is called off", async () => {
+    const cost =
+      "Trying to look it up may have sent 5 characters of its hash.\n" +
+      "  Anyone who sees them has about 2 bits left to guess.\n";
+    const leakedHashes = () => Promise.reject(new LookupError("took too long to answer"));
+    const failed = await press(["--out-there"], ["o", "\r"], { leakedHashes });
+    expect(failed.screens.at(-1)).toContain(cost);
+    expect(failed.stderr).toContain(cost);
+    const undisturbed = () => Promise.reject(new CancelledError());
+    const cancelled = await press(["--out-there"], ["o", "\r"], { undisturbed });
+    expect(cancelled.code).toBe(EXIT.ok);
+    expect(cancelled.stderr).toContain(cost);
+    expect(cancelled.screens.at(-1)).not.toContain("Couldn't look");
   });
 
   it("ignores other keys", async () => {

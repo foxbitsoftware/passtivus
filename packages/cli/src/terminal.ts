@@ -39,6 +39,30 @@ export async function pause(
   });
 }
 
+/** Does something while keys do nothing, apart from Ctrl+C and Ctrl+D: those call it off. */
+export async function undisturbed<T>(
+  input: Keyboard,
+  work: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const stop = new AbortController();
+  const onData = (chunk: string | Buffer) => {
+    const keys = chunk.toString();
+    if (keys.includes(CTRL_C) || keys.includes(CTRL_D)) stop.abort(new CancelledError());
+  };
+  return quietly(input, async () => {
+    input.on("data", onData);
+    try {
+      return await work(stop.signal);
+    } catch (error) {
+      // Whatever it failed with after that, this is why.
+      stop.signal.throwIfAborted();
+      throw error;
+    } finally {
+      input.off("data", onData);
+    }
+  });
+}
+
 /** In raw mode, keys arrive one by one and the terminal doesn't print them. */
 async function quietly<T>(input: Keyboard, body: () => Promise<T>): Promise<T> {
   input.setRawMode?.(true);

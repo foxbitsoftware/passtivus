@@ -83,6 +83,7 @@ export function fakeHost(overrides: Partial<Host> = {}) {
     },
     readKey: async () => "q",
     pause: async () => {},
+    undisturbed: (work) => work(new AbortController().signal),
     fullScreen: (body) => body(),
     ...overrides,
   };

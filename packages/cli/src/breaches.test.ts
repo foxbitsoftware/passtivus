@@ -102,6 +102,18 @@ describe("fetchLeakedHashes", () => {
     await expect(asking).rejects.toThrow(message);
   });
 
+  it("stops waiting when nobody needs the answer anymore", async () => {
+    const closed = Promise.withResolvers<void>();
+    const stop = new AbortController();
+    const api = await serve(({ socket }) => {
+      socket.on("close", () => closed.resolve());
+      stop.abort();
+    });
+    const asking = fetchLeakedHashes(START, { api, signal: stop.signal });
+    await expect(asking).rejects.toThrow(LookupError);
+    await closed.promise;
+  });
+
   it("never mentions what was asked in an error", async () => {
     const api = await serve(({ socket }) => socket.destroy());
     const error = await fetchLeakedHashes(START, { api }).catch((reason: Error) => reason);

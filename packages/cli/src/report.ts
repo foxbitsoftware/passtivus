@@ -1,4 +1,5 @@
 import { hatch, type Strength, type StrengthPart, tierFor, wholeBits } from "@passtivus/core";
+import { bitsLeft } from "./breaches.ts";
 import type { Made, Plan } from "./generate.ts";
 import type { Host, Style } from "./host.ts";
 import { hasRoomToDraw, meter, type Section, TIER_STYLES, TITLE, withCommand } from "./look.ts";
@@ -113,9 +114,12 @@ export function toJson(
   { mode, strength, belowFloor }: Pick<Plan, "mode" | "strength" | "belowFloor">,
   made: readonly Made[],
 ): string {
+  const lookedUp = made.some(({ breaches }) => breaches !== undefined);
   const document = {
     mode,
     bits: wholeBits(strength.bits),
+    /** Against someone who saw what --out-there sent. */
+    ...(lookedUp ? { bitsAfterLookup: bitsLeft(strength.bits) } : {}),
     tier: tierFor(strength.bits),
     belowFloor,
     parts: strength.parts.map(({ kind, label, bits }) => ({ kind, label, bits: tenths(bits) })),

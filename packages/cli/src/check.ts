@@ -1,6 +1,14 @@
 import { hatch, type Tier, tierFor, type WordPool, wholeBits } from "@passtivus/core";
 import type { Estimate } from "@passtivus/estimate";
-import { LEAKED_BITS, seen, timesLeaked } from "./breaches.ts";
+import {
+  BITS_SENT,
+  bitsLeft,
+  LEAKED_BITS,
+  SENT,
+  seen,
+  timesLeaked,
+  whileLookingUp,
+} from "./breaches.ts";
 import type { Host } from "./host.ts";
 import { loadKnownLines } from "./lines.ts";
 import { page, type Section, TITLE, withCommand } from "./look.ts";
@@ -16,7 +24,7 @@ export async function check(
   host: Host,
 ): Promise<void> {
   const password = onePassword(await askFor("Password", host));
-  const breaches = options["breach-check"] ? await timesLeaked(password, host) : undefined;
+  const breaches = options["breach-check"] ? await lookUp(password, host) : undefined;
   // Loaded only here, because its word lists take a moment.
   const { createEstimator } = await import("@passtivus/estimate");
   const lines = loadKnownLines(host);
@@ -38,6 +46,8 @@ export async function check(
     caveats.push(
       "It isn't in any breach that Have I Been Pwned knows of.",
       "That alone doesn't make it strong.",
+      `Looking it up sent ${SENT} characters of its hash.`,
+      `Against anyone who sees them, it's worth up to ${BITS_SENT} bits less.`,
     );
   }
   if (lines === undefined) {
@@ -55,6 +65,15 @@ export async function check(
     weak ? [withCommand("For a stronger one, use: passtivus big-salad", host)] : [],
   ];
   host.stdout(page(report, host));
+}
+
+/** Someone who thinks that it's stuck could type the password again, so nothing they type shows. */
+function lookUp(password: string, host: Host): Promise<number> {
+  return whileLookingUp(1, host, () =>
+    host.keyboard
+      ? host.undisturbed((signal) => timesLeaked(password, host, signal))
+      : timesLeaked(password, host),
+  );
 }
 
 /** What someone else has, attackers have, however random it looks. */
@@ -94,7 +113,8 @@ function toJson(
     tier: tierFor(bits),
     ...(bitsIfRandom === undefined ? {} : { bitsIfRandom: wholeBits(bitsIfRandom) }),
     grievances,
-    ...(breaches === undefined ? {} : { breaches }),
+    /** The second is against someone who saw what was sent. */
+    ...(breaches === undefined ? {} : { breaches, bitsAfterLookup: bitsLeft(bits) }),
     /** Whether it looked for lines from the show. */
     linesKnown,
   };
