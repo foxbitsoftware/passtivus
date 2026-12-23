@@ -16,7 +16,7 @@ Passtivus is a Seinfeld-themed passphrase generator: a CLI now, with a static we
 
 `tools/corpus-builder/pools.lock.json` holds the real pool sizes. [docs/corpus-spike.md](docs/corpus-spike.md) is the early measurement behind the plan, and its numbers are out of date.
 
-Roadmap status: Phases 0 (foundations), 1 (core: randomness, strength math, words mode, extras, eggs), 2 (the CLI's `words` command), 3 (corpus: line pools, script wordlist, famous lines), 4 (phrase mode, now the default, and `airing`), 5 (character mode, interactive mode, `rehearse`, `import`/`export`, a clipboard that clears itself: CLI 1.0), 5.5 (CLI styling) and 5.6 (names from the show first, and the breach check) are built. Phase 6 (going public, and the web app) is next.
+Roadmap status: Phases 0 (foundations), 1 (core: randomness, strength math, words mode, extras, eggs), 2 (the CLI's `words` command), 3 (corpus: line pools, script wordlist, famous lines), 4 (phrase mode, now the default, and `airing`), 5 (character mode, interactive mode, `rehearse`, `import`/`export`, a clipboard that clears itself: CLI 1.0), 5.5 (CLI styling) and 5.6 (names from the show first, and the breach check) are built. Phase 6 (going public, without the lines) is next, and then Phase 7 (the web app).
 
 ## Commands
 
@@ -139,6 +139,6 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - **Pre-commit lint** (`tools/hooks/lint-staged.ts`) checks the staged versions of files, not the working-tree copies. A partly staged file is judged by what will actually be committed.
 - **`.npmrc` sets `ignore-scripts=true`.** Lifecycle and pre/post scripts never run, so don't rely on them; use an explicit `npm run` step instead. Versions are saved exact.
 - **Dependency budget:** core has none, and the CLI has only core and estimate (it shells out to the system's clipboard tool). zxcvbn-ts is only in `estimate`, which the CLI loads only for `check`.
-- **Packages:** every package is `"private": true`, and its `files` ships only `dist/`. Leave both until the going-public checklist (PLAN.md §11). Core's `dist/` includes the line pools once they're built, so its tarball isn't for sharing.
+- **Packages:** every package is `"private": true`, and its `files` ships only `dist/`. Leave both until the launch (PLAN.md §11, "Going public"). Core's `dist/` includes the line pools once they're built, so its tarball isn't for sharing.
 - **Biome Markdown formatting is off on purpose,** so it doesn't reformat PLAN.md and the docs.
 - **CI** (`.github/workflows/ci.yml`) pins actions by commit SHA, and pins gitleaks by version and SHA-256. Keep both pinned when updating.

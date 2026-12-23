@@ -31,7 +31,7 @@ It starts as a CLI and grows into a web app. Both use the same core library. The
 | Famous lines in git | As pointers into the transcripts, not as text, so the repository holds no dialogue (§7) |
 | Words default | ≥ 70 bits: 6 words from the script wordlist, which is exactly 72. `--canon <n>` takes some from the canon list. |
 | Transcript source | **The Seinfeld Chronicles** (§7), downloaded and measured; see [docs/corpus-spike.md](docs/corpus-spike.md) |
-| Copyright | Not a blocker for now. Revisit before going public (§11). |
+| Copyright | The public version ships no lines. Each person fetches them once, with `passtivus library-card`, and they're built on their own computer (§11). |
 | Repo | Private and public-ready. Commits use the GitHub no-reply address (already set for this repo). |
 | License | MIT |
 | First release | Words style, which works without the transcripts: both of its word lists are in git |
@@ -43,7 +43,7 @@ It starts as a CLI and grows into a web app. Both use the same core library. The
 ### Name: keep **Passtivus**
 
 - It reads instantly as *Festivus* + *pass*, so the joke lands in one word.
-- It's unique, so people can search for it, and the npm name is probably free (recheck before going public).
+- It's unique, so people can search for it, and the npm name is free (checked on December 23, 2026).
 - It leaves the "Seinfeld" trademark out of the product name.
 
 Alternatives considered:
@@ -90,7 +90,7 @@ Alternatives considered:
 | Build | `tsc` (TypeScript 7) | project references; tests import sources directly |
 | Install safety | `.npmrc` | dependency install scripts off, exact versions; CI runs `npm audit signatures`; Dependabot waits 7 days before proposing a new release |
 | CI | GitHub Actions | lint, typecheck, test, pool integrity, browser bundle check, tarball install check, secret scan |
-| Web (Phase 6) | Vite + Svelte or React, static hosting | decide later |
+| Web (Phase 7) | Vite + Svelte or React, static hosting | decide later |
 
 **Dependency budget.** This is a security tool, so dependencies are kept to a minimum:
 - `core` has **zero** runtime dependencies.
@@ -289,7 +289,7 @@ passtivus/
 │   │       └── lines/         # gitignored: generated line pools, famous lines and credits
 │   ├── estimate/              # check: zxcvbn-ts plus line, word and sentence detection, lazy-loaded
 │   ├── cli/                   # args, output, clipboard, check, rehearse, interactive mode, settings
-│   └── web/                   # Phase 6: static site built on core
+│   └── web/                   # Phase 7: static site built on core
 ├── tools/
 │   ├── checks/                # browser bundle check, tarball install check
 │   ├── guards/, hooks/        # leak guard and git hooks
@@ -651,19 +651,39 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
 **While private**
 - Install and test with `npm run package` plus a global install of **all three** tarballs in one command (see the README). With the CLI's tarball alone, npm would look for `@passtivus/core` and `@passtivus/estimate` in the public registry, where they aren't published yet.
 - **Don't pass the tarballs on.** Once the line pools are built, core's tarball has them in it. Git ignores `*.tgz`.
-- `npm run check:package` tests this install in CI. `npx passtivus` arrives when the project goes public.
+- `npm run check:package` tests this install in CI. `npx passtivus` arrives with Phase 6.
 - GitHub Actions has a monthly minutes quota on private repos; that's plenty for a project this size.
 - **One npm name is still open: `passtivus`, the CLI itself.** `npm update --global` looks installed packages up by name, so whoever publishes `passtivus` first could replace the installed CLI. The organization doesn't cover a name without a scope; only publishing claims it. The README warns about this until then.
 
-**Going-public checklist** (Phase 6)
-- **Decide how lines ship.** Choose between bundling the line pools (as now) and having users point Passtivus at their own copy of the transcripts (backlog). This is the deferred copyright decision. *Not legal advice*: consider a real review then.
-- Flip the repo's visibility.
-- Enable GitHub secret scanning, Dependabot alerts and branch protection on `main`.
-- Turn on private vulnerability reporting (`SECURITY.md` points to it).
-- Remove `"private": true` from the packages being published, and give each its own README and LICENSE (npm takes them from the package's folder).
-- Decide on source maps: ship `src/` alongside `dist/`, or stop emitting maps.
-- Set up npm trusted publishing with provenance, and make the first publish.
-- Deploy the web app.
+### Going public (Phase 6)
+
+**Decided: the lines aren't shipped; they're fetched on request.** The pools hold 32,742 lines, about 37% of all the dialogue, and the transcripts have no license. A US appeals court found in 1998 that a trivia book with 643 questions about the show infringed its copyright ([Castle Rock v. Carol Publishing](https://caselaw.findlaw.com/us-2nd-circuit/1364588.html)). *Not legal advice.*
+
+**1. `passtivus library-card`** (or: `fetch-lines`), in a PR of its own
+- Downloads the two transcript files from the pinned commit, refuses them unless size and hash match, builds the line pools and checks those against the lock. It takes a few seconds, once. `library-card <folder>` uses files that are already there.
+- The pools go into the user's data folder, outside the package, so they survive updates and work with `npx`. A new version that needs other pools says so.
+- **It's part of installing.** The README and npm page give one command: `npm install --global passtivus && passtivus library-card`. It isn't an npm install script: npm 12 blocks those unless the user allows them, and a password tool shouldn't go online unasked.
+- **Without the lines, anything that needs them says what to run.** That's `passtivus`, `regift`, `--famous`, and `--character` or `-i` for phrases. The error (exit code 1, also in a pipe) names `passtivus library-card` first, then `passtivus big-salad`, which works without. It never switches to words by itself. `airing` still works, and says that it can't recognize lines yet.
+- It's the second thing that goes online, after `--out-there` (§5), and only when it's typed. It sends nothing about any password, but GitHub sees that someone downloaded the files.
+- `npm run build` stops copying the pools into core's `dist/`. `check:package` fails if a tarball has a line file in it, and tests a fresh install before and after `library-card`, with made-up transcripts.
+
+**2. Ready for strangers**, in a second PR
+- **A README that sells it:** fun and easy to remember first, details later, in the voice of someone from the show. The facts about security are in plain words, without a voice. No real lines, and nothing that looks like a quote from the show. The reference part moves to `docs/manual.md`.
+- A README and a LICENSE in each package, since npm takes them from the package's folder. Links and images there must work on npm too.
+- `CONTRIBUTING.md`. The leak guard now rejects every commit email that isn't a GitHub no-reply address, so contributors would fail CI. It should hold only the owner's commits to that.
+- No source maps in the packages: they point to `src/`, which doesn't ship.
+- Take the real lines out of `docs/corpus-spike.md` and `spike.mjs`. They stay in the history, which isn't worth rewriting for a few short quotes.
+- A release workflow, with an environment that needs the owner's approval.
+
+**3. Owner's settings**
+- GitHub's two email settings (above), and two-factor login on npm.
+
+**4. Launch, in this order**
+1. Remove `"private": true` and publish `1.0.0-rc.1` by hand, `core` first, then `estimate`, then the CLI. That claims the names, and npm's trusted publishing needs packages that exist. Never before step 1 has landed: until then, a tarball packed on a computer with the pools has the lines in it, and npm only allows a free withdrawal for 72 hours.
+2. Make the repo public. Its history, PRs and CI logs become public with it. (Checked on December 23, 2026: no transcripts, pools or personal emails in any version.)
+3. Turn on branch rules for `main`, secret scanning with push protection, Dependabot alerts, private vulnerability reporting (`SECURITY.md` points to it), pinned actions only, and approval for workflow runs from outside contributors.
+4. Set up trusted publishing for each package, allowed to stage only, and disallow tokens. It has to be used within 2 days.
+5. Release `1.0.0` from CI, with provenance. The owner approves it with a second factor. Then try the install command on a clean computer.
 
 ---
 
@@ -680,8 +700,9 @@ The first release is words mode, so it doesn't wait on phrases.
 | **4 · Phrase mode** | `phrase`/`regift`, `--lines`, `--length`, extras, credit lines, "good for" guidance, `check`; phrase becomes the default | Default phrases read naturally ✓ and show the guaranteed number ✓; code review's fixes applied ✓; merged (PR #6) ✓. |
 | **5 · Depth & fun** | Character mode, `rehearse`, remaining eggs, interactive mode (space rerolls, `c` copies, `q` quits), clipboard auto-clear, `pools`, `import`/`export` | CLI 1.0: built ✓; code review's fixes applied ✓; merged (PR #7) ✓. |
 | **5.5 · CLI styling** | Room between the parts of the output, color with a meaning, and terminal graphics: a strength meter, bars, a wordmark, key hints, a live countdown (§9) | Every command is easy to scan on light and dark terminals; piped passphrases, settings and errors don't change by a byte; no new dependencies. Built ✓; code review's fixes applied ✓; merged (PR #8) ✓. |
-| **5.6 · Show names and breach check** | The show's names come first in the help, messages and saved settings, and the plain ones still work (§9); `--out-there` looks passwords up in known breaches (§5) | Everything that worked before still does ✓; nothing goes online without `--out-there` ✓; checked against the real API ✓. Built ✓; code review's fixes applied ✓; awaiting merge (PR #9). |
-| **6 · Go public + web** | Going-public checklist, npm publish, static client-side web app on `core`, CSP, offline PWA | Public CLI and site with the same guarantees |
+| **5.6 · Show names and breach check** | The show's names come first in the help, messages and saved settings, and the plain ones still work (§9); `--out-there` looks passwords up in known breaches (§5) | Everything that worked before still does ✓; nothing goes online without `--out-there` ✓; checked against the real API ✓. Built ✓; code review's fixes applied ✓; merged (PR #9) ✓. |
+| **6 · Go public** | The CLI, without the lines: `library-card`, files for strangers, a release workflow, npm publish (§11) | `npm install --global passtivus && passtivus library-card` works on a clean computer; no published file has a line in it; `1.0.0` comes from CI with provenance |
+| **7 · Web app** | Static client-side web app on `core`, CSP, offline PWA. Where it gets the lines is decided then. | A public site with the same guarantees |
 
 ### Backlog
 
@@ -691,8 +712,8 @@ The first release is words mode, so it doesn't wait on phrases.
 - **Untargeted estimate.** A language model of general English (with no Seinfeld knowledge) could estimate how hard a line is for a generic attacker. zxcvbn can't; see the spike.
 - **Breach check without going online.** The full list is tens of GB, but a compact filter (for example, a Bloom filter of the most common entries) might allow `--out-there` with no network, and with nothing given away (§5).
 - **Breach check in the web app.** The API allows requests from any site. The CSP allows that one host only when the check is on.
-- **Bring your own corpus.** `--corpus <path>` (CLI) and a local file picker (web), if the going-public decision is to stop bundling lines.
-- **Line templates.** Real sentence shapes with every content word blanked; a middle ground for the public build.
+- **Bring your own corpus in the web app.** A local file picker. The CLI's version is part of `library-card` (§11).
+- **Line templates.** Real sentence shapes with every content word blanked; phrases that need no transcripts.
 - **Episode mode**, **Peterman**, a **standalone binary** for Homebrew.
 
 ### Testing strategy
@@ -723,12 +744,13 @@ The first release is words mode, so it doesn't wait on phrases.
 | **Real lines are weak against a targeted attacker** | Guaranteed number shown; "good for" guidance; `--lines 2`, `--place random`, words mode; bare lines refused |
 | **People assume a phrase is stronger than it is** | Only the guaranteed number is shown, because the spike showed estimators overrate sentences |
 | **Generic lines** ("what are you talking about") are weak even untargeted | Dropped by default (44% of 5-word lines, costing 0.8 bits) |
+| **The transcript source disappears** | It's someone else's repository. `library-card` also takes files that you already have, and words mode never needs them. |
 | **Transcript quality** (scraped fan transcripts) | Quirks catalogued in the spike, each with a builder fix. Wording hasn't been checked against a second source. |
-| **Copyright & trademark** | Deferred by choice. Line pools stay out of git; decide before going public. Keep "Seinfeld" out of the name and logo, and add a non-affiliation disclaimer. |
+| **Copyright & trademark** | No lines in git or in any package; people fetch them themselves (§11). That lowers the risk but doesn't remove it: the transcripts have no license, and Passtivus points to them. *Not legal advice.* Keep "Seinfeld" out of the name and logo, and add a non-affiliation disclaimer. |
 | **Offensive content in the corpus** | Blocklist, filter and manual review |
 | **Easter-egg scope creep** | The MVP egg list is fixed; everything else is tied to a later phase |
 | **`check` false confidence** | Proven estimator plus Seinfeld-line detection, always labeled as an estimate |
 
 ### Needs your input
 
-1. **Web framework:** can wait until Phase 6.
+1. **Web framework:** can wait until Phase 7.
