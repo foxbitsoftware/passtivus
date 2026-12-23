@@ -12,7 +12,7 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "tsc -b tsconfig.build.json && node tools/corpus-builder/bundle.ts",
+    "build": "tsc -b tsconfig.build.json && node tools/copy-library.ts",
     "typecheck": "npm run build && tsc -p tsconfig.json",
     "lint": "biome check",
     "format": "biome check --write",

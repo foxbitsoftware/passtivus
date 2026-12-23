@@ -1,15 +1,15 @@
 /**
- * Finds a line in the transcripts, and prints a pointer to it for config/famous.txt.
+ * Finds a line in the transcripts, and prints a pointer to it for famous.txt.
  *
  *   npm run corpus:find -- some words from the line
  */
 import { fileURLToPath } from "node:url";
-import { readConfig } from "./config.ts";
+import { readLineConfig } from "../../packages/cli/src/library/config.ts";
+import { findLine, formatPointer } from "../../packages/cli/src/library/famous.ts";
+import { readSpeeches } from "../../packages/cli/src/library/line-files.ts";
+import { wordsOf } from "../../packages/cli/src/library/sentences.ts";
+import { SOURCE } from "../../packages/cli/src/library/source.ts";
 import { readSource } from "./download.ts";
-import { findLine, formatPointer } from "./famous.ts";
-import { wordsOf } from "./sentences.ts";
-import { SOURCE } from "./source.ts";
-import { readTranscript } from "./transcript.ts";
 
 const MOST = 20;
 
@@ -17,11 +17,8 @@ try {
   const corpus = fileURLToPath(new URL("../../corpus/", import.meta.url));
   const read = (file: typeof SOURCE.scripts | typeof SOURCE.episodes) =>
     new TextDecoder().decode(readSource(corpus, file));
-  const { split, speakers } = readConfig();
-  const { speeches } = readTranscript(read(SOURCE.scripts), read(SOURCE.episodes), {
-    split,
-    renames: speakers,
-  });
+  const transcripts = { scripts: read(SOURCE.scripts), episodes: read(SOURCE.episodes) };
+  const { speeches } = readSpeeches(transcripts, readLineConfig());
   const found = findLine(wordsOf(process.argv.slice(2).join(" ")), speeches);
   for (const { pointer, speech } of found.slice(0, MOST)) {
     console.log(`${formatPointer(pointer)}  (${speech.character}, "${speech.episode.title}")`);

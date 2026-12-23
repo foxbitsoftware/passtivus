@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import {
   type CreditsFile,
   DEFAULT_LINE_WORDS,
@@ -15,29 +14,28 @@ import { characterKey, findCharacter } from "./characters.ts";
 import type { Host } from "./host.ts";
 import type { Options } from "./options.ts";
 
-/** This copy was built without the show's lines, which aren't in the repository. */
+const PROBLEMS = {
+  missing: "the lines from the show aren't here yet",
+  outdated: "this version needs a newer set of the lines from the show",
+  damaged: "the lines from the show are damaged",
+} as const;
+
+/** The lines aren't part of Passtivus. Everyone gets them once, with library-card. */
 export class NoLinesError extends Error {
   override readonly name = "NoLinesError";
+  /** What's wrong, without a period. */
+  readonly problem: string;
+  readonly advice = "To get them: passtivus library-card";
 
-  constructor() {
-    super(
-      "this copy was built without the lines from the show, so it can't make phrases. " +
-        "The README says how to add them. Until then, use: passtivus big-salad",
-    );
+  constructor(problem: keyof typeof PROBLEMS = "missing") {
+    super();
+    this.problem = PROBLEMS[problem];
+    this.message = [
+      `${this.problem}.`,
+      this.advice,
+      "Random words don't need them: passtivus big-salad",
+    ].join("\n");
   }
-}
-
-/** Reads a line file from the installed core package. `Host.lineFile` for real. */
-export function readLineFile(name: string): unknown {
-  let text: string;
-  try {
-    text = readFileSync(new URL(import.meta.resolve(`@passtivus/core/lines/${name}.json`)), "utf8");
-  } catch (error) {
-    const { code } = error as NodeJS.ErrnoException;
-    if (code === "ENOENT" || code === "ERR_MODULE_NOT_FOUND") throw new NoLinesError();
-    throw error;
-  }
-  return JSON.parse(text);
 }
 
 /** One person says far fewer lines than everybody, so --character takes more lengths. */
@@ -60,7 +58,7 @@ export function loadPool(options: Options, host: Host): Lines {
   const noun = famous ? "famous line" : "line";
   if (character === undefined) return { pool: new LinePool(noun, lines) };
 
-  const { characters } = host.lineFile("credits") as CreditsFile;
+  const { characters } = host.shelf.read("credits") as CreditsFile;
   const name = findCharacter(character, characters, {
     problem: "There's no character called",
     advice: "To see who there is, use: passtivus bookman",
@@ -76,8 +74,8 @@ export function loadPool(options: Options, host: Host): Lines {
   return { pool: new LinePool(`${name} ${noun}`, said), character: name };
 }
 
-/** Loads every line there is, for `check`, or nothing if this copy has none. */
-export function loadKnownLines(host: Host): KnownLines | undefined {
+/** Loads every line there is, for `check`, or says why it can't. */
+export function loadKnownLines(host: Host): KnownLines | NoLinesError {
   try {
     const pools = [];
     for (let length = MIN_LINE_WORDS; length <= MAX_LINE_WORDS; length++) {
@@ -85,14 +83,14 @@ export function loadKnownLines(host: Host): KnownLines | undefined {
     }
     return { famous: new LinePool("famous line", loadLines(["famous"], host)), pools };
   } catch (error) {
-    if (error instanceof NoLinesError) return undefined;
+    if (error instanceof NoLinesError) return error;
     throw error;
   }
 }
 
 export function loadLines(names: readonly string[], host: Host): Line[] {
-  const credits = host.lineFile("credits") as CreditsFile;
-  return names.flatMap((name) => readLines(host.lineFile(name) as LineFile, credits));
+  const credits = host.shelf.read("credits") as CreditsFile;
+  return names.flatMap((name) => readLines(host.shelf.read(name) as LineFile, credits));
 }
 
 /** Reads "5" or "4-6", as the names of the files for those lengths. */

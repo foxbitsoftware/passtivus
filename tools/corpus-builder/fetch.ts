@@ -4,8 +4,8 @@
  *   npm run corpus:fetch
  */
 import { fileURLToPath } from "node:url";
+import { SOURCE } from "../../packages/cli/src/library/source.ts";
 import { ensureSource } from "./download.ts";
-import { SOURCE } from "./source.ts";
 
 const corpus = fileURLToPath(new URL("../../corpus/", import.meta.url));
 try {

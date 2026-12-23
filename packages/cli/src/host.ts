@@ -1,5 +1,8 @@
 import type { RandomSource } from "@passtivus/core";
+import type { Downloading } from "./library/download.ts";
+import type { SourceFile } from "./library/source.ts";
 import type { SettingsFile } from "./settings.ts";
+import type { Shelf } from "./shelf.ts";
 
 /** The few text styles the CLI uses, named as in `util.styleText`. */
 export type Style = "bold" | "dim" | "inverse" | "red" | "yellow" | "green" | "cyan" | "magenta";
@@ -36,11 +39,13 @@ export interface Host {
    * it will be cleared, or undefined if it stays.
    */
   copy(text: string): Promise<number | undefined>;
+  /** Where the lines from the show are, once `library-card` has got them. */
+  readonly shelf: Shelf;
   /**
-   * Reads a generated line file that ships with core: "2" to "12", "famous" or "credits".
-   * Throws a `NoLinesError` if this copy of Passtivus was built without them.
+   * Goes online, so only for library-card. Downloads a transcript, or throws a `LibraryError`.
+   * Whoever calls it has to check that it's the right one.
    */
-  lineFile(name: string): unknown;
+  download(file: SourceFile, how: Downloading): Promise<string>;
   /** Where the settings from `import` are kept. */
   readonly settingsFile: SettingsFile;
   /** Reads a file that the person named. Throws a `SettingsError` if it can't. */

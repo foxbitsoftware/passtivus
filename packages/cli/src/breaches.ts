@@ -1,12 +1,14 @@
 /**
  * Looks passwords up in Pwned Passwords, Have I Been Pwned's list of leaked ones. The only code
- * that goes online, and only for --out-there (PLAN.md §5, "Going online").
+ * that goes online with anything about a password, and only for --out-there (PLAN.md §5, "Going
+ * online"). The other code that goes online is library/download.ts.
  */
 import { createHash } from "node:crypto";
 import { hatch, wholeBits } from "@passtivus/core";
+import { whileBusy } from "./busy.ts";
 import type { Made, Plan } from "./generate.ts";
 import type { Host } from "./host.ts";
-import { layOut, MARGIN, type Section } from "./look.ts";
+import type { Section } from "./look.ts";
 
 const API = "https://api.pwnedpasswords.com/range/";
 const PATIENCE = 10_000;
@@ -74,23 +76,8 @@ export function lookingUp(count: number): string {
   return `Looking ${count > 1 ? "them" : "it"} up…`;
 }
 
-/** Says that it's busy: on a line that's gone afterwards, or once where that can't be done. */
-export async function whileLookingUp<T>(
-  count: number,
-  host: Host,
-  work: () => Promise<T>,
-): Promise<T> {
-  if (!host.interactive) return work();
-  if (host.redraw === undefined) {
-    host.stderr(layOut([[lookingUp(count)]], host));
-    return work();
-  }
-  host.redraw(MARGIN + lookingUp(count));
-  try {
-    return await work();
-  } finally {
-    host.redraw("");
-  }
+export function whileLookingUp<T>(count: number, host: Host, work: () => Promise<T>): Promise<T> {
+  return whileBusy(lookingUp(count), host, work);
 }
 
 /** What the lookup found, and what it cost. */

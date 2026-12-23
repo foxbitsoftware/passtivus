@@ -51,6 +51,9 @@ function plainHelp(tinsel: boolean): string {
   passtivus regift [options]     the same, with another credit line (or: phrase)
   passtivus big-salad [options]  random words from the show, for more strength
                                  (or: words, gen)
+  passtivus library-card         get the lines from the show, which phrases
+                                 need; once, and online, unless you name a
+                                 folder with the transcripts (or: fetch-lines)
   passtivus airing               estimate how strong a password is; asks for one
                                  without showing it, or reads it from a pipe
                                  (or: check)
@@ -127,7 +130,7 @@ Output
   -v, --version           show the version
 
 When piped, only passphrases are printed.
-Nothing goes online without --out-there.
+Only library-card and --out-there go online.
 Exit codes: 0 OK, 1 error, 2 refused as too weak.
 `;
 }

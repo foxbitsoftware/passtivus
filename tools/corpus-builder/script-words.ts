@@ -1,7 +1,7 @@
 /** Picks the script wordlist: single words from the show, for words mode. */
-import { isHardToRetype } from "./lines.ts";
-import { wordsOf } from "./sentences.ts";
-import type { Speech } from "./transcript.ts";
+import { isHardToRetype } from "../../packages/cli/src/library/line-pools.ts";
+import { wordsOf } from "../../packages/cli/src/library/sentences.ts";
+import type { Speech } from "../../packages/cli/src/library/transcript.ts";
 
 /** Exactly this many, so each word is worth exactly 12 bits. */
 export const SCRIPT_WORDS = 4096;

@@ -1,24 +1,26 @@
 /** Checks the committed files against each other. CI has no transcripts, so it can't rebuild. */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { EDITION, readLock } from "../../packages/cli/src/library/edition.ts";
+import { LONGEST, SHORTEST } from "../../packages/cli/src/library/line-pools.ts";
+import { SOURCE, sha256 } from "../../packages/cli/src/library/source.ts";
+import { MAX_LINE_WORDS, MIN_LINE_WORDS } from "../../packages/core/src/index.ts";
 import { CHARACTER_WORDS } from "../../packages/core/src/words/characters.ts";
 import { SCRIPT } from "../../packages/core/src/words/script.ts";
 import { FEWEST_CHARACTER_WORDS } from "./character-words.ts";
 import { readConfig } from "./config.ts";
-import { sha256 } from "./download.ts";
-import { CHARACTER_WORDS_FILE, type Lock, SCRIPT_WORDS_FILE } from "./pools.ts";
+import { CHARACTER_WORDS_FILE, SCRIPT_WORDS_FILE } from "./pools.ts";
 import { SCRIPT_WORDS, wordFamily } from "./script-words.ts";
-import { SOURCE } from "./source.ts";
 
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
-const lock = JSON.parse(read("tools/corpus-builder/pools.lock.json")) as Lock;
+const lock = readLock();
 const config = readConfig();
 const canon = new Set(config.canon);
 
 describe("the committed script wordlist", () => {
   it("is what the last build made, from the pinned transcripts", () => {
     expect(lock.source).toBe(SOURCE.id);
-    expect(lock.pools[SCRIPT_WORDS_FILE]).toEqual({
+    expect(lock.words[SCRIPT_WORDS_FILE]).toEqual({
       size: SCRIPT.size,
       sha256: sha256(read(SCRIPT_WORDS_FILE)),
     });
@@ -47,7 +49,7 @@ describe("the committed script wordlist", () => {
 
 describe("the committed character words", () => {
   it("are what the last build made", () => {
-    expect(lock.pools[CHARACTER_WORDS_FILE]).toEqual({
+    expect(lock.words[CHARACTER_WORDS_FILE]).toEqual({
       size: CHARACTER_WORDS.size,
       sha256: sha256(read(CHARACTER_WORDS_FILE)),
     });
@@ -65,6 +67,20 @@ describe("the committed character words", () => {
       expect(size, name).toBeGreaterThanOrEqual(FEWEST_CHARACTER_WORDS);
       expect(words.filter((word) => !script.has(word))).toEqual([]);
     }
+  });
+});
+
+describe("the lines that library-card builds", () => {
+  it("have the lengths that core picks from, the famous ones and the credits", () => {
+    expect([SHORTEST, LONGEST]).toEqual([MIN_LINE_WORDS, MAX_LINE_WORDS]);
+    const lengths = Array.from({ length: LONGEST - SHORTEST + 1 }, (_, i) => String(SHORTEST + i));
+    expect(Object.keys(EDITION.lines).sort()).toEqual([...lengths, "credits", "famous"].sort());
+  });
+
+  it("are from the pinned transcripts, over HTTPS", () => {
+    expect(EDITION.source).toBe(SOURCE);
+    expect(new URL(SOURCE.baseUrl).protocol).toBe("https:");
+    expect(SOURCE.baseUrl).toMatch(/\/[0-9a-f]{40}\/$/);
   });
 });
 

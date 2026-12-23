@@ -5,10 +5,12 @@ import { fetchLeakedHashes } from "./breaches.ts";
 import { run } from "./cli.ts";
 import { copyForAWhile } from "./clipboard.ts";
 import { readFile } from "./import.ts";
-import { readLineFile } from "./lines.ts";
+import { download } from "./library/download.ts";
+import { EDITION } from "./library/edition.ts";
 import { readPassword } from "./password.ts";
 import { exitOnBrokenPipe } from "./pipe.ts";
 import { homeFolder, settingsFile, settingsPath } from "./settings.ts";
+import { dataFolder, makeShelf } from "./shelf.ts";
 import { fullScreen, pause, readKey, redrawOn, undisturbed } from "./terminal.ts";
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
@@ -40,7 +42,8 @@ process.exitCode = await run(process.argv.slice(2), {
   style: (style, text) => styleText([style].flat(), text, { stream: process.stderr }),
   redraw: redrawOn(process.stderr, TERM),
   copy: (text) => copyForAWhile(text),
-  lineFile: readLineFile,
+  shelf: makeShelf(dataFolder(process.platform, process.env, homeFolder()), EDITION),
+  download: (file, how) => download(file, EDITION.source, how),
   settingsFile: settingsFile(settingsPath(process.platform, process.env, homeFolder())),
   readFile,
   readPassword: (prompt) => readPassword(prompt, process.stdin, process.stderr),

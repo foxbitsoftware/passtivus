@@ -11,7 +11,7 @@ import {
 } from "@passtivus/core";
 import type { Host, Style } from "./host.ts";
 import { CHARACTER_LENGTH, lengthsFrom, loadLines, NoLinesError } from "./lines.ts";
-import { fill, hasRoomToDraw, page, TITLE } from "./look.ts";
+import { fill, hasRoomToDraw, page, sentence, TITLE, withCommand } from "./look.ts";
 import type { Options } from "./options.ts";
 import { tenths } from "./report.ts";
 
@@ -36,8 +36,9 @@ interface CharacterPools {
 /** Everything there is to pick from. */
 interface Pools {
   readonly words: readonly Pool[];
-  /** Empty if this copy was built without the show's lines. */
   readonly lines: readonly Pool[];
+  /** Why there are no lines, if there aren't any. */
+  readonly noLines?: NoLinesError;
   /** Whoever has the most lines comes first. */
   readonly characters: readonly CharacterPools[];
   /** Where the lines are from, down to the version. */
@@ -62,7 +63,7 @@ function findPools(own: WordPool | undefined, host: Host): Pools {
     ...(own ? [{ name: own.name, option: "--imported", size: own.size }] : []),
   ];
   try {
-    const { source } = host.lineFile("credits") as CreditsFile;
+    const { source } = host.shelf.read("credits") as CreditsFile;
     const byLength = lengthsFrom(`${MIN_LINE_WORDS}-${MAX_LINE_WORDS}`).map((length) => ({
       name: `${length} words`,
       ...(length === String(DEFAULT_LINE_WORDS) ? {} : { option: `--length ${length}` }),
@@ -76,8 +77,8 @@ function findPools(own: WordPool | undefined, host: Host): Pools {
       source,
     };
   } catch (error) {
-    if (error instanceof NoLinesError) return { words, lines: [], characters: countCharacters([]) };
-    throw error;
+    if (!(error instanceof NoLinesError)) throw error;
+    return { words, lines: [], noLines: error, characters: countCharacters([]) };
   }
 }
 
@@ -93,7 +94,8 @@ function countCharacters(lines: readonly Line[]): CharacterPools[] {
     .sort((a, b) => b.lines - a.lines);
 }
 
-function toText({ words, lines, characters, source }: Pools, tinsel: boolean, host: Host): string {
+function toText(all: Pools, tinsel: boolean, host: Host): string {
+  const { words, lines, noLines, characters, source } = all;
   const draws = hasRoomToDraw(tinsel, host);
   const paint = (style: Style, text: string) => host.style(style, text);
   const title = (text: string) => [host.style(TITLE, text)];
@@ -119,9 +121,7 @@ function toText({ words, lines, characters, source }: Pools, tinsel: boolean, ho
       title("Words"),
       rows(words),
       title("Lines"),
-      lines.length > 0
-        ? rows(lines)
-        : ["None: this copy was built without them. The README says how to add them."],
+      noLines ? [`${sentence(noLines.problem)}.`, withCommand(noLines.advice, host)] : rows(lines),
       title("Characters, with --character <name>"),
       [
         paint("dim", headings),
