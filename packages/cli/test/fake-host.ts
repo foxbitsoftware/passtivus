@@ -77,6 +77,10 @@ export function fakeHost(overrides: Partial<Host> = {}) {
     },
     readFile: () => "",
     readPassword: async () => "kX9#vQ2$mL7p",
+    // Going online without being asked would fail any test.
+    leakedHashes: async () => {
+      throw new Error("Went online without --out-there");
+    },
     readKey: async () => "q",
     pause: async () => {},
     fullScreen: (body) => body(),

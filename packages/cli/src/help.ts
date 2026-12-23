@@ -113,12 +113,18 @@ Output
       --feats-of-strength
                           show what each part adds to the strength
                           (or: --explain)
+      --out-there         look it up in known breaches (airing has it too, and
+                          --interactive then does it when you press o). This
+                          goes online: Have I Been Pwned gets 5 characters of
+                          its hash, which are up to 20 bits of its strength
+                          (or: --breach-check)
       --defaults          leave out the settings from "passtivus import"
       --no-tinsel         no color, graphics, banner or jokes${aside.join("")}
   -h, --help              show this help
   -v, --version           show the version
 
 When piped, only passphrases are printed.
+Nothing goes online without --out-there.
 Exit codes: 0 OK, 1 error, 2 refused as too weak.
 `;
 }

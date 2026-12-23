@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
 import { styleText } from "node:util";
+import { fetchLeakedHashes } from "./breaches.ts";
 import { run } from "./cli.ts";
 import { copyForAWhile } from "./clipboard.ts";
 import { readFile } from "./import.ts";
@@ -43,6 +44,7 @@ process.exitCode = await run(process.argv.slice(2), {
   settingsFile: settingsFile(settingsPath(process.platform, process.env, homeFolder())),
   readFile,
   readPassword: (prompt) => readPassword(prompt, process.stdin, process.stderr),
+  leakedHashes: (start) => fetchLeakedHashes(start),
   readKey: () => readKey(process.stdin),
   pause: (ms, tick) => pause(ms, process.stdin, tick),
   fullScreen: (body) => fullScreen(process.stdout, body),

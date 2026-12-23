@@ -44,6 +44,8 @@ export type EggEvent =
   | { readonly type: "grievances" }
   /** Someone typed George's bank code. The one egg that knows what was typed. */
   | { readonly type: "bosco" }
+  /** A password turned out to be in a breach. */
+  | { readonly type: "leaked" }
   | { readonly type: "festivus" }
   /** A mistyped command, close enough to a real one to suggest it. */
   | { readonly type: "mistyped" };
@@ -200,6 +202,11 @@ export const EGGS: readonly Egg[] = [
     id: "bosco",
     trigger: "checking the password bosco",
     react: on("bosco", "Everyone knows your code is Bosco, George."),
+  },
+  {
+    id: "out-there",
+    trigger: "a password that has leaked, with --out-there",
+    react: on("leaked", "It's out there, and it's loving every minute of it."),
   },
   {
     id: "moops",

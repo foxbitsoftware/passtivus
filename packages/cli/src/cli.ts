@@ -1,4 +1,5 @@
 import { hatch, type RefusalReason, RefusedError, SettingsError } from "@passtivus/core";
+import { LookupError } from "./breaches.ts";
 import { check } from "./check.ts";
 import { ClipboardError } from "./clipboard.ts";
 import { generate, type Plan } from "./generate.ts";
@@ -47,7 +48,7 @@ const COMMANDS: ReadonlyMap<string, Command> = new Map([
 const ASKS: ReadonlySet<Command | undefined> = new Set<Command>(["check", "rehearse"]);
 
 /** Mistakes and missing pieces that a message can explain. Anything else is a bug. */
-const EXPECTED = [SettingsError, ClipboardError, NoLinesError];
+const EXPECTED = [SettingsError, ClipboardError, NoLinesError, LookupError];
 
 /** How to get past a refusal, besides --force. */
 const STRONGER: Partial<Record<Command, string>> = {

@@ -31,6 +31,8 @@ export const OPTIONS = {
   json: { type: "boolean" },
   explain: { type: "boolean" },
   "feats-of-strength": { type: "boolean" },
+  "breach-check": { type: "boolean" },
+  "out-there": { type: "boolean" },
   defaults: { type: "boolean" },
   "no-tinsel": { type: "boolean" },
   help: { type: "boolean", short: "h" },
@@ -63,6 +65,7 @@ const SHOW_NAMES = {
   "low-talker": { lowercase: true },
   "no-double-dip": { "no-repeats": true },
   yada: { mask: true },
+  "out-there": { "breach-check": true },
 } as const satisfies Partial<Record<OptionName, Options>>;
 type ShowName = keyof typeof SHOW_NAMES;
 const showNames = Object.keys(SHOW_NAMES) as ShowName[];
@@ -109,7 +112,7 @@ const ONLY_FOR: Partial<Record<OptionName, Mode>> = {
 };
 /** Commands that generate nothing, and the few options they do take. */
 const TAKES: Partial<Record<Command, readonly OptionName[]>> = {
-  check: ["json", "defaults"],
+  check: ["json", "breach-check", "out-there", "defaults"],
   rehearse: ["defaults"],
   pools: ["json", "defaults"],
   import: [],
@@ -117,7 +120,10 @@ const TAKES: Partial<Record<Command, readonly OptionName[]>> = {
   festivus: ["defaults"],
 };
 
-/** What `import` can make a habit. Not --force: every weak result has to be asked for. */
+/**
+ * What `import` can make a habit. Not --force or --out-there: every weak result has to be asked
+ * for, and so does every time it goes online.
+ */
 const SAVABLE: readonly OptionName[] = [
   "lines",
   "length",

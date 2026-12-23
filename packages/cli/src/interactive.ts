@@ -1,4 +1,5 @@
 import { hatch, SettingsError } from "@passtivus/core";
+import { breachLines, LookupError, withBreaches } from "./breaches.ts";
 import { ClipboardError } from "./clipboard.ts";
 import {
   copiedLines,
@@ -83,6 +84,7 @@ async function choose(
       ["c", "copy"],
       ["m", hidden ? "show" : "mask"],
       ["r", "rehearse"],
+      ...(options["breach-check"] ? [["o", "out there?"] as const] : []),
       ["q", "quit"],
     ] as const;
     const shown = hidden
@@ -113,6 +115,10 @@ async function choose(
       case "m":
       case "y": // for yada
         hidden = !hidden;
+        break;
+      case "o":
+        // Only the ones that are worth asking about: each time gives a little away.
+        if (options["breach-check"]) news = await lookUp(plan, made, tinsel, host);
         break;
       case "r":
         host.stdout(CLEAR);
@@ -175,6 +181,15 @@ async function copy({ passphrase }: Made, tinsel: boolean, host: Host): Promise<
     return copiedLines(1, await host.copy(passphrase), tinsel, host);
   } catch (error) {
     if (error instanceof ClipboardError) return [host.style("red", error.message)];
+    throw error;
+  }
+}
+
+async function lookUp(plan: Plan, made: Made, tinsel: boolean, host: Host): Promise<Section> {
+  try {
+    return breachLines(plan, await withBreaches([made], host), tinsel, host);
+  } catch (error) {
+    if (error instanceof LookupError) return [host.style("red", `${error.message}.`)];
     throw error;
   }
 }

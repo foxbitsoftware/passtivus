@@ -50,6 +50,11 @@ export interface Host {
    * `onePassword` checks it. Throws a `CancelledError` if the person backs out.
    */
   readPassword(prompt: string): Promise<string>;
+  /**
+   * Goes online, so only for --out-there. Returns the list of leaked hashes that start with these
+   * 5 characters, or throws a `LookupError`.
+   */
+  leakedHashes(start: string): Promise<string>;
   /** Waits for a single key, without showing it. Throws a `CancelledError` on Ctrl+C. */
   readKey(): Promise<string>;
   /**
