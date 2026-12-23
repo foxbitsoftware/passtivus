@@ -1,6 +1,6 @@
 /**
- * Rules that keep transcripts, generated line pools, oversized files and
- * personal email addresses out of the repository (PLAN.md §11).
+ * Rules that keep transcripts, generated line pools, oversized files and the
+ * owner's personal email addresses out of the repository (PLAN.md §11).
  *
  * The git hooks apply them to staged files and the commit's identity; CI
  * applies them to every tracked file and every commit.
@@ -124,11 +124,22 @@ function utf16WithoutBom(head: Uint8Array): "utf-16le" | "utf-16be" | undefined 
   return undefined;
 }
 
+/** Whose commits must not show a personal address. Others decide that for themselves. */
+const OWNER = "foxbitsoftware";
+
+/** Who a commit is by, as git has it. */
+export interface Identity {
+  name: string;
+  email: string;
+}
+
 /**
- * Accepts only GitHub no-reply addresses, so a personal address never
- * reaches the history. Returns a reason, or undefined when the address is fine.
+ * Accepts only GitHub no-reply addresses for the owner, so a personal one never reaches the
+ * history. Goes by the name, however it's written ("Foxbit Software"), because anything else that
+ * tells the owner apart would give the address away. Returns a reason, or undefined if it's fine.
  */
-export function checkEmail(email: string): string | undefined {
+export function checkIdentity({ name, email }: Identity): string | undefined {
+  if (name.toLowerCase().replace(/[^a-z0-9]/g, "") !== OWNER) return undefined;
   const address = email.trim().toLowerCase();
   if (address.endsWith("@users.noreply.github.com") || address === "noreply@github.com") {
     return undefined;
@@ -136,10 +147,10 @@ export function checkEmail(email: string): string | undefined {
   return `${mask(address)} is not a GitHub no-reply address`;
 }
 
-/** The email in a `git var GIT_AUTHOR_IDENT` line: `Name <email> 1700000000 +0000`. */
-export function identEmail(ident: string): string {
-  const matches = [...ident.matchAll(/<([^<>]*)>/g)];
-  return matches.at(-1)?.[1] ?? "";
+/** Reads a `git var GIT_AUTHOR_IDENT` line: `Name <email> 1700000000 +0000`. */
+export function readIdent(ident: string): Identity {
+  const match = /^(.*)<([^<>]*)>/s.exec(ident);
+  return { name: match?.[1]?.trim() ?? "", email: match?.[2] ?? "" };
 }
 
 /** Shows enough of an address to recognize it, without printing it whole in logs. */

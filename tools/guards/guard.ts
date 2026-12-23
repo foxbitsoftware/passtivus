@@ -3,14 +3,14 @@
  *
  *   node tools/guards/guard.ts --staged     staged files (pre-commit hook)
  *   node tools/guards/guard.ts --identity   the commit's author and committer (commit-msg hook)
- *   node tools/guards/guard.ts --all        tracked files + every commit's emails (CI)
+ *   node tools/guards/guard.ts --all        tracked files + who every commit is by (CI)
  *
  * Sets process.exitCode instead of calling process.exit, so the report is
  * never cut short when stderr is a pipe.
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { checkEmail, checkFile, type Finding, identEmail } from "./leaks.ts";
+import { checkFile, checkIdentity, type Finding, readIdent } from "./leaks.ts";
 
 function git(args: string[]): Buffer {
   return execFileSync("git", args, { maxBuffer: 256 * 1024 * 1024 });
@@ -35,21 +35,20 @@ function checkStaged(findings: Finding[]): number {
  * user.email. Run from commit-msg: every git version has settled the author
  * by then, while older ones haven't when pre-commit runs.
  */
-function checkIdentity(findings: Finding[]): number {
+function checkCommitting(findings: Finding[]): number {
   for (const role of ["AUTHOR", "COMMITTER"]) {
-    let email = "";
+    let reason: string | undefined;
     try {
-      email = identEmail(git(["var", `GIT_${role}_IDENT`]).toString("utf8"));
+      reason = checkIdentity(readIdent(git(["var", `GIT_${role}_IDENT`]).toString("utf8")));
     } catch {
-      // No identity configured: reported below as "(no address)".
+      reason = "git doesn't know who this is. Set user.name and user.email";
     }
-    const reason = checkEmail(email);
     if (reason) findings.push({ path: `commit ${role.toLowerCase()}`, reason });
   }
   return 0;
 }
 
-/** Every tracked file in the working tree, and every commit's emails. */
+/** Every tracked file in the working tree, and who every commit is by. */
 function checkAll(findings: Finding[]): number {
   let files = 0;
   for (const path of gitList(["ls-files", "-z"], "\0")) {
@@ -62,8 +61,9 @@ function checkAll(findings: Finding[]): number {
     files++;
     findings.push(...checkFile(path, content));
   }
-  for (const email of new Set(gitList(["log", "--all", "--format=%ae%n%ce"], "\n"))) {
-    const reason = checkEmail(email);
+  const people = gitList(["log", "--all", "--format=%an <%ae>%n%cn <%ce>"], "\n");
+  for (const person of new Set(people)) {
+    const reason = checkIdentity(readIdent(person));
     if (reason) findings.push({ path: "commit history", reason });
   }
   return files;
@@ -72,7 +72,7 @@ function checkAll(findings: Finding[]): number {
 function main(mode: string | undefined): number {
   const checks = new Map<string, (findings: Finding[]) => number>([
     ["--staged", checkStaged],
-    ["--identity", checkIdentity],
+    ["--identity", checkCommitting],
     ["--all", checkAll],
   ]);
   const check = mode === undefined ? undefined : checks.get(mode);

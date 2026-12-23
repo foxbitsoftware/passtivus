@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
-  checkEmail,
   checkFile,
+  checkIdentity,
   DIALOGUE_LINE_LIMIT,
   decodeText,
   FIXTURE_DIR,
-  identEmail,
   MAX_FILE_BYTES,
   MAX_FIXTURE_BYTES,
   mask,
+  readIdent,
 } from "./leaks.ts";
 
 const text = (s: string) => new TextEncoder().encode(s);
@@ -146,35 +146,51 @@ describe("decodeText", () => {
   });
 });
 
-describe("checkEmail", () => {
+describe("checkIdentity", () => {
+  const reasonFor = (name: string, email: string) => checkIdentity({ name, email });
+
   it.each([
     "131898574+someone@users.noreply.github.com",
     "someone@users.noreply.github.com",
     "noreply@github.com",
-    "  49699333+dependabot[bot]@users.noreply.github.com\n",
-  ])("accepts %s", (email) => {
-    expect(checkEmail(email)).toBeUndefined();
+    "  131898574+Someone@users.noreply.github.com\n",
+  ])("accepts %s for the owner", (email) => {
+    expect(reasonFor("foxbitsoftware", email)).toBeUndefined();
   });
 
-  it.each(["someone@example.com", "", "noreply@github.com.example.com"])("rejects %j", (email) => {
-    expect(checkEmail(email)).toMatch(/not a GitHub no-reply address/);
+  it.each(["someone@example.com", "", "noreply@github.com.example.com"])(
+    "rejects %j for the owner",
+    (email) => {
+      expect(reasonFor("foxbitsoftware", email)).toMatch(/not a GitHub no-reply address/);
+    },
+  );
+
+  it.each(["FoxbitSoftware", "Foxbit Software", " foxbit-software "])(
+    "knows the owner as %j",
+    (name) => {
+      expect(reasonFor(name, "someone@example.com")).toMatch(/not a GitHub no-reply address/);
+    },
+  );
+
+  it.each(["Someone", "foxbitsoftware fan", ""])("leaves the choice to %j", (name) => {
+    expect(reasonFor(name, "someone@example.com")).toBeUndefined();
   });
 
   it("masks addresses in messages", () => {
     expect(mask("someone@example.com")).toBe("s***@example.com");
-    expect(checkEmail("someone@example.com")).not.toContain("someone");
+    expect(reasonFor("foxbitsoftware", "someone@example.com")).not.toContain("someone");
     expect(mask("")).toBe("(no address)");
   });
 });
 
-describe("identEmail", () => {
-  it("reads the email from a git ident line", () => {
-    expect(identEmail("Some One <someone@example.com> 1766000000 -0500")).toBe(
-      "someone@example.com",
-    );
-    expect(identEmail("A <b> Weird <x@users.noreply.github.com> 1 +0000")).toBe(
-      "x@users.noreply.github.com",
-    );
-    expect(identEmail("no address here")).toBe("");
+describe("readIdent", () => {
+  it.each([
+    ["Some One <someone@example.com> 1766000000 -0500", "Some One", "someone@example.com"],
+    ["A <b> Weird <x@example.com> 1 +0000", "A <b> Weird", "x@example.com"],
+    ["Some One <someone@example.com>", "Some One", "someone@example.com"],
+    ["Some One <>", "Some One", ""],
+    ["no address here", "", ""],
+  ])("reads %j", (ident, name, email) => {
+    expect(readIdent(ident)).toEqual({ name, email });
   });
 });
