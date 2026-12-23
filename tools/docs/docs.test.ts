@@ -79,24 +79,31 @@ describe("the commands that the docs give", () => {
   });
 });
 
-describe("the README", () => {
-  it("says how many lines there are", () => {
+describe("the README and the manual", () => {
+  it("say how many lines there are", () => {
     const sizes = Object.entries(readLock().lines).filter(([name]) => /^\d+$/.test(name));
     const lines = sizes.reduce((sum, [, { size }]) => sum + size, 0);
     expect(read(README)).toContain(`There are ${lines.toLocaleString("en-US")}.`);
   });
 
-  it("never says who the man with the catalog is", () => {
-    expect(read(README)).not.toMatch(/peterman/i);
+  it("never say who the man with the catalog is", () => {
+    for (const page of [README, MANUAL]) expect(read(page)).not.toMatch(/peterman/i);
   });
 
-  it("warns that it isn't on npm for as long as that's so, like the manual", () => {
-    const { private: isPrivate = false } = JSON.parse(read("packages/cli/package.json")) as {
-      private?: boolean;
-    };
+  const { version, private: isPrivate = false } = JSON.parse(read("packages/cli/package.json")) as {
+    version: string;
+    private?: boolean;
+  };
+
+  it("warn that it isn't on npm for as long as that's so", () => {
     for (const page of [README, MANUAL]) {
       expect(read(page).includes("**Not on npm yet.**"), page).toBe(isPrivate);
     }
+  });
+
+  it("have the right version of the tarballs", () => {
+    const versions = [...read(MANUAL).matchAll(/passtivus(?:-[a-z]+)?-(\d\S*)\.tgz/g)];
+    expect(versions.map(([, each]) => each)).toEqual([version, version, version]);
   });
 });
 

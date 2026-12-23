@@ -16,15 +16,15 @@ Passtivus is a Seinfeld-themed passphrase generator: a CLI now, with a static we
 
 `packages/cli/src/library/pools.lock.json` holds the real pool sizes. [docs/corpus-spike.md](docs/corpus-spike.md) is the early measurement behind the plan, and its numbers are out of date.
 
-Roadmap status: Phases 0 (foundations), 1 (core: randomness, strength math, words mode, extras, eggs), 2 (the CLI's `words` command), 3 (corpus: line pools, script wordlist, famous lines), 4 (phrase mode, now the default, and `airing`), 5 (character mode, interactive mode, `rehearse`, `import`/`export`, a clipboard that clears itself: CLI 1.0), 5.5 (CLI styling) and 5.6 (names from the show first, and the breach check) are built. Phase 6 (going public, without the lines) is under way: `library-card` is built, and PLAN.md §11 has the other steps. Then comes Phase 7 (the web app).
+Roadmap status: Phases 0 (foundations), 1 (core: randomness, strength math, words mode, extras, eggs), 2 (the CLI's `words` command), 3 (corpus: line pools, script wordlist, famous lines), 4 (phrase mode, now the default, and `airing`), 5 (character mode, interactive mode, `rehearse`, `import`/`export`, a clipboard that clears itself: CLI 1.0), 5.5 (CLI styling) and 5.6 (names from the show first, and the breach check) are built. Phase 6 (going public, without the lines) is under way: `library-card`, the files for strangers and the release workflow are built. PLAN.md §11 has the other steps, which are the owner's to start. Then comes Phase 7 (the web app).
 
 ## Commands
 
 ```bash
 npm ci && npm run setup:hooks   # setup:hooks is needed once per clone (install scripts are off, see below)
 npm run check                   # everything CI runs: lint, typecheck, test, check:browser, check:package, guard
-npm run build                   # tsc -b → packages/*/dist, then copy the lists that library-card reads
-npm run clean                   # delete dist/ and build info (tsc -b --clean leaves stale outputs)
+npm run build                   # tsc -b → packages/*/dist, then copy the lists that library-card reads, and the README and licenses
+npm run clean                   # delete dist/, build info and those copies (tsc -b --clean leaves stale outputs)
 npm run package                 # clean, build, then npm pack every workspace into ./*.tgz
 npm run typecheck               # build, then type-check tests/tools via root tsconfig.json
 npm test                        # vitest run (no build needed)
@@ -33,7 +33,7 @@ npx vitest run -t "masks addresses"         # one test by name
 npm run lint                    # biome check; `npm run format` applies fixes
 npm run check:browser           # bundle packages/core/dist and run it without Node (build first)
 npm run check:package           # leak-check the packed tarballs, install them offline in a temp folder and run them (build first)
-npm run guard                   # leak guard over all tracked files and commit emails
+npm run guard                   # leak guard over all tracked files, and the emails in the owner's commits
 node packages/cli/dist/bin.js --help        # run the built CLI
 node packages/cli/dist/bin.js library-card corpus   # get the lines from corpus/ instead of online
 npm run corpus:fetch            # download the pinned transcripts into corpus/ (git-ignored)
@@ -102,6 +102,11 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 
 **Tools** (`tools/**/*.ts`) are run directly by Node's type stripping, so they have no build step.
 
+**Docs:**
+- `README.md` is the tour, told by "a man with a catalog": never name him, and keep the part about security in plain words. `docs/manual.md` has the details, `CONTRIBUTING.md` is for developers, and `packages/{core,estimate}/README.md` are those packages' pages on npm.
+- `packages/cli/README.md` and every package's `LICENSE` are copies that the build makes (`tools/copy-docs.ts`), and git ignores them. Edit the ones in the root.
+- `tools/docs/docs.test.ts` checks the names from the show, the commands, their strengths, the number of lines and the links. A new name goes in both the README and the manual.
+
 **From transcripts to lines** (`packages/cli/src/library/`), which ships with the CLI:
 - `line-files.ts` has the pure functions: `readSpeeches(transcripts, config)`, then `buildLineFiles(speeches, config, source)`. The steps run in this order: `transcript.ts` (rows to speeches) → `sentences.ts` → `line-pools.ts` (filters and dedup), with `famous.ts` alongside.
 - It imports nothing from outside its folder, not even core, so that the tools can run it without a build.
@@ -137,7 +142,7 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
   - line pools, by path (`lines/<n>.json` anywhere) or by shape (`[text, episode, character, count]` JSON)
   - files over 256 KiB
   - script-like text (UTF-8 or UTF-16): `NAME: words` lines, transcript CSV rows, or a Character/Dialogue header
-  - any author or committer email that isn't a GitHub no-reply address
+  - an author or committer email of the owner's that isn't a GitHub no-reply address. It knows the owner by name; contributors decide for themselves
 
   When adding a rule, change `leaks.ts` and its test together.
 - **Commits** use the repo-level `user.email`, a `@users.noreply.github.com` address. Keep personal emails out of commits and files.
@@ -145,6 +150,7 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - **Pre-commit lint** (`tools/hooks/lint-staged.ts`) checks the staged versions of files, not the working-tree copies. A partly staged file is judged by what will actually be committed.
 - **`.npmrc` sets `ignore-scripts=true`.** Lifecycle and pre/post scripts never run, so don't rely on them; use an explicit `npm run` step instead. Versions are saved exact.
 - **Dependency budget:** core has none, and the CLI has only core and estimate (it shells out to the system's clipboard tool). zxcvbn-ts is only in `estimate`, which the CLI loads only for `check`.
-- **Packages:** every package is `"private": true`, and its `files` ships only `dist/`. Leave both until the launch (PLAN.md §11, "Going public"). Nothing from the show ships but single words: `check:package` runs the leak guard's rules over every packed file.
+- **Packages:** every package is `"private": true`, and its `files` ships only `dist/` (npm adds the README and the license). Leave both until the launch (PLAN.md §11, "Going public"). Nothing from the show ships but single words: `check:package` runs the leak guard's rules over every packed file.
+- **Releases** come from `.github/workflows/release.yml`, when a `v*` tag is pushed (PLAN.md §11, "Releasing"). Never push such a tag, or publish anything, unless the owner asks for it. The job that npm trusts must not run code from the repository.
 - **Biome Markdown formatting is off on purpose,** so it doesn't reformat PLAN.md and the docs.
-- **CI** (`.github/workflows/ci.yml`) pins actions by commit SHA, and pins gitleaks by version and SHA-256. Keep both pinned when updating.
+- **CI** (`.github/workflows/`) pins actions by commit SHA, and pins gitleaks by version and SHA-256. Keep both pinned when updating.

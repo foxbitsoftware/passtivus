@@ -300,9 +300,11 @@ passtivus/
 │   └── web/                   # Phase 7: static site built on core
 ├── tools/
 │   ├── checks/                # browser bundle check, tarball install check
+│   ├── docs/, release/        # tests for the docs, and whether a version can be released
 │   ├── guards/, hooks/        # leak guard and git hooks
 │   └── corpus-builder/        # the word lists that core ships, and the lock file
 │       └── config/            # hand-made lists that only the word lists need
+├── docs/                      # the manual, and the corpus spike's report
 ├── corpus/                    # gitignored: raw transcripts, and lines to look at
 └── PLAN.md
 ```
@@ -661,7 +663,7 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
     - generated line pools, by path (`lines/<n>.json` anywhere) or by their JSON shape
     - files over 256 KiB (the lockfile is exempt; fixtures are capped at 32 KiB)
     - script-like text in UTF-8 or UTF-16: 25 or more `NAME: words` lines or transcript CSV rows, or a table with Character and Dialogue columns
-    - an author or committer email that isn't a GitHub no-reply address (masked in the output)
+    - an author or committer email of the owner's that isn't a GitHub no-reply address (masked in the output). The owner is known by name, because anything else that tells them apart would give the address away. Contributors decide for themselves.
   - The corpus spike refuses to write line pools inside the repository.
   - gitleaks scans for secrets in CI (whole history) and in the pre-commit hook when gitleaks is installed locally.
   - Each package's `files` allowlist ships only `dist/`, and every package is marked `"private": true` so nothing can be published by accident.
@@ -669,11 +671,11 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
   - `npm run package` cleans before packing, so stale build output never ships.
 
 **While private**
-- Install and test with `npm run package` plus a global install of **all three** tarballs in one command (see the README). With the CLI's tarball alone, npm would look for `@passtivus/core` and `@passtivus/estimate` in the public registry, where they aren't published yet.
-- **Don't pass the tarballs on.** Once the line pools are built, core's tarball has them in it. Git ignores `*.tgz`.
-- `npm run check:package` tests this install in CI. `npx passtivus` arrives with Phase 6.
+- Install and test with `npm run package` plus a global install of **all three** tarballs in one command (see [the manual](docs/manual.md#from-a-clone)). With the CLI's tarball alone, npm would look for `@passtivus/core` and `@passtivus/estimate` in the public registry, where they aren't published yet.
+- **Don't pass on tarballs from before `library-card`.** Core's has the lines in it. Git ignores `*.tgz`.
+- `npm run check:package` tests this install in CI.
 - GitHub Actions has a monthly minutes quota on private repos; that's plenty for a project this size.
-- **One npm name is still open: `passtivus`, the CLI itself.** `npm update --global` looks installed packages up by name, so whoever publishes `passtivus` first could replace the installed CLI. The organization doesn't cover a name without a scope; only publishing claims it. The README warns about this until then.
+- **One npm name is still open: `passtivus`, the CLI itself.** `npm update --global` looks installed packages up by name, so whoever publishes `passtivus` first could replace the installed CLI. The organization doesn't cover a name without a scope; only publishing claims it. The README and the manual warn about this until then, and a test makes sure that they do for as long as the package is private.
 
 ### Going public (Phase 6)
 
@@ -684,23 +686,37 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
 - `npm run build` doesn't copy the pools into core's `dist/` anymore. `check:package` runs the leak guard's rules over every file in the tarballs, and tests a fresh install before and after it has lines: the real ones if the transcripts are here, and made-up ones in CI.
 - Tarballs packed before this still have the lines in them.
 
-**2. Ready for strangers**, in a second PR
-- **A README that sells it:** fun and easy to remember first, details later, in the voice of J. Peterman's catalog. The page never names him, because there's a real J. Peterman with a real catalog: the narrator is "a man with a catalog". It has every name from the show, commands and options alike, and a test keeps it that way. The facts about security are in plain words, without a voice. No real lines, and nothing that looks like a quote from the show. The reference part moves to `docs/manual.md`.
-- A README and a LICENSE in each package, since npm takes them from the package's folder. Links and images there must work on npm too.
-- `CONTRIBUTING.md`. The leak guard now rejects every commit email that isn't a GitHub no-reply address, so contributors would fail CI. It should hold only the owner's commits to that.
-- No source maps in the packages: they point to `src/`, which doesn't ship.
-- Take the real lines out of `docs/corpus-spike.md` and `spike.mjs`. They stay in the history, which isn't worth rewriting for a few short quotes.
-- A release workflow, with an environment that needs the owner's approval.
+**2. Ready for strangers**, in a second PR: built ✓
+- **A README that sells it:** fun and easy to remember first, details later, in the voice of J. Peterman's catalog. The page never names him, because there's a real J. Peterman with a real catalog: the narrator is "a man with a catalog". It has every name from the show, commands and options alike. The facts about security are in plain words, without a voice. No real lines, and nothing that looks like a quote from the show. The details are in [docs/manual.md](docs/manual.md).
+- **Tests keep the docs right** (`tools/docs/`): every name from the show is in the README and the manual, every command in them works, the strengths and the number of lines are right, and every link leads somewhere.
+- **Each package has a README and a LICENSE,** since npm takes them from the package's folder. The build copies the license, and the command's README with links that work anywhere. `core` and `estimate` have a page of their own.
+- **[CONTRIBUTING.md](CONTRIBUTING.md).** The leak guard holds only the owner's commits to a no-reply address now.
+- **No source maps:** they'd point to `src/`, which doesn't ship. `check:package` refuses them, and a package without a README or a license.
+- **No real lines in the docs or the tools.** They're still in the history, which isn't worth rewriting for a few short quotes.
+- **A release workflow** (`release.yml`), described under "Releasing". It refuses to run while the packages are private.
 
 **3. Owner's settings**
 - GitHub's two email settings (above), and two-factor login on npm.
 
 **4. Launch, in this order**
-1. Remove `"private": true` and publish `1.0.0-rc.1` by hand, `core` first, then `estimate`, then the CLI. That claims the names, and npm's trusted publishing needs packages that exist. Never before step 1 has landed: before it, a tarball packed on a computer with the pools has the lines in it, and npm only allows a free withdrawal for 72 hours.
+1. Remove `"private": true`, and "Not on npm yet" from the README and the manual: a test wants both or neither. Publish `1.0.0-rc.1` by hand, `core` first, then `estimate`, then the CLI. That claims the names, and npm's trusted publishing needs packages that exist. npm only allows a free withdrawal for 72 hours.
 2. Make the repo public. Its history, PRs and CI logs become public with it. (Checked on December 23, 2026: no transcripts, pools or personal emails in any version.)
 3. Turn on branch rules for `main`, secret scanning with push protection, Dependabot alerts, private vulnerability reporting (`SECURITY.md` points to it), pinned actions only, and approval for workflow runs from outside contributors.
-4. Set up trusted publishing for each package, allowed to stage only, and disallow tokens. It has to be used within 2 days.
-5. Release `1.0.0` from CI, with provenance. The owner approves it with a second factor. Then try the install command on a clean computer.
+4. Create the environment `npm` on GitHub: the owner has to approve, and only tags like `v*` can use it. **Do this before the first tag.** GitHub makes an environment that's missing by itself, without any protection.
+5. Set up trusted publishing for each package, and disallow tokens. It has to be used within 2 days. It's allowed to stage only:
+   ```bash
+   npm trust github <package> --repo foxbitsoftware/passtivus --file release.yml --env npm --allow-stage-publish
+   ```
+6. Release `1.0.0`, as below. Then try the install command on a clean computer.
+
+### Releasing
+
+1. Set the new version in all three packages, in what they want of each other, and in the manual (tests find what's missing). Merge that into `main`.
+2. Tag that commit `v<version>`, and push the tag. The workflow checks that the versions match the tag and that the commit is on `main`, runs every check, and packs the packages.
+3. Approve the job on GitHub. It stages the packages on npm, where nobody can install them yet. It's the only job that npm trusts, so it runs no code from the repository or its dependencies.
+4. Look at them on npm, and approve them there with a second factor: `core` first, then `estimate`, then the CLI. npm adds the provenance, which says which commit and workflow they came from.
+
+A version such as `1.1.0-rc.1` gets the tag `next`, so nobody gets it without asking. If staging stops halfway, reject what's staged before running it again: npm takes each version only once.
 
 ---
 
@@ -718,7 +734,7 @@ The first release is words mode, so it doesn't wait on phrases.
 | **5 · Depth & fun** | Character mode, `rehearse`, remaining eggs, interactive mode (space rerolls, `c` copies, `q` quits), clipboard auto-clear, `pools`, `import`/`export` | CLI 1.0: built ✓; code review's fixes applied ✓; merged (PR #7) ✓. |
 | **5.5 · CLI styling** | Room between the parts of the output, color with a meaning, and terminal graphics: a strength meter, bars, a wordmark, key hints, a live countdown (§9) | Every command is easy to scan on light and dark terminals; piped passphrases, settings and errors don't change by a byte; no new dependencies. Built ✓; code review's fixes applied ✓; merged (PR #8) ✓. |
 | **5.6 · Show names and breach check** | The show's names come first in the help, messages and saved settings, and the plain ones still work (§9); `--out-there` looks passwords up in known breaches (§5) | Everything that worked before still does ✓; nothing goes online without `--out-there` ✓; checked against the real API ✓. Built ✓; code review's fixes applied ✓; merged (PR #9) ✓. |
-| **6 · Go public** | The CLI, without the lines: `library-card`, files for strangers, a release workflow, npm publish (§11) | `library-card` built ✓, code review's fixes applied ✓ (step 1 of 4). `npm install --global passtivus && passtivus library-card` works on a clean computer; no published file has a line in it; `1.0.0` comes from CI with provenance |
+| **6 · Go public** | The CLI, without the lines: `library-card`, files for strangers, a release workflow, npm publish (§11) | `library-card` built ✓, code review's fixes applied ✓, merged (PR #10) ✓. Files for strangers and the release workflow built ✓ (step 2 of 4). `npm install --global passtivus && passtivus library-card` works on a clean computer; no published file has a line in it; `1.0.0` comes from CI with provenance |
 | **7 · Web app** | Static client-side web app on `core`, CSP, offline PWA. Where it gets the lines is decided then. | A public site with the same guarantees |
 
 ### Backlog
