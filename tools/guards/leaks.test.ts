@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  checkEmail,
   checkFile,
   checkIdentity,
   DIALOGUE_LINE_LIMIT,
   decodeText,
   FIXTURE_DIR,
+  isOwnersRemote,
   MAX_FILE_BYTES,
   MAX_FIXTURE_BYTES,
   mask,
@@ -180,6 +182,35 @@ describe("checkIdentity", () => {
     expect(mask("someone@example.com")).toBe("s***@example.com");
     expect(reasonFor("foxbitsoftware", "someone@example.com")).not.toContain("someone");
     expect(mask("")).toBe("(no address)");
+  });
+});
+
+describe("checkEmail", () => {
+  it("wants a no-reply address, whatever the name is", () => {
+    expect(checkEmail("131898574+someone@users.noreply.github.com")).toBeUndefined();
+    expect(checkEmail("someone@example.com")).toMatch(/not a GitHub no-reply address/);
+  });
+});
+
+describe("isOwnersRemote", () => {
+  it.each([
+    "https://github.com/foxbitsoftware/passtivus.git",
+    "https://github.com/FoxbitSoftware/passtivus/",
+    "git@github.com:foxbitsoftware/passtivus.git\n",
+    "git@github-work:foxbitsoftware/passtivus.git",
+    "ssh://git@github.com/foxbitsoftware/passtivus",
+  ])("knows %j", (url) => {
+    expect(isOwnersRemote(url)).toBe(true);
+  });
+
+  it.each([
+    "https://github.com/someone/passtivus.git",
+    "git@github.com:not-foxbitsoftware/passtivus.git",
+    "https://github.com/foxbitsoftware/passtivus-notes.git",
+    "../passtivus",
+    "",
+  ])("leaves %j alone", (url) => {
+    expect(isOwnersRemote(url)).toBe(false);
   });
 });
 

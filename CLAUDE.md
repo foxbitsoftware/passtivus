@@ -142,7 +142,7 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
   - line pools, by path (`lines/<n>.json` anywhere) or by shape (`[text, episode, character, count]` JSON)
   - files over 256 KiB
   - script-like text (UTF-8 or UTF-16): `NAME: words` lines, transcript CSV rows, or a Character/Dialogue header
-  - an author or committer email of the owner's that isn't a GitHub no-reply address. It knows the owner by name; contributors decide for themselves
+  - an author or committer email of the owner's that isn't a GitHub no-reply address. Commits that only the owner can have pushed need one under any name: in a clone whose `origin` is this repository (the hook), and in a PR from a branch here (`--ours`, in CI). In the rest of the history it knows the owner by name, because contributors decide for themselves
 
   When adding a rule, change `leaks.ts` and its test together.
 - **Commits** use the repo-level `user.email`, a `@users.noreply.github.com` address. Keep personal emails out of commits and files.

@@ -663,7 +663,7 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
     - generated line pools, by path (`lines/<n>.json` anywhere) or by their JSON shape
     - files over 256 KiB (the lockfile is exempt; fixtures are capped at 32 KiB)
     - script-like text in UTF-8 or UTF-16: 25 or more `NAME: words` lines or transcript CSV rows, or a table with Character and Dialogue columns
-    - an author or committer email of the owner's that isn't a GitHub no-reply address (masked in the output). The owner is known by name, because anything else that tells them apart would give the address away. Contributors decide for themselves.
+    - an author or committer email of the owner's that isn't a GitHub no-reply address (masked in the output). Only the owner can push to this repository, so the hook wants one under any name in a clone that pushes here, and CI in a PR from a branch here. In the rest of the history the owner is known by name, because anything else that tells them apart would give the address away. Contributors push to a fork, and decide for themselves.
   - The corpus spike refuses to write line pools inside the repository.
   - gitleaks scans for secrets in CI (whole history) and in the pre-commit hook when gitleaks is installed locally.
   - Each package's `files` allowlist ships only `dist/`, and every package is marked `"private": true` so nothing can be published by accident.

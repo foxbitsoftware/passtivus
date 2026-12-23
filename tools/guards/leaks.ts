@@ -126,6 +126,7 @@ function utf16WithoutBom(head: Uint8Array): "utf-16le" | "utf-16be" | undefined 
 
 /** Whose commits must not show a personal address. Others decide that for themselves. */
 const OWNER = "foxbitsoftware";
+const REPOSITORY = `${OWNER}/passtivus`;
 
 /** Who a commit is by, as git has it. */
 export interface Identity {
@@ -134,12 +135,19 @@ export interface Identity {
 }
 
 /**
- * Accepts only GitHub no-reply addresses for the owner, so a personal one never reaches the
- * history. Goes by the name, however it's written ("Foxbit Software"), because anything else that
- * tells the owner apart would give the address away. Returns a reason, or undefined if it's fine.
+ * For commits that can be anyone's: accepts only GitHub no-reply addresses for the owner. Goes by
+ * the name, however it's written ("Foxbit Software"), because anything else that tells the owner
+ * apart would give the address away. Returns a reason, or undefined if it's fine.
  */
 export function checkIdentity({ name, email }: Identity): string | undefined {
-  if (name.toLowerCase().replace(/[^a-z0-9]/g, "") !== OWNER) return undefined;
+  return name.toLowerCase().replace(/[^a-z0-9]/g, "") === OWNER ? checkEmail(email) : undefined;
+}
+
+/**
+ * For commits that can only be the owner's, whatever name is on them, as on a new computer:
+ * accepts only GitHub no-reply addresses. Returns a reason, or undefined if it's fine.
+ */
+export function checkEmail(email: string): string | undefined {
   const address = email.trim().toLowerCase();
   if (address.endsWith("@users.noreply.github.com") || address === "noreply@github.com") {
     return undefined;
@@ -151,6 +159,16 @@ export function checkIdentity({ name, email }: Identity): string | undefined {
 export function readIdent(ident: string): Identity {
   const match = /^(.*)<([^<>]*)>/s.exec(ident);
   return { name: match?.[1]?.trim() ?? "", email: match?.[2] ?? "" };
+}
+
+/** Whether a clone that pushes to this URL pushes to this repository, which only the owner can. */
+export function isOwnersRemote(url: string): boolean {
+  const path = url
+    .trim()
+    .toLowerCase()
+    .replace(/\/$/, "")
+    .replace(/\.git$/, "");
+  return path.endsWith(`/${REPOSITORY}`) || path.endsWith(`:${REPOSITORY}`);
 }
 
 /** Shows enough of an address to recognize it, without printing it whole in logs. */
