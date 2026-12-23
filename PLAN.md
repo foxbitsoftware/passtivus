@@ -162,7 +162,7 @@ Phrase-mode output says this in one line, so nobody has to read the docs to find
    - All lowercase *and* no separator is refused unless `--force` is given. The strength then allows for the ambiguity: it assumes that every result can be read in as many ways as the worst one.
    - Separators and symbol sets can't contain letters, so the words always stand out. Different picks therefore always give different strings, which is what makes the count exact.
 5. **Secrets never go on the command line.** `airing` reads from a hidden prompt or a pipe, and `understudy` from a hidden prompt, never from arguments, which end up in shell history and in `ps`. The helper that clears the clipboard gets the passphrase through stdin too.
-6. **No telemetry, no logs, and no network** unless someone types `--out-there`, which looks a password up in known breaches. See "Going online" below. It can't be saved as a setting, so every time is asked for.
+6. **No telemetry, no logs, and no network** unless someone types `--out-there`, which looks a password up in known breaches, or `library-card`, which gets the lines from the show. See "Going online" below. Neither can be saved as a setting, so every time is asked for.
 7. **A bare line is a quote, not a password.** Phrase output always includes at least one random digit or symbol; a bare line needs `--force`.
 8. **Only generated changes count.** Digits, symbols and capitals add strength only when Passtivus picks them at random. Adding "1!" yourself adds about nothing, because cracking rules try that first.
 
@@ -216,9 +216,15 @@ Tiers are based on the targeted number. The number is always shown next to the t
 
 `--bits <n>` works in both modes. Phrase mode reaches the target by moving extras to random spots, then adding up to 2 digits and a symbol, then adding a line (8 at most). It only changes what the other options leave open.
 
-### Going online: `--out-there`
+### Going online: `--out-there` and `library-card`
 
-`passtivus airing --out-there` looks up a password in [Pwned Passwords](https://haveibeenpwned.com/Passwords), Have I Been Pwned's list of leaked ones. `regift` and `big-salad` take it too, and flag a result that has leaked.
+**`library-card`** downloads the two transcript files from GitHub, once (§11). It sends nothing about any password, and the request doesn't mention Passtivus. GitHub still sees that someone at that address got the transcripts. `library-card <folder>` does without.
+
+Whoever could swap the lines could make phrases easy to guess. So the hashes of both files, and of every file made from them, ship with Passtivus:
+- Nothing is saved unless everything matches.
+- Each file is checked again whenever it's read. One that was changed counts as damaged, and isn't used.
+
+**`--out-there`** is about passwords, so there's more to say. `passtivus airing --out-there` looks up a password in [Pwned Passwords](https://haveibeenpwned.com/Passwords), Have I Been Pwned's list of leaked ones. `regift` and `big-salad` take it too, and flag a result that has leaked.
 
 **What's sent.** The first 5 characters of the password's SHA-1 hash, to `api.pwnedpasswords.com`, over HTTPS. The answer has every leaked hash that starts with those (about 2,000), and the match happens here. The password and the rest of its hash are never sent. Filler in the answer (`Add-Padding`) keeps its size from telling an eavesdropper which part of the list it is; it has a count of 0. (The API's page says padded answers have 800 to 1,000 lines. They really have about 2,100.)
 
@@ -279,25 +285,25 @@ It can come out below, because `check` can't tell that spots, capitals and digit
 passtivus/
 ├── packages/
 │   ├── core/                  # isomorphic, zero-dependency library
-│   │   ├── src/
-│   │   │   ├── random.ts      # unbiased CSPRNG index selection
-│   │   │   ├── extras.ts      # digits, symbols, capitals; joins everything into one string
-│   │   │   ├── words/         # words mode, the word pool type, the canon list and the script wordlist
-│   │   │   ├── phrase/        # phrase mode, the line pool type and reading line files
-│   │   │   ├── entropy.ts     # targeted math, floors, explanations
-│   │   │   └── eggs/          # easter-egg registry (pure functions)
-│   │   └── data/
-│   │       └── lines/         # gitignored: generated line pools, famous lines and credits
+│   │   └── src/
+│   │       ├── random.ts      # unbiased CSPRNG index selection
+│   │       ├── extras.ts      # digits, symbols, capitals; joins everything into one string
+│   │       ├── words/         # words mode, the word pool type, the canon list and the script wordlist
+│   │       ├── phrase/        # phrase mode, the line pool type and reading line files
+│   │       ├── entropy.ts     # targeted math, floors, explanations
+│   │       └── eggs/          # easter-egg registry (pure functions)
 │   ├── estimate/              # check: zxcvbn-ts plus line, word and sentence detection, lazy-loaded
 │   ├── cli/                   # args, output, clipboard, check, rehearse, interactive mode, settings
+│   │   └── src/library/       # library-card: transcripts → lines
+│   │       ├── config/        # hand-made lists: famous lines (as pointers), blocklists, name fixes
+│   │       └── pools.lock.json  # the size and hash of every pool
 │   └── web/                   # Phase 7: static site built on core
 ├── tools/
 │   ├── checks/                # browser bundle check, tarball install check
 │   ├── guards/, hooks/        # leak guard and git hooks
-│   └── corpus-builder/        # fetch + build: corpus → pools
-│       ├── config/            # committed: every hand-made list (famous lines, blocklists, …)
-│       └── pools.lock.json    # committed: the size and hash of every pool
-├── corpus/                    # gitignored: raw transcripts
+│   └── corpus-builder/        # the word lists that core ships, and the lock file
+│       └── config/            # hand-made lists that only the word lists need
+├── corpus/                    # gitignored: raw transcripts, and lines to look at
 └── PLAN.md
 ```
 
@@ -312,22 +318,23 @@ passtivus/
   - Exit codes are meaningful: `0` OK, `1` error (bad options, no clipboard to copy to, or a lookup that failed), `2` refused.
 
 **Why line pools stay out of git:**
-- Generated line pools are bundled into the package at build time (`npm run build` copies them into core's `dist/lines/`, after checking them against `pools.lock.json`) but never committed. A later decision about shipping lines publicly then needs no history rewrite (§11).
-- A fresh clone gets them with `npm run corpus:fetch && npm run corpus:build`.
-- CI has no transcripts, so it tests the builder on a small made-up corpus and checks the committed files against `pools.lock.json`. A copy built without the pools still works, but phrase mode explains what's missing, and `check` can't look for lines.
+- They're about 37% of the show's dialogue, and there's no license for that (§11). The same goes for the packages. So `library-card` builds the lines on each user's computer.
+- The code and lists that do it ship with the CLI, in `library/`. It imports nothing from outside that folder, so the corpus tools run it without a build, and the web app could use it too.
+- CI has no transcripts, so it tests the builder on a small made-up corpus and checks the committed files against `pools.lock.json`.
 
 ### How lines are stored and loaded
 
 **Processed once, not on every run**
-- `npm run corpus:build` reads the transcripts and writes the pools.
-- It reruns only when the source or the cleaning rules change.
-- The raw CSVs are never read at runtime.
+- `passtivus library-card` reads the transcripts and writes the pools. The transcripts themselves aren't kept.
+- The pools go to `~/.local/share/passtivus/lines-<edition>/` (or `$XDG_DATA_HOME`, or `%LOCALAPPDATA%` on Windows). That's outside the package, so they survive updates and work with `npx`.
+- The edition is a hash of the lock file's part about lines. If a new version comes with other transcripts or cleaning rules, it finds no folder of its own, says that it needs newer lines, and `library-card` replaces the old ones.
+- They're written to a draft folder that gets its real name at the end, so there are never only some of them.
 
 **Format**
 - Plain JSON, one file per line length (`lines/5.json`, `lines/6.json`, …), plus `famous.json`.
 - Small lookup tables for episodes and characters (`credits.json`).
 - Each entry holds the normalized line, an episode index, a character index and a "said N times" count.
-- Measured: 32,742 lines, 1.46 MB raw (0.51 MB gzip) in total, built in a few seconds.
+- Measured: 32,742 lines, 1.46 MB raw (0.51 MB gzip) in total. Building them takes 0.7 seconds; with the download it was 1.3.
 
 **Runtime**
 - The CLI loads only the files the settings need.
@@ -377,7 +384,7 @@ The builder fixes each one. All 173 episode IDs have dialogue.
 | **Script wordlist** (4,096 words) | Corpus, reviewed by hand | Yes (single words only) |
 | **Character words** (11 lists, 210 to 1,921 words) | The script words that a character uses more than others do | Yes (single words only) |
 | **Famous lines** (256, each with speaker and episode) | Hand-picked from the corpus | Pointers only, not the text |
-| **Line pools**, by length, each line with its credit | Corpus | No: generated locally, bundled at build time |
+| **Line pools**, by length, each line with its credit | Corpus | No: everyone builds them, with `library-card` |
 
 ### Canon words (no transcripts needed)
 
@@ -390,7 +397,9 @@ It has more of the show in it than the script wordlist, but fewer words, so `--c
 
 ### Corpus builder pipeline
 
-1. **Fetch** (`npm run corpus:fetch`): download the two CSVs into `corpus/` from one pinned commit, and refuse them unless their size and hash match.
+Steps 1 to 7 make the lines: that's `library-card`, and the first part of `npm run corpus:build`. Steps 8 and 9 make the word lists that core ships, so only `corpus:build` has them.
+
+1. **Fetch** (`library-card`, or `npm run corpus:fetch` into `corpus/`): download the two CSVs from one pinned commit, and refuse them unless their hashes match.
 2. **Clean:**
    - split S01E01 into the pilot and "The Stakeout"
    - drop setting rows (`[Setting, …]`)
@@ -417,7 +426,7 @@ It has more of the show in it than the script wordlist, but fewer words, so `--c
 
 **Famous lines are pointers.** `config/famous.txt` lists each one as a row, a word range, a check hash, an episode and a label in our own words. The build looks up the text and stops if any check fails, or if the line has a kept-out or misspelled word. `npm run corpus:find -- <some words>` prints the pointer for a line.
 
-**Reproducibility.** The builder is deterministic: the same corpus and config always produce the same pools and hashes. All manual curation (blocklists, homophones, typos, famous lines, name fixes) lives in committed text files in `tools/corpus-builder/config/`.
+**Reproducibility.** The builder is deterministic: the same corpus and config always produce the same pools and hashes. All manual curation (blocklists, homophones, typos, famous lines, name fixes) lives in committed text files: in `packages/cli/src/library/config/`, or in `tools/corpus-builder/config/` for the two that only the word lists need.
 
 **Spike: done.** See [docs/corpus-spike.md](docs/corpus-spike.md). Its measurements replaced the first estimates in §5. The builder's own numbers have since replaced the spike's.
 
@@ -475,6 +484,8 @@ Works in both modes: Kramer's favorite words in words mode, lines Kramer actuall
 passtivus                          # phrase mode
 passtivus regift [options]         # the same, with another credit line (or: phrase)
 passtivus big-salad [options]      # random words (or: words, gen)
+passtivus library-card             # get the lines from the show, once (or: fetch-lines)
+passtivus library-card <folder>    # the same, from transcripts that are already here
 passtivus airing                   # hidden prompt, or: pbpaste | passtivus airing (or: check)
 passtivus understudy               # practice typing a passphrase from memory (or: rehearse)
 passtivus bookman                  # pool sizes, bits per pick, characters, versions (or: pools)
@@ -526,6 +537,11 @@ An option that belongs to another command is an error, not ignored: `passtivus -
 - While it's masked, Enter doesn't print it: whoever is watching would see it.
 - With `--out-there`, `o` looks this one up. It doesn't look up every one that comes by, because each lookup gives a little away (§5). Ctrl+C there only ends the lookup.
 
+**`library-card`** gets the lines from the show, which phrases need:
+- It takes a second or two, once, and says how far along it is. Running it again does nothing, unless something is missing or damaged.
+- **Without the lines, whatever needs them says what to run,** and ends with exit code 1, also in a pipe: `passtivus library-card`, or `passtivus big-salad`, which works without. It never switches to words by itself. `bookman` and `airing` still work, and say the same.
+- If the download fails, it says where to get the two files by hand.
+
 **`understudy`** helps you memorize a passphrase:
 - It asks you to type the phrase from memory five times, with hidden input, and with waits of 5, 15, 30 and 60 s in between (Enter skips one).
 - It tells you whether you got it right. After three misses in a row it stops, so you can look it up.
@@ -557,6 +573,7 @@ An option that belongs to another command is an error, not ignored: `passtivus -
 |---|---|
 | `passtivus regift` | `phrase`, or nothing at all |
 | `passtivus big-salad` | `words`, `gen` |
+| `passtivus library-card` | `fetch-lines` |
 | `passtivus airing` | `check` |
 | `passtivus understudy` | `rehearse` |
 | `passtivus bookman` | `pools` |
@@ -607,6 +624,7 @@ A ✓ marks the eggs that are built: all but one.
 | **The Big Salad** | `passtivus big-salad` (or `words`) | A word salad: random words, tossed together | ✓ |
 | **The Understudy** | `passtivus understudy` (or `rehearse`) | Practice, until you know your lines | ✓ |
 | **Bookman** | `passtivus bookman` (or `pools`) | The library cop knows what's on the shelves | ✓ |
+| **Library card** | `passtivus library-card` (or `fetch-lines`) got the lines | *"Take your time with these. Bookman only gets involved after 20 years."* | ✓ |
 | **Vandelay Industries** | `passtivus vandelay` (or `import` and `export`) | Custom wordlists and config. *"Importer/exporter."* | ✓ |
 | **Festivus miracle** | the line's credit falls on Festivus ("The Strike") by chance | *"It's a Festivus miracle!"* | ✓ |
 | **That's gold!** | requesting ≥ 100 bits | Kenny Bania cameo. The trigger is the request, because strength belongs to the settings, not the string. | ✓ |
@@ -660,13 +678,10 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
 
 **Decided: the lines aren't shipped; they're fetched on request.** The pools hold 32,742 lines, about 37% of all the dialogue, and the transcripts have no license. A US appeals court found in 1998 that a trivia book with 643 questions about the show infringed its copyright ([Castle Rock v. Carol Publishing](https://caselaw.findlaw.com/us-2nd-circuit/1364588.html)). *Not legal advice.*
 
-**1. `passtivus library-card`** (or: `fetch-lines`), in a PR of its own
-- Downloads the two transcript files from the pinned commit, refuses them unless size and hash match, builds the line pools and checks those against the lock. It takes a few seconds, once. `library-card <folder>` uses files that are already there.
-- The pools go into the user's data folder, outside the package, so they survive updates and work with `npx`. A new version that needs other pools says so.
+**1. `passtivus library-card`** (or: `fetch-lines`), in a PR of its own: built ✓. §9 has what it does, §6 where it keeps the lines, and §5 what going online means for it.
 - **It's part of installing.** The README and npm page give one command: `npm install --global passtivus && passtivus library-card`. It isn't an npm install script: npm 12 blocks those unless the user allows them, and a password tool shouldn't go online unasked.
-- **Without the lines, anything that needs them says what to run.** That's `passtivus`, `regift`, `--famous`, and `--character` or `-i` for phrases. The error (exit code 1, also in a pipe) names `passtivus library-card` first, then `passtivus big-salad`, which works without. It never switches to words by itself. `airing` still works, and says that it can't recognize lines yet.
-- It's the second thing that goes online, after `--out-there` (§5), and only when it's typed. It sends nothing about any password, but GitHub sees that someone downloaded the files.
-- `npm run build` stops copying the pools into core's `dist/`. `check:package` fails if a tarball has a line file in it, and tests a fresh install before and after `library-card`, with made-up transcripts.
+- `npm run build` doesn't copy the pools into core's `dist/` anymore. `check:package` runs the leak guard's rules over every file in the tarballs, and tests a fresh install before and after it has lines: the real ones if the transcripts are here, and made-up ones in CI.
+- Tarballs packed before this still have the lines in them.
 
 **2. Ready for strangers**, in a second PR
 - **A README that sells it:** fun and easy to remember first, details later, in the voice of J. Peterman's catalog. The draft is [docs/readme-preview.md](docs/readme-preview.md). The page never names him, because there's a real J. Peterman with a real catalog: the narrator is "a man with a catalog". It has every name from the show, commands and options alike, and a test keeps it that way. The facts about security are in plain words, without a voice. No real lines, and nothing that looks like a quote from the show. The reference part moves to `docs/manual.md`.
@@ -680,7 +695,7 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
 - GitHub's two email settings (above), and two-factor login on npm.
 
 **4. Launch, in this order**
-1. Remove `"private": true` and publish `1.0.0-rc.1` by hand, `core` first, then `estimate`, then the CLI. That claims the names, and npm's trusted publishing needs packages that exist. Never before step 1 has landed: until then, a tarball packed on a computer with the pools has the lines in it, and npm only allows a free withdrawal for 72 hours.
+1. Remove `"private": true` and publish `1.0.0-rc.1` by hand, `core` first, then `estimate`, then the CLI. That claims the names, and npm's trusted publishing needs packages that exist. Never before step 1 has landed: before it, a tarball packed on a computer with the pools has the lines in it, and npm only allows a free withdrawal for 72 hours.
 2. Make the repo public. Its history, PRs and CI logs become public with it. (Checked on December 23, 2026: no transcripts, pools or personal emails in any version.)
 3. Turn on branch rules for `main`, secret scanning with push protection, Dependabot alerts, private vulnerability reporting (`SECURITY.md` points to it), pinned actions only, and approval for workflow runs from outside contributors.
 4. Set up trusted publishing for each package, allowed to stage only, and disallow tokens. It has to be used within 2 days.
@@ -702,7 +717,7 @@ The first release is words mode, so it doesn't wait on phrases.
 | **5 · Depth & fun** | Character mode, `rehearse`, remaining eggs, interactive mode (space rerolls, `c` copies, `q` quits), clipboard auto-clear, `pools`, `import`/`export` | CLI 1.0: built ✓; code review's fixes applied ✓; merged (PR #7) ✓. |
 | **5.5 · CLI styling** | Room between the parts of the output, color with a meaning, and terminal graphics: a strength meter, bars, a wordmark, key hints, a live countdown (§9) | Every command is easy to scan on light and dark terminals; piped passphrases, settings and errors don't change by a byte; no new dependencies. Built ✓; code review's fixes applied ✓; merged (PR #8) ✓. |
 | **5.6 · Show names and breach check** | The show's names come first in the help, messages and saved settings, and the plain ones still work (§9); `--out-there` looks passwords up in known breaches (§5) | Everything that worked before still does ✓; nothing goes online without `--out-there` ✓; checked against the real API ✓. Built ✓; code review's fixes applied ✓; merged (PR #9) ✓. |
-| **6 · Go public** | The CLI, without the lines: `library-card`, files for strangers, a release workflow, npm publish (§11) | `npm install --global passtivus && passtivus library-card` works on a clean computer; no published file has a line in it; `1.0.0` comes from CI with provenance |
+| **6 · Go public** | The CLI, without the lines: `library-card`, files for strangers, a release workflow, npm publish (§11) | `library-card` built ✓ (step 1 of 4). `npm install --global passtivus && passtivus library-card` works on a clean computer; no published file has a line in it; `1.0.0` comes from CI with provenance |
 | **7 · Web app** | Static client-side web app on `core`, CSP, offline PWA. Where it gets the lines is decided then. | A public site with the same guarantees |
 
 ### Backlog
@@ -731,7 +746,8 @@ The first release is words mode, so it doesn't wait on phrases.
 - **Corpus builder:** runs on a made-up fixture corpus checked into the repo. The real build is checked against `pools.lock.json`, locally only.
 - **CLI golden tests:** TTY vs. piped output, `--json` schema, exit codes, `--no-tinsel`, every key of the interactive mode.
 - **Clipboard:** stand-in tools and a file, never the real clipboard.
-- **Breach check:** a stand-in list and a local server, never the real service. The test host throws if anything goes online unasked, and a test makes sure that only `breaches.ts` can.
+- **Breach check:** a stand-in list and a local server, never the real service. The test host throws if anything goes online unasked, and a test makes sure that only `breaches.ts` and `library/download.ts` can.
+- **Lines from the show:** made-up transcripts and a local server. The real files are tried by hand, and by `check:package` where they are.
 - **Pool integrity:** uniqueness, character set, sizes, blocklist, hash.
 
 ---

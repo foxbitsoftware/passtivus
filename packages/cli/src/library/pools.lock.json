@@ -57,11 +57,11 @@
   "words": {
     "packages/core/src/words/script.ts": {
       "size": 4096,
-      "sha256": "8085058028f05187a9eed0ddba2837a14f4c52cf16052aa790a6667c64f62500"
+      "sha256": "b364dcac824ce03fa4923fb5629cdb61538a1ccba5cd07afa46b199913aed683"
     },
     "packages/core/src/words/characters.ts": {
       "size": 11,
-      "sha256": "52b7099c3a32765bcd0e45e65e022f818f12eac79aa1b956b46d1349ebf53c11"
+      "sha256": "2358974bc59934d01faa7ae9c283d8488b0246a0477646e4a6173af94527197c"
     }
   }
 }

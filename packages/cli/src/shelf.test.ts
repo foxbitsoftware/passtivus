@@ -86,15 +86,18 @@ describe("the shelf", () => {
     expect(readdirSync(folder)).toEqual([`lines-${newer.id}`]);
   });
 
-  it("notices damage, and repairs it", () => {
-    const shelf = makeShelf(folder, edition);
-    shelf.save(files);
-    writeFileSync(join(shelf.path, "5.json"), '["a li');
-    expect(() => shelf.read("5")).toThrow("the lines from the show are damaged");
-    expect(shelf.isComplete()).toBe(false);
-    shelf.save(files);
-    expect(shelf.isComplete()).toBe(true);
-  });
+  it.each(["", '["a li', "{}", '["a line that someone added"]\n'])(
+    "notices when a file was changed to %j, and repairs it",
+    (text) => {
+      const shelf = makeShelf(folder, edition);
+      shelf.save(files);
+      writeFileSync(join(shelf.path, "5.json"), text);
+      expect(() => shelf.read("5")).toThrow("the lines from the show are damaged");
+      expect(shelf.isComplete()).toBe(false);
+      shelf.save(files);
+      expect(shelf.isComplete()).toBe(true);
+    },
+  );
 
   it("throws away drafts that never got finished, and nothing else", () => {
     mkdirSync(join(folder, `lines-${edition.id}.Ab12cD`), { recursive: true });

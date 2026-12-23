@@ -56,11 +56,9 @@ Turn up without your library card, and it will tell you so. Discreetly.
 ```
 $ passtivus
 
-passtivus: the lines from the show aren't here yet. Get them once, with:
-
-  passtivus library-card
-
-Or take random words, which don't need them: passtivus big-salad
+passtivus: the lines from the show aren't here yet.
+To get them: passtivus library-card
+Random words don't need them: passtivus big-salad
 ```
 
 ## Three weights

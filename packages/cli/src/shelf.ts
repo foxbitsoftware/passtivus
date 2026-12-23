@@ -18,8 +18,8 @@ export interface Shelf {
   /** The folder with the lines, whether it's there yet or not. */
   readonly path: string;
   /**
-   * Reads a file: "2" to "12", "famous" or "credits". Throws a `NoLinesError` if someone has to
-   * get the lines first.
+   * Reads a file: "2" to "12", "famous" or "credits". Throws a `NoLinesError` if it isn't exactly
+   * what this version works with, so nobody gets a passphrase from lines that were changed.
    */
   read(name: string): unknown;
   /** Whether all of the files are there, and undamaged. */
@@ -70,6 +70,7 @@ export function makeShelf(folder: string | undefined, { id, lines }: Edition): S
   const own = path.join(folder, `lines-${id}`);
   const others = () => foldersIn(folder).filter((name) => path.join(folder, name) !== own);
   const textOf = (name: string) => readFileSync(path.join(own, `${name}.json`), "utf8");
+  const isIntact = (name: string, text: string) => sha256(text) === lines[name]?.sha256;
   return {
     path: own,
     read: (name) => {
@@ -83,17 +84,12 @@ export function makeShelf(folder: string | undefined, { id, lines }: Edition): S
         }
         throw new NoLinesError(others().length > 0 ? "outdated" : "missing");
       }
-      try {
-        return JSON.parse(text);
-      } catch {
-        throw new NoLinesError("damaged");
-      }
+      if (!isIntact(name, text)) throw new NoLinesError("damaged");
+      return JSON.parse(text);
     },
     isComplete: () => {
       try {
-        return Object.entries(lines).every(
-          ([name, entry]) => sha256(textOf(name)) === entry.sha256,
-        );
+        return Object.keys(lines).every((name) => isIntact(name, textOf(name)));
       } catch {
         return false;
       }
