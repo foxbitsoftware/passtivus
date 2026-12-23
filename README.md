@@ -49,7 +49,7 @@ nobody irons a wetsuit twice 49@
   Good for everyday logins.
   That's against someone who knows it's from the show. Others face more work.
 
-  For a password manager or disk encryption, use: passtivus words
+  For a password manager or disk encryption, use: passtivus big-salad
 ```
 
 (That line is made up, so that this page doesn't quote the show. The real ones are real.)
@@ -68,18 +68,18 @@ nobody irons a wetsuit twice 49@
 
 | Command | What you get |
 |---|---|
-| `passtivus words` | 6 random words, such as `location-surround-aluminum-nectarine-thumb-nightclub`: 72 bits |
-| `passtivus words --canon 3` | The first 3 words come from a hand-picked list with more of the show in it |
-| `passtivus words --bits 80` | As few words as reach 80 bits |
-| `passtivus words --words 6 --digits 2 --symbols 1` | 6 words, then 2 random digits and a symbol |
-| `passtivus words --close-talker` | `EveryWordCapitalized`, with nothing in between |
-| `passtivus words --no-double-dip` | No word comes up twice |
+| `passtivus big-salad` | 6 random words, such as `location-surround-aluminum-nectarine-thumb-nightclub`: 72 bits |
+| `passtivus big-salad --canon 3` | The first 3 words come from a hand-picked list with more of the show in it |
+| `passtivus big-salad --bits 80` | As few words as reach 80 bits |
+| `passtivus big-salad --words 6 --digits 2 --symbols 1` | 6 words, then 2 random digits and a symbol |
+| `passtivus big-salad --close-talker` | `EveryWordCapitalized`, with nothing in between |
+| `passtivus big-salad --no-double-dip` | No word comes up twice |
 
 ### Both
 
 | Option | What it does |
 |---|---|
-| `--character Kramer` | Only lines that Kramer says, or Kramer's favorite words. `passtivus pools` lists who there is |
+| `--character Kramer` | Only lines that Kramer says, or Kramer's favorite words. `passtivus bookman` lists who there is |
 | `--interactive` | Shows one at a time: space for another, enter to keep it, `c` to copy, `m` to mask, `r` to rehearse, `q` to quit |
 | `--copy` | Copies to the clipboard instead of printing, and clears it after 30 seconds |
 | `--copy --yada` | The same, with a masked version on the screen, in case someone is watching |
@@ -88,15 +88,27 @@ nobody irons a wetsuit twice 49@
 | `--out-there` | Looks it up in known breaches, [online](#has-it-leaked) |
 | `--count 5 --json` | Five of them, as JSON |
 
-Options and commands with a name from the show have a plain one too: `--mask` is the same as `--yada`, and `passtivus check` the same as `passtivus airing`. The help lists both.
+### The names
+
+Commands and options with a name from the show have a plain one too, and `passtivus --help` lists both. These are the commands:
+
+| Command | Plain name | What it does |
+|---|---|---|
+| `passtivus regift` | `phrase` | A line from the show, like `passtivus` by itself |
+| `passtivus big-salad` | `words` | Random words, tossed together |
+| `passtivus airing` | `check` | Airs its grievances with a password |
+| `passtivus understudy` | `rehearse` | Practice, until you know your lines |
+| `passtivus bookman` | `pools` | What's in the library |
+| `passtivus vandelay <file>` | `import` | Importer… |
+| `passtivus vandelay` | `export` | …exporter |
 
 ### Learning it by heart
 
-`passtivus rehearse` asks for a passphrase without showing it, then has you type it from memory five times over about two minutes. Nothing is stored.
+`passtivus understudy` asks for a passphrase without showing it, then has you type it from memory five times over about two minutes. Nothing is stored.
 
 ### Your own words and settings
 
-`passtivus import words.txt` saves a word list of your own: one word per line, with or without dice numbers. Then use `passtivus words --imported`.
+`passtivus vandelay words.txt` saves a word list of your own: one word per line, with or without dice numbers. Then use `passtivus big-salad --imported`.
 
 A JSON file saves options that you'd rather not type every time:
 
@@ -108,7 +120,7 @@ A JSON file saves options that you'd rather not type every time:
 }
 ```
 
-That replaces the options you saved before, but your word list stays. What you type still wins, and `--defaults` leaves the saved settings out. Importing `{}` clears everything. `passtivus export` prints them, to import on another computer.
+That replaces the options you saved before, but your word list stays. What you type still wins, and `--defaults` leaves the saved settings out. Importing `{}` clears everything. `passtivus vandelay`, without a file, prints them, to import on another computer.
 
 ### Checking a password
 
@@ -116,9 +128,9 @@ That replaces the options you saved before, but your word list stays. What you t
 
 ### Has it leaked?
 
-`passtivus airing --out-there` also looks the password up in [Have I Been Pwned](https://haveibeenpwned.com/Passwords)'s list of two billion leaked ones. With `passtivus` and `passtivus words` it looks up what they made, and with `--interactive` you press `o` for that.
+`passtivus airing --out-there` also looks the password up in [Have I Been Pwned](https://haveibeenpwned.com/Passwords)'s list of two billion leaked ones. With `passtivus` and `passtivus big-salad` it looks up what they made, and with `--interactive` you press `o` for that.
 
-Only the first 5 characters of the password's SHA-1 hash are sent, never the password. They still give something away: whoever sees them can rule out all but one in a million guesses, which is 20 bits. A default phrase has 22, so that leaves about 2 against anyone with access to the service's logs. So it makes the most sense for passwords you already have, and for strong ones such as those from `passtivus words`. What Passtivus makes is very unlikely to have leaked.
+Only the first 5 characters of the password's SHA-1 hash are sent, never the password. They still give something away: whoever sees them can rule out all but one in a million guesses, which is 20 bits. A default phrase has 22, so that leaves about 2 against anyone with access to the service's logs. So it makes the most sense for passwords you already have, and for strong ones such as those from `passtivus big-salad`. What Passtivus makes is very unlikely to have leaked.
 
 Nothing else in Passtivus goes online.
 
