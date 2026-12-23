@@ -1,7 +1,6 @@
 {
   "name": "@passtivus/estimate",
-  "version": "1.0.0",
-  "private": true,
+  "version": "1.0.0-rc.1",
   "description": "Estimates how strong an existing password is, for passtivus check. Knows a line from the show when it sees one.",
   "keywords": [
     "password",
@@ -33,7 +32,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@passtivus/core": "1.0.0",
+    "@passtivus/core": "1.0.0-rc.1",
     "@zxcvbn-ts/core": "4.3.0",
     "@zxcvbn-ts/language-common": "4.2.0",
     "@zxcvbn-ts/language-en": "4.1.2"

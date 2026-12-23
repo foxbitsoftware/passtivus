@@ -666,7 +666,7 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
     - an author or committer email of the owner's that isn't a GitHub no-reply address (masked in the output). Only the owner can push to this repository, so the hook wants one under any name in a clone that pushes here, and CI in a PR from a branch here. In the rest of the history the owner is known by name, because anything else that tells them apart would give the address away. Contributors push to a fork, and decide for themselves.
   - The corpus spike refuses to write line pools inside the repository.
   - gitleaks scans for secrets in CI (whole history) and in the pre-commit hook when gitleaks is installed locally.
-  - Each package's `files` allowlist ships only `dist/`, and every package is marked `"private": true` so nothing can be published by accident.
+  - Each package's `files` allowlist ships only `dist/`, and until the launch every package was marked `"private": true`, so that nothing could be published by accident.
   - The hooks need `npm run setup:hooks` once per clone, because install scripts are off. It won't replace an existing `core.hooksPath` without `--force`.
   - `npm run package` cleans before packing, so stale build output never ships.
 
@@ -675,7 +675,7 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
 - **Don't pass on tarballs from before `library-card`.** Core's has the lines in it. Git ignores `*.tgz`.
 - `npm run check:package` tests this install in CI.
 - GitHub Actions has a monthly minutes quota on private repos; that's plenty for a project this size.
-- **One npm name is still open: `passtivus`, the CLI itself.** `npm update --global` looks installed packages up by name, so whoever publishes `passtivus` first could replace the installed CLI. The organization doesn't cover a name without a scope; only publishing claims it. The README and the manual warn about this until then, and a test makes sure that they do for as long as the package is private.
+- **One npm name is still open: `passtivus`, the CLI itself.** `npm update --global` looks installed packages up by name, so whoever publishes `passtivus` first could replace the installed CLI. The organization doesn't cover a name without a scope; only publishing claims it. The README and the manual warned about this for as long as the package was private. The launch PR takes that out, so publish soon after merging it.
 
 ### Going public (Phase 6)
 
@@ -699,7 +699,19 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
 - GitHub's two email settings (above), and two-factor login on npm.
 
 **4. Launch, in this order**
-1. Remove `"private": true`, and "Not on npm yet" from the README and the manual: a test wants both or neither. Publish `1.0.0-rc.1` by hand, `core` first, then `estimate`, then the CLI. That claims the names, and npm's trusted publishing needs packages that exist. npm only allows a free withdrawal for 72 hours.
+1. Publish `1.0.0-rc.1` by hand. That claims the names, and npm's trusted publishing needs packages that exist. npm only allows a free withdrawal for 72 hours.
+   - Ready ✓: the launch PR removes `"private": true`, and "Not on npm yet" from the README and the manual. A test wants both or neither.
+   - From an up-to-date `main`, in this order, so that nobody can install the command before what it needs:
+     ```bash
+     npm login
+     npm ci
+     npm run package
+     npm publish ./passtivus-core-1.0.0-rc.1.tgz --access public --tag next
+     npm publish ./passtivus-estimate-1.0.0-rc.1.tgz --access public --tag next
+     npm publish ./passtivus-1.0.0-rc.1.tgz --access public --tag next
+     ```
+   - Never publish a tarball from before `library-card`: those have the lines in them.
+   - Until step 2, the README's picture and links don't work on npm, because they lead to this repository.
 2. Make the repo public. Its history, PRs and CI logs become public with it. (Checked on December 23, 2026: no transcripts, pools or personal emails in any version.)
 3. Turn on branch rules for `main`, secret scanning with push protection, Dependabot alerts, private vulnerability reporting (`SECURITY.md` points to it), pinned actions only, and approval for workflow runs from outside contributors.
 4. Create the environment `npm` on GitHub: the owner has to approve, and only tags like `v*` can use it. **Do this before the first tag.** GitHub makes an environment that's missing by itself, without any protection.
