@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 
 // Corpus spike: measures line pools in The Seinfeld Chronicles transcripts.
-// Exploration code that will seed the real corpus builder (Phase 3).
+// Exploration code from before the real corpus builder, kept for docs/corpus-spike.md. It also
+// looked for 18 famous lines, until quotes from the show were taken out of the repository.
 //
 // Usage:
 //   node tools/corpus-builder/spike.mjs <scripts.csv> <episode_info.csv> <outDir>
@@ -170,39 +171,6 @@ for (const r of rows) {
   }
 }
 
-// ---------- Famous-line sanity checks ----------
-const FAMOUS = [
-  "these pretzels are making me thirsty",
-  "no soup for you",
-  "serenity now",
-  "yada yada yada",
-  "not that theres anything wrong with that",
-  "hello newman",
-  "its not a lie if you believe it",
-  "giddy up",
-  "festivus for the rest of us",
-  "i find tinsel distracting",
-  "maybe the dingo ate your baby",
-  "the sea was angry that day my friends",
-  "the jerk store called",
-  "theyre real and theyre spectacular",
-  "master of my domain",
-  "thats gold jerry gold",
-  "who are these people",
-  "you gotta see the baby",
-];
-const allSentences = [...buckets.values()].flatMap((b) => [...b.keys()]);
-const famous = FAMOUS.map((f) => {
-  const exact = buckets.get(f.split(" ").length)?.get(f);
-  const containing = allSentences.filter((s) => ` ${s} `.includes(` ${f} `)).length;
-  return {
-    line: f,
-    exactSentence: Boolean(exact),
-    saidTimes: exact?.n ?? 0,
-    sentencesContaining: containing,
-  };
-});
-
 // ---------- Pool sizes ----------
 const lengths = [...buckets.keys()].sort((a, b) => a - b);
 const pool = lengths.map((len) => {
@@ -309,7 +277,6 @@ const report = {
   },
   sizes: { perLength: sizes, totalBytes, totalGzip },
   wordsMode: { candidatesFreq3Len3to9: candidates.length, inSystemDictionary: inDict },
-  famous,
   topRepeated5: topRepeated,
   samples,
 };

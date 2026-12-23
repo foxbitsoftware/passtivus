@@ -3,7 +3,21 @@
   "version": "1.0.0",
   "private": true,
   "description": "Passphrase generation and strength math for Passtivus. Runs in Node and in browsers.",
+  "keywords": [
+    "passphrase",
+    "password",
+    "generator",
+    "diceware",
+    "entropy"
+  ],
   "license": "MIT",
+  "homepage": "https://github.com/foxbitsoftware/passtivus#readme",
+  "bugs": "https://github.com/foxbitsoftware/passtivus/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/foxbitsoftware/passtivus.git",
+    "directory": "packages/core"
+  },
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -16,6 +30,9 @@
     "dist",
     "!dist/**/*.test.*"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=24"
   }

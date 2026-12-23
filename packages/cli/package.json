@@ -3,7 +3,24 @@
   "version": "1.0.0",
   "private": true,
   "description": "Passphrases for the rest of us! A passphrase generator about nothing.",
+  "keywords": [
+    "passphrase",
+    "password",
+    "generator",
+    "diceware",
+    "cli",
+    "security",
+    "seinfeld",
+    "festivus"
+  ],
   "license": "MIT",
+  "homepage": "https://github.com/foxbitsoftware/passtivus#readme",
+  "bugs": "https://github.com/foxbitsoftware/passtivus/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/foxbitsoftware/passtivus.git",
+    "directory": "packages/cli"
+  },
   "type": "module",
   "bin": {
     "passtivus": "./dist/bin.js"
@@ -12,6 +29,9 @@
     "dist",
     "!dist/**/*.test.*"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "dependencies": {
     "@passtivus/core": "1.0.0",
     "@passtivus/estimate": "1.0.0"

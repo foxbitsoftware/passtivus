@@ -45,6 +45,14 @@ jobs:
         run: npm run check:package
       - name: Leak guard
         run: npm run guard
+      # Only the owner can push a branch here, so its commits need a no-reply address under any
+      # name. Contributors push to a fork, and decide for themselves.
+      - name: Emails in our own branches
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node tools/guards/guard.ts --ours "origin/$BASE..$HEAD"
 
   secrets:
     name: Secret scan

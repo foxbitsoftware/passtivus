@@ -3,7 +3,20 @@
   "version": "1.0.0",
   "private": true,
   "description": "Estimates how strong an existing password is, for passtivus check. Knows a line from the show when it sees one.",
+  "keywords": [
+    "password",
+    "strength",
+    "estimator",
+    "zxcvbn"
+  ],
   "license": "MIT",
+  "homepage": "https://github.com/foxbitsoftware/passtivus#readme",
+  "bugs": "https://github.com/foxbitsoftware/passtivus/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/foxbitsoftware/passtivus.git",
+    "directory": "packages/estimate"
+  },
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -16,6 +29,9 @@
     "dist",
     "!dist/**/*.test.*"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "dependencies": {
     "@passtivus/core": "1.0.0",
     "@zxcvbn-ts/core": "4.3.0",

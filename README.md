@@ -1,186 +1,122 @@
-# Passtivus
+<p align="center">
+  <img src="docs/images/hero.svg" width="760" alt="A terminal showing the Passtivus wordmark, with a Festivus pole for the letter I, and a made-up passphrase: nobody irons a wetsuit twice 49@, worth 22 bits">
+</p>
 
-> **Passphrases for the rest of us!**
-> *A passphrase generator about nothing.*
+<p align="center">
+  <b>A passphrase generator about nothing.</b><br>
+  <a href="#send-for-it">Send for it</a> · <a href="#three-weights">Three weights</a> · <a href="#alterations">Alterations</a> · <a href="#also-in-the-catalog">Also in the catalog</a> · <a href="#no-tinsel">How safe is it?</a>
+</p>
 
-Passtivus makes memorable passphrases from a certain 1990s sitcom about nothing.
+<p align="center"><i>This page is narrated by a man with a catalog. He was asked for one paragraph.</i></p>
 
-- **Phrases:** a real line from the show, word for word, with random digits and symbols mixed in, plus a credit line saying who said it and in which episode.
-- **Words:** random words from the show's vocabulary, diceware-style, for when you need the most strength per word.
+## The password I left in Lisbon
 
-The jokes are decoration; the numbers are honest. Every random choice comes from a cryptographically secure source, and every result shows the strength it can guarantee against an attacker who knows exactly how Passtivus works.
+Tangier. A small hotel, its shutters closed against the noon heat. The clerk turns the ledger toward me and asks for my password.
 
-## Status
+I'd had one. A good one. `x7$Qm!2vLp`. It was written on a slip of yellow paper, and the yellow paper was in Lisbon.
 
-The command-line version is complete (1.0), but not on npm yet. A web version is planned. The plan, the security model and the roadmap are in [PLAN.md](PLAN.md).
+Across the lobby, a stranger was reciting something he'd heard on television thirty years before. Every word of it. The pauses, too. This was a man who could not have told you his own room number.
 
-## Try it
+I bought him a mint tea. I took notes.
 
-You need Node.js 24 or later. From a clone of this repository:
+**Passphrases for the rest of us.**
 
-```bash
-npm ci
-npm run package
-npm install --global ./passtivus-core-1.0.0.tgz ./passtivus-estimate-1.0.0.tgz ./passtivus-1.0.0.tgz
-passtivus library-card
-passtivus
-```
-
-`passtivus library-card` gets the lines from the show: it downloads fan-made transcripts (4.5 MB) and builds the lines from them on your computer. That takes a few seconds, once. [The lines aren't part of Passtivus](#transcripts-are-not-included), so without them phrases only say what to run. Everything else works.
-
-Install all three files in one command. With only the last one, npm would look for the others in its public registry, where they aren't published. To remove them: `npm uninstall --global passtivus @passtivus/core @passtivus/estimate`. The lines are in `~/.local/share/passtivus` (or `$XDG_DATA_HOME`, or `%LOCALAPPDATA%` on Windows).
-
-**While it's installed, don't run a bare `npm update --global`.** The name `passtivus` isn't claimed on npm yet, so npm would replace the command with whatever anyone has published under it. Update your other tools by name instead: `npm update --global <name>`.
-
-### Phrases
+## The Line
 
 ```
 $ passtivus
 
-  Serenity now, breaches never.
-
 nobody irons a wetsuit twice 49@
   — Nobody, "The Wetsuit" (S99E01)
-
-  █████ ▌░░░░ ░░░░░ ░░░░░ ░░░░░  22 bits · Shrinkage (weak)
-
-  Good for everyday logins.
-  That's against someone who knows it's from the show. Others face more work.
-
-  For a password manager or disk encryption, use: passtivus big-salad
 ```
 
-(That line is made up, so that this page doesn't quote the show. The real ones are real.)
+A real line from the show, word for word. Beneath it, on a small card, who said it and in which episode. Then two digits and a symbol, drawn at random. Don't remove them. Without them it's only a quotation, and anyone can own a quotation.
 
-| Command | What you get |
-|---|---|
-| `passtivus` | A 5-word line, 2 random digits and a symbol: 22 bits |
-| `passtivus --place random` | The digits and the symbol land between the words: 29 bits |
-| `passtivus --lines 2 --place random` | Two lines: 43 bits |
-| `passtivus --length 4-6` | A line of 4 to 6 words |
-| `passtivus --bits 40` | Whatever it takes to reach 40 bits |
-| `passtivus --famous --place random` | A line that everyone knows, attackers included |
-| `passtivus regift` | A phrase, regifted |
+You'll read it once. You'll laugh, somewhere laughing isn't done. Eleven days later, on a night train, it will still be with you.
 
-### Words
+*(The one above is made up, so that this page gives none away. The real ones are real. There are 32,742.)*
 
-| Command | What you get |
-|---|---|
-| `passtivus big-salad` | 6 random words, such as `location-surround-aluminum-nectarine-thumb-nightclub`: 72 bits |
-| `passtivus big-salad --canon 3` | The first 3 words come from a hand-picked list with more of the show in it |
-| `passtivus big-salad --bits 80` | As few words as reach 80 bits |
-| `passtivus big-salad --words 6 --digits 2 --symbols 1` | 6 words, then 2 random digits and a symbol |
-| `passtivus big-salad --close-talker` | `EveryWordCapitalized`, with nothing in between |
-| `passtivus big-salad --no-double-dip` | No word comes up twice |
+## Send for it
 
-### Both
-
-| Option | What it does |
-|---|---|
-| `--character Kramer` | Only lines that Kramer says, or Kramer's favorite words. `passtivus bookman` lists who there is |
-| `--interactive` | Shows one at a time: space for another, enter to keep it, `c` to copy, `m` to mask, `r` to rehearse, `q` to quit |
-| `--copy` | Copies to the clipboard instead of printing, and clears it after 30 seconds |
-| `--copy --yada` | The same, with a masked version on the screen, in case someone is watching |
-| `--feats-of-strength` | Shows what each part adds to the strength |
-| `--low-talker` | No capitals at all |
-| `--out-there` | Looks it up in known breaches, [online](#has-it-leaked) |
-| `--count 5 --json` | Five of them, as JSON |
-
-### The names
-
-Commands and options with a name from the show have a plain one too, and `passtivus --help` lists both. These are the commands:
-
-| Command | Plain name | What it does |
-|---|---|---|
-| `passtivus regift` | `phrase` | A line from the show, like `passtivus` by itself |
-| `passtivus big-salad` | `words` | Random words, tossed together |
-| `passtivus library-card` | `fetch-lines` | Gets the lines from the show, once |
-| `passtivus airing` | `check` | Airs its grievances with a password |
-| `passtivus understudy` | `rehearse` | Practice, until you know your lines |
-| `passtivus bookman` | `pools` | What's in the library |
-| `passtivus vandelay <file>` | `import` | Importer… |
-| `passtivus vandelay` | `export` | …exporter |
-
-### Learning it by heart
-
-`passtivus understudy` asks for a passphrase without showing it, then has you type it from memory five times over about two minutes. Nothing is stored.
-
-### Your own words and settings
-
-`passtivus vandelay words.txt` saves a word list of your own: one word per line, with or without dice numbers. Then use `passtivus big-salad --imported`.
-
-A JSON file saves options that you'd rather not type every time:
-
-```json
-{
-  "phrase": { "lines": 2, "place": "random" },
-  "words": { "bits": 90 },
-  "no-tinsel": true
-}
-```
-
-That replaces the options you saved before, but your word list stays. What you type still wins, and `--defaults` leaves the saved settings out. Importing `{}` clears everything. `passtivus vandelay`, without a file, prints them, to import on another computer.
-
-### Checking a password
-
-`passtivus airing` (as in "of grievances") asks for a password without showing it, estimates how strong it is and lists what's wrong with it. It knows a line from the show when it sees one. You can also pipe one in: `pbpaste | passtivus airing`. Nothing is stored or sent anywhere, unless you add `--out-there`.
-
-### Has it leaked?
-
-`passtivus airing --out-there` also looks the password up in [Have I Been Pwned](https://haveibeenpwned.com/Passwords)'s list of two billion leaked ones. With `passtivus` and `passtivus big-salad` it looks up what they made, and with `--interactive` you press `o` for that.
-
-Only the first 5 characters of the password's SHA-1 hash are sent, never the password. They still give something away: whoever sees them can rule out all but one in a million guesses, which is 20 bits. A default phrase has 22, so that leaves about 2 against anyone with access to the service's logs. So it makes the most sense for passwords you already have, and for strong ones such as those from `passtivus big-salad`. What Passtivus makes is very unlikely to have leaked. Unless it has, the result says what the lookup gave away; with `--json`, `bitsAfterLookup` is the strength that's left.
-
-The only other thing that goes online is `passtivus library-card`, when it gets the lines. It sends nothing about you or your passwords, but GitHub sees that someone at your address downloaded the transcripts. To do without, get the two files some other way and name their folder: `passtivus library-card <folder>`.
-
-`passtivus --help` lists every option. Good to know:
-
-- **Piped output is passphrases only,** one per line. The strength, the credits, the banner and the jokes are for people at a terminal.
-- **Below 20 bits, Passtivus refuses** (exit code 2), unless you add `--force`. It also refuses a line with nothing random added: that's a quote, not a password.
-- **`--copy` clears the clipboard after 30 seconds,** unless you've copied something else by then. A clipboard manager may still remember it. On Linux it needs `xclip`, `xsel` or `wl-clipboard`.
-- **`--no-tinsel`** turns off the color, the graphics, the banner and the jokes. It also suits screen readers, which may read out every block of the strength meter. `NO_COLOR=1` turns off only the color.
-
-## Development
-
-You need Node.js 24 or later.
+> **Not on npm yet.** Until it is, the name `passtivus` there isn't ours, so don't install it from there. [The manual](docs/manual.md#from-a-clone) has how to install it from a clone of this repository.
 
 ```bash
-npm ci                 # install (dependency install scripts are disabled in .npmrc)
-npm run setup:hooks    # once per clone: turn on the git hooks (leak guard, secret scan, lint)
-npm run check          # lint, type-check, test, browser and install checks, leak guard: what CI runs
+npm install --global passtivus
+passtivus library-card
 ```
 
-| Script | What it does |
+Two lines, two errands. First, it arrives. Then it goes to the library, alone, and comes back with the lines from the show under its arm. It never has to go again.
+
+Requires [Node.js](https://nodejs.org) 24 or later. If you prefer to travel without luggage:
+
+```bash
+npx passtivus library-card
+npx passtivus
+```
+
+Turn up without your library card, and it will tell you so. Discreetly.
+
+```
+$ passtivus
+
+passtivus: the lines from the show aren't here yet.
+To get them: passtivus library-card
+Random words don't need them: passtivus big-salad
+```
+
+## Three weights
+
+| | Made for | You type | Strength |
+|---|---|---|---|
+| **The Everyday** | Shopping, streaming, a forum about pretzels. Unlined | `passtivus` | 22 bits |
+| **The Two-Line** | Your email, your bank. Holds its shape in a crosswind | `passtivus --lines 2 --place random` | 43 bits |
+| **The Big Salad** | Your password manager, your whole disk. Six random words, built for weather | `passtivus big-salad` | 72 bits |
+
+A Big Salad, as served: `location-surround-aluminum-nectarine-thumb-nightclub`. I have been to that nightclub. We won't discuss it.
+
+## Alterations
+
+Some sites won't admit a space. We keep a tailor.
+
+| You type | What's altered |
 |---|---|
-| `npm run build` | Compile every package to `dist/` |
-| `npm test` | Run the tests (`npm run test:watch` to keep them running) |
-| `npm run lint` | Lint and format-check with Biome (`npm run format` fixes what it can) |
-| `npm run typecheck` | Build, then type-check the tests and tools |
-| `npm run check:browser` | Bundle the built core for browsers and run it without Node (needs a build) |
-| `npm run check:package` | Pack the packages, make sure that nothing from the show ships, install them into an empty folder and run the command (needs a build) |
-| `npm run guard` | Make sure no transcripts, line pools, oversized files or personal emails are tracked |
-| `npm run package` | Clean, build and pack every package into a `.tgz` |
-| `npm run corpus:fetch` | Download the transcripts into `corpus/`, which git ignores |
-| `npm run corpus:build` | Build the lines and the word lists from them, and compare the result with the lock file |
-| `npm run corpus:find -- <words>` | Find a line in the transcripts, to add it to the famous ones |
+| `passtivus --close-talker` | Nothing between the words, and every one capitalized: `NobodyIronsAWetsuitTwice49@`. It stands closer than you'd like, and it's just as strong |
+| `passtivus --low-talker` | No capitals. Not one. Lean in, but be careful what you agree to |
+| `passtivus big-salad --no-double-dip` | No word comes up twice. There are other people at this party |
 
-### Layout
+## Also in the catalog
 
-```
-packages/core      the generator: no dependencies, no Node APIs, runs in browsers too
-packages/estimate  strength estimates for passtivus airing, built on zxcvbn-ts
-packages/cli       the passtivus command, and the part that builds the lines
-tools/             the word lists' builder, browser and install checks, leak guard and git hooks
-```
+| You type | What arrives |
+|---|---|
+| `passtivus -i` | One at a time, held up to the light. The space bar brings another. Enter, and it's yours |
+| `passtivus --character Kramer` | Only Kramer's lines. An unusual cut. `passtivus bookman` lists who else there is |
+| `passtivus --copy --yada` | For crowded cafés. It goes to the clipboard, unseen, and 30 seconds later it was never there |
+| `passtivus understudy` | You type your passphrase from memory, five times, in the dark. By the fifth, you own it |
+| `passtivus airing` | Hand over an old password. Receive an honest appraisal. Sit down first |
+| `passtivus airing --out-there` | Learn whether your password has been seen abroad |
+| `passtivus --feats-of-strength` | The garment, turned inside out: what each part adds to the strength |
+| `passtivus regift` | The same fine line, except that the card admits it's a regift |
+| `passtivus vandelay words.txt` | The importer. Brings in a word list of your own, or your settings. Without a file, it's the exporter |
+| `passtivus festivus` | A pole. Aluminum. Nothing more need be said |
 
-### Transcripts are not included
+Most have a plain name as well, for customs forms: `airing` is also `check`, and `--low-talker` is also `--lowercase`. They're all in `passtivus --help`, and in [the manual](docs/manual.md).
 
-Phrases are picked from lines that are built from fan-made transcripts. Neither is in this repository or in the packages: everyone gets them with `passtivus library-card`. `corpus/` is git-ignored, the leak guard blocks transcripts and lines in the pre-commit hook and in CI, and `check:package` looks for them in the packages. Famous lines are listed only as pointers into the transcripts, not as text.
+## No tinsel
 
-## Disclaimer
+*He has left for the airport. This part is just the facts.*
 
-Passtivus is an unofficial fan project. It is not affiliated with, endorsed by or sponsored by the creators, producers, broadcasters, distributors or rights holders of *Seinfeld*. The show's name is used only to describe where the lines come from.
+- **The strength is guaranteed, not guessed.** It's measured against someone who knows that you use Passtivus and has every line. Anyone else has more work to do. A weak passphrase is called weak, and below 20 bits Passtivus refuses.
+- **Every choice is random,** and comes from your system's cryptographic source.
+- **It goes online for two things only,** and only when you ask. `library-card` downloads the lines, and `--out-there` sends the first 5 characters of a password's SHA-1 hash to [Have I Been Pwned](https://haveibeenpwned.com/Passwords). Your passwords never leave your computer.
+- **Passwords and passphrases are never stored or logged,** and never read from the command line, where your shell would save them.
+- **You can turn off the jokes,** the color and the graphics: `--no-tinsel`.
 
-## License
+[PLAN.md](PLAN.md) has the full security model. Found a hole in it? [SECURITY.md](SECURITY.md) says how to tell us privately. For anything else you'd like to change, there's [CONTRIBUTING.md](CONTRIBUTING.md).
 
-[MIT](LICENSE)
+## The fine print
+
+Passtivus is an unofficial fan project. It is not affiliated with, endorsed by or sponsored by the creators, producers, broadcasters, distributors or rights holders of *Seinfeld*. The show's name is used only to describe where the lines come from. The lines aren't part of this package: `library-card` builds them on your computer from fan-made transcripts.
+
+The code is under the [MIT license](LICENSE).
+
+*Lengths: 2 to 12 words. Color: yes.*
