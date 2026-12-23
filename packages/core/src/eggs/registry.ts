@@ -160,7 +160,7 @@ export const EGGS: readonly Egg[] = [
   },
   {
     id: "vandelay",
-    trigger: "passtivus import or export",
+    trigger: "passtivus vandelay, whether it imports or exports",
     react: on("import-export", "Vandelay Industries, importer/exporter."),
   },
   {

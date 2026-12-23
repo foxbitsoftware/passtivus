@@ -28,7 +28,7 @@ function paint(text: string, host: Host): string {
   return text
     .replace(/^[A-Z][a-z ]+$/gm, (title) => host.style(TITLE, title))
     .replace(
-      /^( {2}| {6})((?:-\w, )?--[\w-]+(?: <[^>]+>)?|passtivus(?: [a-z]+)?(?: [[<]\w+[\]>])?)(?= {2}|$)/gm,
+      /^( {2}| {6})((?:-\w, )?--[\w-]+(?: <[^>]+>)?|passtivus(?: [a-z-]+)?(?: [[<]\w+[\]>])?)(?= {2}|$)/gm,
       (_, margin, usage) => margin + host.style("cyan", usage),
     )
     .replace(/\((?:default|or: |same as|phrases: )[^()]*\)/g, (aside) =>
@@ -46,19 +46,22 @@ function plainHelp(tinsel: boolean): string {
   );
   const { digits, symbols } = DEFAULT_PHRASE_EXTRAS;
   return `Usage
-  passtivus [options]           a real line from the show, plus random digits
-                                and a symbol
-  passtivus regift [options]    the same, with another credit line (or: phrase)
-  passtivus words [options]     random words from the show, for more strength
-                                (or: gen)
-  passtivus airing              estimate how strong a password is; asks for one
-                                without showing it, or reads it from a pipe
-                                (or: check)
-  passtivus rehearse            practice typing a passphrase from memory
-  passtivus pools               what there is to pick from, and who
-  passtivus import <file>       save your own word list, or settings as JSON
-  passtivus export              print the saved settings, to import elsewhere
-  passtivus festivus            the pole
+  passtivus [options]            a real line from the show, plus random digits
+                                 and a symbol
+  passtivus regift [options]     the same, with another credit line (or: phrase)
+  passtivus big-salad [options]  random words from the show, for more strength
+                                 (or: words, gen)
+  passtivus airing               estimate how strong a password is; asks for one
+                                 without showing it, or reads it from a pipe
+                                 (or: check)
+  passtivus understudy           practice typing a passphrase from memory
+                                 (or: rehearse)
+  passtivus bookman              what there is to pick from, and who (or: pools)
+  passtivus vandelay <file>      import your own word list, or settings as JSON
+                                 (or: import)
+  passtivus vandelay             export the saved settings, to import elsewhere
+                                 (or: export)
+  passtivus festivus             the pole
 
   After "or:" is another name for the same thing.
 
@@ -70,13 +73,13 @@ Phrases
 
 Phrases and words
       --character <name>  only what one character says: lines of ${CHARACTER_LENGTH} words, or
-                          favorite words. "passtivus pools" lists who there is
+                          favorite words. "passtivus bookman" lists who there is
 
 Words
   -w, --words <n>         exactly this many words; overrides --bits
       --canon <n>         take this many words from the hand-picked show words;
                           they go first, and add a little less strength each
-      --imported          use your own word list, from "passtivus import"
+      --imported          use your own word list, from "passtivus vandelay"
       --no-double-dip     never use the same word twice (or: --no-repeats)
 
 Strength
@@ -109,7 +112,7 @@ Output
       --yada              with --copy or --interactive: show a masked version,
                           in case someone is watching (or: --mask)
       --json              print JSON, with the strength and credits; airing
-                          and pools have it too
+                          and bookman have it too
       --feats-of-strength
                           show what each part adds to the strength
                           (or: --explain)
@@ -118,7 +121,7 @@ Output
                           goes online: Have I Been Pwned gets 5 characters of
                           its hash, which are up to 20 bits of its strength
                           (or: --breach-check)
-      --defaults          leave out the settings from "passtivus import"
+      --defaults          leave out the settings from "passtivus vandelay"
       --no-tinsel         no color, graphics, banner or jokes${aside.join("")}
   -h, --help              show this help
   -v, --version           show the version

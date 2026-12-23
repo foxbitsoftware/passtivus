@@ -77,7 +77,7 @@ describe("phrase", () => {
       "\n\n  █████ ▌░░░░ ░░░░░ ░░░░░ ░░░░░  22 bits · Shrinkage (weak)\n\n" +
         "  Good for everyday logins.\n" +
         "  That's against someone who knows it's from the show. Others face more work.\n\n" +
-        "  For a password manager or disk encryption, use: passtivus words\n\n",
+        "  For a password manager or disk encryption, use: passtivus big-salad\n\n",
     );
   });
 
@@ -176,7 +176,7 @@ describe("phrase", () => {
   it("drops the advice once it's strong enough for anything", async () => {
     const { stderr } = await capture(["--bits", "60"]);
     expect(stderr).toContain("Spongeworthy (strong)\n\n  Good for a password manager too.\n");
-    expect(stderr).not.toContain("use: passtivus words");
+    expect(stderr).not.toContain("use: passtivus big-salad");
   });
 
   it("is refused when bare, unless forced", async () => {
@@ -208,7 +208,7 @@ describe("phrase", () => {
     const result = await capture([], { lineFile });
     expect(result).toMatchObject({ code: EXIT.error, stdout: "" });
     expect(result.stderr).toContain("built without the lines from the show");
-    expect(result.stderr).toContain("use: passtivus words");
+    expect(result.stderr).toContain("use: passtivus big-salad");
     expect((await words([], { lineFile })).code).toBe(EXIT.ok);
   });
 });
@@ -287,7 +287,7 @@ describe("--character", () => {
     [["--character", "nobodi"], `no character called "nobodi". Did you mean Nobody?`],
     [
       ["--character", "babu"],
-      `no character called "babu". To see who there is, use: passtivus pools`,
+      `no character called "babu". To see who there is, use: passtivus bookman`,
     ],
     [["--character", ""], `no character called "". To see who`],
     [["words", "--character", "kramar"], `no word list for "kramar". Did you mean Kramer?`],
@@ -515,7 +515,7 @@ describe("check", () => {
     expect(result.stdout).toContain("  The Airing of Grievances\n\n  ✗ It's a common");
     expect(result.stdout).toContain("\n  ✗ It's short.");
     expect(result.stdout).toContain("This is an estimate.");
-    expect(result.stdout).toContain("For a stronger one, use: passtivus words\n");
+    expect(result.stdout).toContain("For a stronger one, use: passtivus big-salad\n");
     expect(result.stderr).toBe("\n");
   });
 
@@ -597,13 +597,15 @@ describe("check", () => {
     [["check", "--json=hunter2"]],
     [["--hunter2", "check"]],
     [["check", "--", "-hunter2"]],
+    [["understudy", "hunter2"]],
+    [["understudy", "--hunter2"]],
   ])("refuses a password on the command line, without repeating it: %j", async (argv) => {
     const readPassword = () => Promise.reject(new Error("shouldn't ask"));
     expect(await capture(argv, { readPassword })).toMatchObject({
       code: EXIT.error,
       stdout: "",
       stderr:
-        `passtivus: "${argv.find((arg) => /^(check|airing)$/.test(arg))}" asks for the password ` +
+        `passtivus: "${argv.find((arg) => /^(check|airing|understudy)$/.test(arg))}" asks for the password ` +
         "itself. One typed as part of a command is saved in your shell's history, so clear it " +
         "from there. For options, try --help.\n",
     });
@@ -957,7 +959,7 @@ describe("import and export", () => {
       stdout:
         "\n  Vandelay Industries, importer/exporter.\n\n" +
         "  ✓ Imported 150 words, worth 7.2 bits each.\n\n" +
-        "  To use them: passtivus words --imported\n\n" +
+        "  To use them: passtivus big-salad --imported\n\n" +
         "  Saved in /home/art/settings.json\n\n",
       stderr: "",
     });
@@ -1166,9 +1168,24 @@ describe("import and export", () => {
     );
   });
 
+  it("are both Vandelay: with a file it imports, and without one it exports", async () => {
+    const [vandelay, plain] = [computer(), computer()];
+    expect(await vandelay.type(["vandelay", "list.txt"], LIST)).toEqual(
+      await plain.type(["import", "list.txt"], LIST),
+    );
+    expect(vandelay.disk.settings).toContain(made[0]);
+    expect(vandelay.disk).toEqual(plain.disk);
+    const exported = await vandelay.type(["vandelay"], "", piped);
+    expect(exported).toEqual(await plain.type(["export"], "", piped));
+    expect(exported.stdout).toBe(vandelay.disk.settings);
+    // Nothing changed by exporting.
+    expect(vandelay.disk).toEqual(plain.disk);
+  });
+
   it("needs exactly one file", async () => {
     expect((await capture(["import"])).stderr).toContain("Name a file after it");
     expect((await capture(["import", "a", "b"])).stderr).toContain("one file at a time");
+    expect((await capture(["vandelay", "a", "b"])).stderr).toContain('"vandelay" takes one file');
     expect((await capture(["export", "a"])).stderr).toContain("doesn't take arguments");
     expect((await capture(["import", "a", "--json"])).stderr).toContain("doesn't take --json");
   });
@@ -1456,7 +1473,7 @@ describe("color", () => {
     expect(stderr).toContain("<dim>Serenity now, breaches never.</dim>\n");
     expect(stderr).toMatch(/ {2}<dim>— \w+, "The \w+" \(S99E0\d\)<\/dim>\n/);
     expect(stderr).toContain("<bold>22 bits</bold> · <yellow>Shrinkage (weak)</yellow>\n");
-    expect(stderr).toContain("use: <cyan>passtivus words</cyan>\n");
+    expect(stderr).toContain("use: <cyan>passtivus big-salad</cyan>\n");
   });
 
   it("changes nothing but the looks", async () => {
@@ -1499,6 +1516,9 @@ describe("color", () => {
       expect(stdout).toMatch(new RegExp(`^ +<cyan>${usage}( <[^>]+>)?</cyan>( |$)`, "m"));
     }
     expect(stdout).toContain("<dim>(default 1)</dim>");
+    const usage = stdout.split("\n").filter((line) => /^ {2}\S*passtivus/.test(line));
+    expect(usage).toHaveLength(9);
+    for (const line of usage) expect(line).toMatch(/^ {2}<cyan>passtivus[^/]*<\/cyan> {2,}\S/);
     // No color runs from one line into the next.
     for (const line of stdout.split("\n")) {
       expect(line.match(/<(bold |bold|cyan|dim)+>/g)?.length ?? 0).toBe(
@@ -1841,6 +1861,18 @@ describe("the show's names", () => {
 
   it.each<[string[], string[]]>([
     [["airing"], ["check"]],
+    [["big-salad"], ["words"]],
+    [
+      ["big-salad", "-w", "7", "--json"],
+      ["gen", "-w", "7", "--json"],
+    ],
+    [["understudy"], ["rehearse"]],
+    [["bookman"], ["pools"]],
+    [
+      ["bookman", "--json"],
+      ["pools", "--json"],
+    ],
+    [["vandelay"], ["export"]],
     [
       ["airing", "--json"],
       ["check", "--json"],
@@ -1885,6 +1917,11 @@ describe("the show's names", () => {
     for (const [show, plain] of [
       ["passtivus regift [options] ", "phrase"],
       ["passtivus airing ", "check"],
+      ["passtivus big-salad [options] ", "words, gen"],
+      ["passtivus understudy ", "rehearse"],
+      ["passtivus bookman ", "pools"],
+      ["passtivus vandelay <file> ", "import"],
+      ["passtivus vandelay  ", "export"],
       ["--yada ", "--mask"],
       ["--feats-of-strength\n", "--explain"],
       ["--close-talker ", '--sep ""'],
@@ -1895,6 +1932,7 @@ describe("the show's names", () => {
       const entry = entries.find((text) => text.trimStart().startsWith(show));
       expect(entry, show).toContain(`(or: ${plain})`);
     }
+    expect(stdout).not.toMatch(/^ +passtivus (phrase|words|check|rehearse|pools|import|export)/m);
     for (const name of PLAIN) expect(stdout).not.toMatch(new RegExp(`^ +--${name}\\b`, "m"));
   });
 });
@@ -1962,8 +2000,8 @@ describe("mistakes", () => {
     [["--length", "4.5"], "Length must be from 2 to 12"],
     [["--length", ""], "Length must be from 2 to 12"],
     [["--famous", "--length", "4"], "--length doesn't go with it"],
-    [["--words", "5"], '--words only works with "passtivus words"'],
-    [["regift", "--canon", "1"], '--canon only works with "passtivus words"'],
+    [["--words", "5"], '--words only works with "passtivus big-salad"'],
+    [["regift", "--canon", "1"], '--canon only works with "passtivus big-salad"'],
     [["words", "--lines", "2"], '--lines only works with "passtivus regift"'],
     [["words", "--length", "5"], '--length only works with "passtivus regift"'],
     [["gen", "--famous"], '--famous only works with "passtivus regift"'],
@@ -1972,8 +2010,8 @@ describe("mistakes", () => {
     [["airing", "--copy"], `"airing" doesn't take --copy`],
     [["--mask"], "--mask hides most of the passphrase"],
     [["--yada"], "--yada hides most of the passphrase"],
-    [["check", "--no-double-dip"], '--no-double-dip only works with "passtivus words"'],
-    [["--no-double-dip"], '--no-double-dip only works with "passtivus words"'],
+    [["check", "--no-double-dip"], '--no-double-dip only works with "passtivus big-salad"'],
+    [["--no-double-dip"], '--no-double-dip only works with "passtivus big-salad"'],
     [["pools", "--copy"], `"pools" doesn't take --copy`],
     [["--close-talker", "--sep", "-"], "--close-talker means --sep"],
     [["--low-talker", "--caps", "1"], "can't be all lowercase"],
@@ -1992,6 +2030,8 @@ describe("mistakes", () => {
     );
     expect((await capture(["wrods"], piped)).stderr).toContain(`Did you mean "words"?\n`);
     expect((await capture(["phrases"], piped)).stderr).toContain(`Did you mean "phrase"?\n`);
+    expect((await capture(["vandalay"], piped)).stderr).toContain(`Did you mean "vandelay"?\n`);
+    expect((await capture(["bigsalad"], piped)).stderr).toContain(`Did you mean "big-salad"?\n`);
   });
 
   it("doesn't hide unexpected failures", async () => {

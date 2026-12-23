@@ -97,7 +97,7 @@ export function onlyMainNames(options: Options): Options {
 }
 
 /** What to call the modes in messages: by the show's name, if there is one. */
-const MAIN_NAMES: Record<Mode, string> = { phrase: "regift", words: "words" };
+const MAIN_NAMES: Record<Mode, string> = { phrase: "regift", words: "big-salad" };
 
 const EVERYWHERE: readonly OptionName[] = ["no-tinsel", "help", "version"];
 const ONLY_FOR: Partial<Record<OptionName, Mode>> = {

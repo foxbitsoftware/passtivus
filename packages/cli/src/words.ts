@@ -13,7 +13,7 @@ import type { Plan } from "./generate.ts";
 import { maskEnds } from "./mask.ts";
 import { extrasFrom, type Options, toNumber } from "./options.ts";
 
-/** The words command: random words from the show, or from `own`, the person's own list. */
+/** The big-salad command: random words from the show, or from `own`, the person's own list. */
 export function wordsPlan(options: Options, own?: WordPool): Plan {
   const pool = poolFor(options, own);
   const canon = toNumber(options.canon) ?? 0;
@@ -53,7 +53,7 @@ function poolFor({ character, imported }: Options, own: WordPool | undefined): W
     }
     if (own === undefined) {
       throw new SettingsError(
-        "There's no word list of your own yet. To add one, use: passtivus import <file>",
+        "There's no word list of your own yet. To add one, use: passtivus vandelay <file>",
       );
     }
     return own;

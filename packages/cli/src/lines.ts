@@ -22,7 +22,7 @@ export class NoLinesError extends Error {
   constructor() {
     super(
       "this copy was built without the lines from the show, so it can't make phrases. " +
-        "The README says how to add them. Until then, use: passtivus words",
+        "The README says how to add them. Until then, use: passtivus big-salad",
     );
   }
 }
@@ -63,7 +63,7 @@ export function loadPool(options: Options, host: Host): Lines {
   const { characters } = host.lineFile("credits") as CreditsFile;
   const name = findCharacter(character, characters, {
     problem: "There's no character called",
-    advice: "To see who there is, use: passtivus pools",
+    advice: "To see who there is, use: passtivus bookman",
   });
   const said = lines.filter(({ credit }) => characterKey(credit.speaker) === characterKey(name));
   if (said.length === 0) {

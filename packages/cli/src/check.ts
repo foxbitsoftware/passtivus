@@ -52,7 +52,7 @@ export async function check(
     [strengthLine(bits, plainName(tierFor(bits)), { tinsel, count: 1, about: true }, host)],
     ...problems(estimate, tinsel, host),
     caveats,
-    weak ? [withCommand("For a stronger one, use: passtivus words", host)] : [],
+    weak ? [withCommand("For a stronger one, use: passtivus big-salad", host)] : [],
   ];
   host.stdout(page(report, host));
 }

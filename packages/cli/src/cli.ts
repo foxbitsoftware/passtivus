@@ -33,16 +33,25 @@ export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
 const COMMANDS: ReadonlyMap<string, Command> = new Map([
   ["regift", "phrase"],
   ["phrase", "phrase"],
+  ["big-salad", "words"],
   ["words", "words"],
   ["gen", "words"],
   ["airing", "check"],
   ["check", "check"],
+  ["understudy", "rehearse"],
   ["rehearse", "rehearse"],
+  ["bookman", "pools"],
   ["pools", "pools"],
+  ["vandelay", "import"], // or export: see `commandFor`
   ["import", "import"],
   ["export", "export"],
   ["festivus", "festivus"],
 ]);
+
+/** Vandelay Industries does both: it imports a file, and without one it exports. */
+function commandFor(typed: string, file: string | undefined): Command | undefined {
+  return typed === "vandelay" && file === undefined ? "export" : COMMANDS.get(typed);
+}
 
 /** These ask for a password, so whatever is typed after them is probably that. */
 const ASKS: ReadonlySet<Command | undefined> = new Set<Command>(["check", "rehearse"]);
@@ -94,14 +103,14 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
   }
 
   const [typed = "phrase", extra, more] = positionals;
-  const command = COMMANDS.get(typed);
+  const command = commandFor(typed, extra);
   if (command === undefined) return unknownCommand(typed, tinsel, host);
   // They take no option with a value, so "-secret" isn't one, though it reads as --sep.
   const hasValue = Object.values(options).some((value) => typeof value === "string");
   if (ASKS.has(command) && (extra !== undefined || hasValue)) return passwordTyped(typed, host);
   if (command === "import" ? more !== undefined : extra !== undefined) {
     return command === "import"
-      ? fail('"import" takes one file at a time. Try --help.', host)
+      ? fail(`"${typed}" takes one file at a time. Try --help.`, host)
       : fail(`"${typed}" doesn't take arguments, but got "${extra}". Try --help.`, host);
   }
   /** Saved options that are part of what went wrong. */
@@ -241,7 +250,7 @@ function complaint(message: string, host: Host): string {
   return host.interactive ? wrap(line, host.columns).join("\n") : line;
 }
 
-/** What follows `airing` or `rehearse` is probably the password, so this never repeats any of it. */
+/** What follows `airing` or `understudy` is probably the password, so this never repeats any of it. */
 function passwordTyped(command: string, host: Host): ExitCode {
   return fail(
     `"${command}" asks for the password itself. One typed as part of a command is saved in ` +

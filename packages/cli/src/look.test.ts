@@ -187,8 +187,8 @@ describe("the small things", () => {
   });
 
   it("points out a command to use next", () => {
-    expect(tags(withCommand("To see who, use: passtivus pools", colored))).toBe(
-      "To see who, use: <cyan>passtivus pools</cyan>",
+    expect(tags(withCommand("To see who, use: passtivus bookman", colored))).toBe(
+      "To see who, use: <cyan>passtivus bookman</cyan>",
     );
     expect(withCommand("passtivus knows", colored)).toBe("passtivus knows");
   });

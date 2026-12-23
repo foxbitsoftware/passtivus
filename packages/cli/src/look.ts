@@ -133,7 +133,7 @@ export function done(tinsel: boolean, host: Host): string {
   return tinsel ? `${host.style("green", "✓")} ` : "";
 }
 
-/** Makes the command at the end of a line stand out, as in "To see who, use: passtivus pools". */
+/** Makes the command at the end of a line stand out, as in "To see who, use: passtivus bookman". */
 export function withCommand(line: string, host: Host): string {
   return line.replace(/(?<=: )passtivus .+$/, (command) => host.style("cyan", command));
 }
