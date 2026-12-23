@@ -8,7 +8,7 @@ import { readFile } from "./import.ts";
 import { download } from "./library/download.ts";
 import { EDITION } from "./library/edition.ts";
 import { readPassword } from "./password.ts";
-import { exitOnBrokenPipe } from "./pipe.ts";
+import { exitOnBrokenPipe, exitOnceWritten } from "./pipe.ts";
 import { homeFolder, settingsFile, settingsPath } from "./settings.ts";
 import { dataFolder, makeShelf } from "./shelf.ts";
 import { fullScreen, pause, readKey, redrawOn, undisturbed } from "./terminal.ts";
@@ -53,3 +53,4 @@ process.exitCode = await run(process.argv.slice(2), {
   undisturbed: (work) => undisturbed(process.stdin, work),
   fullScreen: (body) => fullScreen(process.stdout, body),
 });
+await exitOnceWritten([process.stdout, process.stderr], exit);
