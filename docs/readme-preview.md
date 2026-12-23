@@ -4,22 +4,24 @@
 
 <p align="center">
   <b>A passphrase generator about nothing.</b><br>
-  <a href="#get-it">Get it</a> · <a href="#pick-your-passphrase">Pick your passphrase</a> · <a href="#what-else-it-does">What else it does</a> · <a href="#no-tinsel">How safe is it?</a>
+  <a href="#send-for-it">Send for it</a> · <a href="#three-weights">Three weights</a> · <a href="#also-in-the-catalog">Also in the catalog</a> · <a href="#no-tinsel">How safe is it?</a>
 </p>
 
-<p align="center"><i>This page is narrated by a man who invented his own holiday. We asked him to keep his voice down.</i></p>
+<p align="center"><i>This page is narrated by a man with a catalog. He was asked for one paragraph.</i></p>
 
-## I have seen your passwords
+## The password I left in Lisbon
 
-They disappoint me.
+Tangier. A small hotel, its shutters closed against the noon heat. The clerk turns the ledger toward me and asks for my password.
 
-One of them is your dog. One of them is your dog WITH A 1 ON IT. And then there's the good one, the one the computer made for you: `x7$Qm!2vLp`. You don't know that one. Nobody knows that one! It's on a sticky note. You are being protected by A STICKY NOTE!
+I'd had one. A good one. `x7$Qm!2vLp`. It was written on a slip of yellow paper, and the yellow paper was in Lisbon.
 
-So one day I'm making a new password. They want a capital. I give them a capital. They want a number. I give them a number. They want a symbol! And I'm standing there, holding a semicolon, and it comes to me: nobody remembers a password. You know what people remember? Something somebody said on television thirty years ago!
+Across the lobby, a stranger was reciting something he'd heard on television thirty years before. Every word of it. The pauses, too. This was a man who could not have told you his own room number.
 
-And that's how you get a passphrase **for the rest of us.**
+I bought him a mint tea. I took notes.
 
-## Here's what you get
+**Passphrases for the rest of us.**
+
+## The Line
 
 ```
 $ passtivus
@@ -28,28 +30,28 @@ nobody irons a wetsuit twice 49@
   — Nobody, "The Wetsuit" (S99E01)
 ```
 
-That's a line from the show. Word for word! With who said it, and in which episode. Then two numbers and a symbol, picked at random, so it isn't just a quote. A quote is not a password. I'll fight you on that.
+A real line from the show, word for word. Beneath it, on a small card, who said it and in which episode. Then two digits and a symbol, drawn at random. Don't remove them. Without them it's only a quotation, and anyone can own a quotation.
 
-You read it once, you laugh, it's in there. You couldn't get it out if you wanted to.
+You'll read it once. You'll laugh, somewhere laughing isn't done. Eleven days later, on a night train, it will still be with you.
 
-*(I made that one up, so this page doesn't give any away. The real ones are real. There are 32,742 of them!)*
+*(The one above is made up, so that this page gives none away. The real ones are real. There are 32,742.)*
 
-## Get it
+## Send for it
 
 ```bash
 npm install --global passtivus && passtivus library-card
 ```
 
-One line, two jobs. The first half installs it. The second half gets it a library card: it goes out, it picks up the lines from the show, it comes home, and it STAYS home. You do that once.
+One line, two errands. First, it arrives. Then it goes to the library, alone, and comes back with the lines from the show under its arm. It never has to go again.
 
-You need [Node.js](https://nodejs.org) 24 or later. You don't want to install anything? Fine. Be like that:
+Requires [Node.js](https://nodejs.org) 24 or later. If you prefer to travel without luggage:
 
 ```bash
 npx passtivus library-card
 npx passtivus
 ```
 
-No library card, no lines. It'll tell you so, right to your face:
+Turn up without your library card, and it will tell you so. Discreetly.
 
 ```
 $ passtivus
@@ -61,36 +63,34 @@ passtivus: the lines from the show aren't here yet. Get them once, with:
 Or take random words, which don't need them: passtivus big-salad
 ```
 
-## Pick your passphrase
+## Three weights
 
-Not every door needs the same lock. I had a guy tell me it does. I don't talk to that guy.
+| | Made for | You type | Strength |
+|---|---|---|---|
+| **The Everyday** | Shopping, streaming, a forum about pretzels. Unlined | `passtivus` | 22 bits |
+| **The Two-Line** | Your email, your bank. Holds its shape in a crosswind | `passtivus --lines 2 --place random` | 43 bits |
+| **The Big Salad** | Your password manager, your whole disk. Six random words, built for weather | `passtivus big-salad` | 72 bits |
 
-| It's for… | You type | Strength |
-|---|---|---|
-| **The everyday stuff.** Shopping, streaming, the pretzel forum | `passtivus` | 22 bits |
-| **The things you'd miss.** Your email, your bank | `passtivus --lines 2 --place random` | 43 bits |
-| **The big one.** Your password manager, your whole disk | `passtivus big-salad` | 72 bits |
+A Big Salad, as served: `location-surround-aluminum-nectarine-thumb-nightclub`. I have been to that nightclub. We won't discuss it.
 
-The Big Salad is random words from the show, tossed: `location-surround-aluminum-nectarine-thumb-nightclub`. ALUMINUM! You can't teach that.
+## Also in the catalog
 
-## What else it does
-
-| You type | What happens |
+| You type | What arrives |
 |---|---|
-| `passtivus -i` | It shows you one. You don't like it? Space bar. Another one! All day, if you want |
-| `passtivus --character Kramer` | Only the tall one's lines. You can have the bald one too, or the mailman |
-| `passtivus --copy --yada` | Somebody's reading over your shoulder? They get NOTHING. It goes to the clipboard, and 30 seconds later it's gone |
-| `passtivus understudy` | You type your passphrase from memory, five times, until you know your lines |
-| `passtivus airing` | You give it a password. It tells you all the ways that password has let you down |
-| `passtivus airing --out-there` | It finds out if your password has been running around with other people |
-| `passtivus --feats-of-strength` | It shows its math. You'll want to sit down |
-| `passtivus festivus` | You'll see |
+| `passtivus -i` | One at a time, held up to the light. The space bar brings another. Enter, and it's yours |
+| `passtivus --character Kramer` | Only Kramer's lines. An unusual cut. `passtivus bookman` lists who else there is |
+| `passtivus --copy --yada` | For crowded cafés. It goes to the clipboard, unseen, and 30 seconds later it was never there |
+| `passtivus understudy` | You type your passphrase from memory, five times, in the dark. By the fifth, you own it |
+| `passtivus airing` | Hand over an old password. Receive an honest appraisal. Sit down first |
+| `passtivus airing --out-there` | Learn whether your password has been seen abroad |
+| `passtivus --feats-of-strength` | The garment, turned inside out: what each part adds to the strength |
+| `passtivus festivus` | A pole. Aluminum. Nothing more need be said |
 
-Most of them have a regular name too, for regular people: `airing` is also `check`, and `big-salad` is also `words`. It's all in `passtivus --help`, and in [the manual](manual.md).
+Most have a plain name as well, for customs forms: `airing` is also `check`, and `big-salad` is also `words`. They're all in `passtivus --help`, and in [the manual](manual.md).
 
 ## No tinsel
 
-*He's gone to lie down. This part is just the facts.*
+*He has left for the airport. This part is just the facts.*
 
 - **The strength is guaranteed, not guessed.** It's measured against someone who knows that you use Passtivus and has every line. Anyone else has more work to do. A weak passphrase is called weak, and below 20 bits Passtivus refuses.
 - **Every choice is random,** and comes from your system's cryptographic source.
@@ -106,4 +106,4 @@ Passtivus is an unofficial fan project. It is not affiliated with, endorsed by o
 
 The code is under the [MIT license](../LICENSE).
 
-*That's it. That's the page. Go change your passwords!*
+*Lengths: 2 to 12 words. Color: yes.*

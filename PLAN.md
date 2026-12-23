@@ -34,6 +34,7 @@ It starts as a CLI and grows into a web app. Both use the same core library. The
 | Copyright | The public version ships no lines. Each person fetches them once, with `passtivus library-card`, and they're built on their own computer (§11). |
 | Repo | Private and public-ready. Commits use the GitHub no-reply address (already set for this repo). |
 | License | MIT |
+| README | Told by "a man with a catalog", in the style of the show's Peterman; security in plain words (§11) |
 | First release | Words style, which works without the transcripts: both of its word lists are in git |
 
 ---
@@ -668,7 +669,7 @@ Making a repo public exposes its **entire history**, so hygiene starts with the 
 - `npm run build` stops copying the pools into core's `dist/`. `check:package` fails if a tarball has a line file in it, and tests a fresh install before and after `library-card`, with made-up transcripts.
 
 **2. Ready for strangers**, in a second PR
-- **A README that sells it:** fun and easy to remember first, details later, in the voice of someone from the show. The facts about security are in plain words, without a voice. No real lines, and nothing that looks like a quote from the show. The reference part moves to `docs/manual.md`.
+- **A README that sells it:** fun and easy to remember first, details later, in the voice of J. Peterman's catalog. The draft is [docs/readme-preview.md](docs/readme-preview.md). The page never names him, because there's a real J. Peterman with a real catalog: the narrator is "a man with a catalog". The facts about security are in plain words, without a voice. No real lines, and nothing that looks like a quote from the show. The reference part moves to `docs/manual.md`.
 - A README and a LICENSE in each package, since npm takes them from the package's folder. Links and images there must work on npm too.
 - `CONTRIBUTING.md`. The leak guard now rejects every commit email that isn't a GitHub no-reply address, so contributors would fail CI. It should hold only the owner's commits to that.
 - No source maps in the packages: they point to `src/`, which doesn't ship.
