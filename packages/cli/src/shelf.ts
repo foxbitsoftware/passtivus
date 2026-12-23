@@ -1,7 +1,7 @@
 /** Where the lines from the show are kept once `library-card` has got them. */
 import {
+  lstatSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -53,9 +53,28 @@ export function dataFolder(
 const FOLDER = /^lines-[0-9a-f]{8}$/;
 /** The folder of an edition, or a draft of one that never got finished. */
 const FOLDER_OR_DRAFT = /^lines-[0-9a-f]{8}(?:\.\w+)?$/;
+/** A draft that's older than this was left behind. Others may still be written to. */
+const ABANDONED = 60 * 60 * 1000;
+
+/**
+ * Reasons why a folder can't be renamed that go away by themselves. On Windows, a virus scanner
+ * may be looking at the new files. Or another `library-card` has just put its folder there.
+ */
+const PASSING: ReadonlySet<unknown> = new Set(["EPERM", "EACCES", "EBUSY", "ENOTEMPTY", "EEXIST"]);
+const PATIENCE = 5_000;
+
+/** Only tests change these. */
+interface Renaming {
+  readonly rename?: (from: string, to: string) => void;
+  readonly patience?: number;
+}
 
 /** `Host.shelf` for real. Without a folder, there are no lines, and none can be saved. */
-export function makeShelf(folder: string | undefined, { id, lines }: Edition): Shelf {
+export function makeShelf(
+  folder: string | undefined,
+  { id, lines }: Edition,
+  { rename = renameSync, patience = PATIENCE }: Renaming = {},
+): Shelf {
   if (folder === undefined) {
     return {
       path: "nowhere",
@@ -74,6 +93,42 @@ export function makeShelf(folder: string | undefined, { id, lines }: Edition): S
     namesIn(folder).filter((name) => kind.test(name) && path.join(folder, name) !== own);
   const textOf = (name: string) => readFileSync(path.join(own, `${name}.json`), "utf8");
   const isIntact = (name: string, text: string) => sha256(text) === lines[name]?.sha256;
+  const isComplete = () => {
+    try {
+      return Object.keys(lines).every((name) => isIntact(name, textOf(name)));
+    } catch {
+      return false;
+    }
+  };
+
+  /** What isn't there, or not anymore, isn't in the way. */
+  const moveAway = (from: string, to: string) => {
+    try {
+      rename(from, to);
+    } catch (error) {
+      if (codeOf(error) !== "ENOENT") throw error;
+    }
+  };
+
+  /** Gives a finished draft its real name, unless another `library-card` was faster. */
+  const publish = (draft: string) => {
+    const deadline = Date.now() + patience;
+    for (let attempt = 1; !isComplete(); attempt++) {
+      // Moved out of the way, because deleting takes a while, and another one could come between.
+      const old = `${draft}old${attempt}`;
+      try {
+        moveAway(own, old);
+        rename(draft, own);
+        return;
+      } catch (error) {
+        if (!PASSING.has(codeOf(error)) || Date.now() >= deadline) throw error;
+        pause(50);
+      } finally {
+        discard(old);
+      }
+    }
+  };
+
   return {
     path: own,
     read: (name) => {
@@ -81,43 +136,59 @@ export function makeShelf(folder: string | undefined, { id, lines }: Edition): S
       try {
         text = textOf(name);
       } catch (error) {
-        const { code } = error as NodeJS.ErrnoException;
+        const code = codeOf(error);
         if (code !== "ENOENT" && code !== "ENOTDIR") {
-          throw new SettingsError(`Couldn't read the lines in ${own} (${code})`);
+          throw new NoLinesError("unreadable", `${code} in ${own}`);
         }
         throw new NoLinesError(others(FOLDER).length > 0 ? "outdated" : "missing");
       }
       if (!isIntact(name, text)) throw new NoLinesError("damaged");
       return JSON.parse(text);
     },
-    isComplete: () => {
-      try {
-        return Object.keys(lines).every((name) => isIntact(name, textOf(name)));
-      } catch {
-        return false;
-      }
-    },
+    isComplete,
     save: (files) => {
-      let draft: string | undefined;
+      const draft = `${own}.${crypto.randomUUID().slice(0, 8)}`;
       try {
         mkdirSync(folder, { recursive: true });
-        // All of them or none: the folder gets its name once everything is in it.
-        draft = mkdtempSync(`${own}.`);
+        // All of them or none: the folder gets its name once everything is in it. Not made with
+        // mkdtemp, which would keep everybody else on this computer from reading them.
+        mkdirSync(draft);
         for (const [name, text] of files) {
           writeFileSync(path.join(draft, `${name}.json`), text, { flush: true });
         }
-        rmSync(own, { recursive: true, force: true });
-        renameSync(draft, own);
-        for (const name of others(FOLDER_OR_DRAFT)) {
-          rmSync(path.join(folder, name), { recursive: true, force: true });
-        }
+        publish(draft);
       } catch (error) {
-        if (draft !== undefined) rmSync(draft, { recursive: true, force: true });
-        const { code } = error as NodeJS.ErrnoException;
-        throw new SettingsError(`Couldn't save the lines in ${own} (${code})`);
+        throw new SettingsError(`Couldn't save the lines in ${own} (${codeOf(error)})`);
+      } finally {
+        discard(draft); // gone already, unless it wasn't needed
+      }
+      for (const name of others(FOLDER_OR_DRAFT)) {
+        const leftover = path.join(folder, name);
+        if (FOLDER.test(name) || isAbandoned(leftover)) discard(leftover);
       }
     },
   };
+}
+
+/** Deletes a folder if it can. If not, it's only in the way, and the lines are saved anyway. */
+function discard(folder: string): void {
+  try {
+    rmSync(folder, { recursive: true, force: true });
+  } catch {}
+}
+
+function isAbandoned(draft: string): boolean {
+  const written = lstatSync(draft, { throwIfNoEntry: false })?.mtimeMs;
+  return written !== undefined && Date.now() - written > ABANDONED;
+}
+
+/** Waits without letting anything else run: saving is over in no time, or it's stuck. */
+function pause(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function codeOf(error: unknown): string | undefined {
+  return (error as NodeJS.ErrnoException).code;
 }
 
 function namesIn(folder: string): string[] {

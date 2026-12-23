@@ -328,7 +328,8 @@ passtivus/
 - `passtivus library-card` reads the transcripts and writes the pools. The transcripts themselves aren't kept.
 - The pools go to `~/.local/share/passtivus/lines-<edition>/` (or `$XDG_DATA_HOME`, or `%LOCALAPPDATA%` on Windows). That's outside the package, so they survive updates and work with `npx`.
 - The edition is a hash of the lock file's part about lines. If a new version comes with other transcripts or cleaning rules, it finds no folder of its own, says that it needs newer lines, and `library-card` replaces the old ones.
-- They're written to a draft folder that gets its real name at the end, so there are never only some of them.
+- They're written to a draft folder that gets its real name at the end, so there are never only some of them. If something keeps it from being renamed, such as a virus scanner on Windows, it tries again for 5 seconds. Several `library-card`s can run at once: the first one to finish wins.
+- Whoever can read a new folder there can read the lines. They're no secret, and computers with more than one user can share them with `$XDG_DATA_HOME`.
 
 **Format**
 - Plain JSON, one file per line length (`lines/5.json`, `lines/6.json`, …), plus `famous.json`.
@@ -539,7 +540,7 @@ An option that belongs to another command is an error, not ignored: `passtivus -
 
 **`library-card`** gets the lines from the show, which phrases need:
 - It takes a second or two, once, and says how far along it is. Running it again does nothing, unless something is missing or damaged.
-- **Without the lines, whatever needs them says what to run,** and ends with exit code 1, also in a pipe: `passtivus library-card`, or `passtivus big-salad`, which works without. It never switches to words by itself. `bookman` and `airing` still work, and say the same.
+- **Without the lines, whatever needs them says what to run,** and ends with exit code 1, also in a pipe: `passtivus library-card`, or `passtivus big-salad`, which works without. It never switches to words by itself. `bookman` and `airing` still work, and say the same. Lines that are there but can't be read count as missing, with the reason.
 - If the download fails, it says where to get the two files by hand.
 
 **`understudy`** helps you memorize a passphrase:
@@ -552,7 +553,7 @@ An option that belongs to another command is an error, not ignored: `passtivus -
 - **A JSON file** has default options for `phrase` and `words`, `no-tinsel`, and maybe a word list. It replaces the settings from before, but a saved word list stays unless the file has one of its own. An empty one, `{}`, clears everything. A word list replaces only the list.
 - Options that are typed win. A typed option also drops a saved one that it rules out: `--words 5` drops a saved `bits`.
 - Options with a name from the show are saved by that name; a file can use either.
-- Import tries the settings out first, and saves nothing if they can't work. If saving fails half way, the old settings stay. `--force` and one-off options such as `--copy` can't be saved.
+- Import tries the settings out first, and saves nothing if they can't work. Without the lines from the show, it tries phrase settings on made-up ones: more of them than the show has, so what fails then would always fail. It says that it couldn't try everything. If saving fails half way, the old settings stay. `--force` and one-off options such as `--copy` can't be saved.
 - When saved settings are part of an error, the message says so.
 
 **How it looks** (`look.ts`), at a terminal:
@@ -717,7 +718,7 @@ The first release is words mode, so it doesn't wait on phrases.
 | **5 · Depth & fun** | Character mode, `rehearse`, remaining eggs, interactive mode (space rerolls, `c` copies, `q` quits), clipboard auto-clear, `pools`, `import`/`export` | CLI 1.0: built ✓; code review's fixes applied ✓; merged (PR #7) ✓. |
 | **5.5 · CLI styling** | Room between the parts of the output, color with a meaning, and terminal graphics: a strength meter, bars, a wordmark, key hints, a live countdown (§9) | Every command is easy to scan on light and dark terminals; piped passphrases, settings and errors don't change by a byte; no new dependencies. Built ✓; code review's fixes applied ✓; merged (PR #8) ✓. |
 | **5.6 · Show names and breach check** | The show's names come first in the help, messages and saved settings, and the plain ones still work (§9); `--out-there` looks passwords up in known breaches (§5) | Everything that worked before still does ✓; nothing goes online without `--out-there` ✓; checked against the real API ✓. Built ✓; code review's fixes applied ✓; merged (PR #9) ✓. |
-| **6 · Go public** | The CLI, without the lines: `library-card`, files for strangers, a release workflow, npm publish (§11) | `library-card` built ✓ (step 1 of 4). `npm install --global passtivus && passtivus library-card` works on a clean computer; no published file has a line in it; `1.0.0` comes from CI with provenance |
+| **6 · Go public** | The CLI, without the lines: `library-card`, files for strangers, a release workflow, npm publish (§11) | `library-card` built ✓, code review's fixes applied ✓ (step 1 of 4). `npm install --global passtivus && passtivus library-card` works on a clean computer; no published file has a line in it; `1.0.0` comes from CI with provenance |
 | **7 · Web app** | Static client-side web app on `core`, CSP, offline PWA. Where it gets the lines is decided then. | A public site with the same guarantees |
 
 ### Backlog

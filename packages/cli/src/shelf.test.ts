@@ -4,14 +4,18 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
+  statSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Edition, makeEdition } from "./library/edition.ts";
 import { SOURCE, sha256 } from "./library/source.ts";
+import { NoLinesError } from "./lines.ts";
 import { dataFolder, makeShelf } from "./shelf.ts";
 
 describe("dataFolder", () => {
@@ -52,6 +56,9 @@ describe("the shelf", () => {
     );
   const edition = editionOf(files);
   const newer = editionOf(new Map([...files, ["5", '["another line"]\n']]));
+
+  /** Permissions work differently on Windows, and root can do anything. */
+  const noPermissions = process.platform === "win32" || process.getuid?.() === 0;
 
   let folder: string;
   beforeEach(() => {
@@ -100,7 +107,10 @@ describe("the shelf", () => {
   );
 
   it("throws away drafts that never got finished, and nothing else", () => {
-    mkdirSync(join(folder, `lines-${edition.id}.Ab12cD`), { recursive: true });
+    const abandoned = join(folder, `lines-${edition.id}.Ab12cD`);
+    mkdirSync(abandoned, { recursive: true });
+    const yesterday = Date.now() / 1000 - 24 * 60 * 60;
+    utimesSync(abandoned, yesterday, yesterday);
     mkdirSync(join(folder, "lines-of-my-own"));
     writeFileSync(join(folder, "notes.txt"), "mine");
     const shelf = makeShelf(folder, edition);
@@ -109,6 +119,78 @@ describe("the shelf", () => {
     expect(readdirSync(folder).sort()).toEqual(
       [`lines-${edition.id}`, "lines-of-my-own", "notes.txt"].sort(),
     );
+  });
+
+  it("leaves a draft alone that another library-card may be working on", () => {
+    const draft = `lines-${edition.id}.0123abcd`;
+    mkdirSync(join(folder, draft), { recursive: true });
+    makeShelf(folder, edition).save(files);
+    expect(readdirSync(folder).sort()).toEqual([`lines-${edition.id}`, draft]);
+  });
+
+  it("is fine with another library-card that was faster, at any moment", () => {
+    for (const moment of [1, 2]) {
+      let renames = 0;
+      const rename = (from: string, to: string) => {
+        if (++renames === moment) makeShelf(folder, edition).save(files);
+        renameSync(from, to);
+      };
+      mkdirSync(join(folder, `lines-${edition.id}`), { recursive: true });
+      const shelf = makeShelf(folder, edition, { rename });
+      shelf.save(files);
+      expect(renames).toBe(2);
+      expect(shelf.isComplete()).toBe(true);
+      expect(readdirSync(folder)).toEqual([`lines-${edition.id}`]);
+      rmSync(folder, { recursive: true });
+    }
+  });
+
+  it("tries again when something else has the new files open for a moment", () => {
+    const refuse = (code: string) => {
+      throw Object.assign(new Error("no"), { code });
+    };
+    const rename = vi
+      .fn(renameSync)
+      .mockImplementationOnce(renameSync) // finds nothing to move out of the way
+      .mockImplementationOnce(() => refuse("EPERM"))
+      .mockImplementationOnce(() => refuse("EBUSY"));
+    const shelf = makeShelf(folder, edition, { rename });
+    shelf.save(files);
+    expect(rename).toHaveBeenCalledTimes(5);
+    expect(shelf.isComplete()).toBe(true);
+
+    // But not forever, and not when waiting wouldn't help.
+    for (const [code, patience] of [
+      ["EPERM", 0],
+      ["ENOSPC", 5_000],
+    ] as const) {
+      rmSync(shelf.path, { recursive: true });
+      const rename = vi.fn(() => refuse(code));
+      const stuck = makeShelf(folder, edition, { rename, patience });
+      expect(() => stuck.save(files)).toThrow(`(${code})`);
+      expect(rename).toHaveBeenCalledTimes(1);
+      expect(readdirSync(folder)).toEqual([]);
+      shelf.save(files);
+    }
+  });
+
+  it.skipIf(noPermissions)("can be read by whoever can read any other new folder", () => {
+    const usual = join(folder, "usual");
+    mkdirSync(usual, { recursive: true });
+    const shelf = makeShelf(folder, edition);
+    shelf.save(files);
+    expect(statSync(shelf.path).mode).toBe(statSync(usual).mode);
+  });
+
+  it.skipIf(noPermissions)("has saved the lines even if it can't delete the old ones", () => {
+    const old = join(folder, `lines-${newer.id}`);
+    mkdirSync(join(old, "locked"), { recursive: true });
+    writeFileSync(join(old, "locked", "file"), "");
+    chmodSync(join(old, "locked"), 0o555);
+    const shelf = makeShelf(folder, edition);
+    shelf.save(files);
+    expect(shelf.isComplete()).toBe(true);
+    chmodSync(join(old, "locked"), 0o755);
   });
 
   it("keeps what it has if saving fails, and says why", () => {
@@ -121,15 +203,17 @@ describe("the shelf", () => {
     expect(readdirSync(folder)).toEqual([`lines-${edition.id}`]);
   });
 
-  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
-    "doesn't take a file it can't open for one that isn't there",
-    () => {
-      const shelf = makeShelf(folder, edition);
-      shelf.save(files);
-      chmodSync(join(shelf.path, "5.json"), 0o000);
-      expect(() => shelf.read("5")).toThrow(/^Couldn't read the lines in .* \(EACCES\)$/);
-    },
-  );
+  it.skipIf(noPermissions)("says so when it can't open a file, and can replace it", () => {
+    const shelf = makeShelf(folder, edition);
+    shelf.save(files);
+    chmodSync(join(shelf.path, "5.json"), 0o000);
+    expect(() => shelf.read("5")).toThrow(NoLinesError);
+    expect(() => shelf.read("5")).toThrow(
+      `the lines from the show can't be read (EACCES in ${shelf.path}).\nTo get them: `,
+    );
+    shelf.save(files);
+    expect(shelf.read("5")).toEqual(["a line"]);
+  });
 
   it("has no lines without a home folder, and says why it can't save any", () => {
     const shelf = makeShelf(undefined, edition);

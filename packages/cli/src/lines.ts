@@ -18,6 +18,7 @@ const PROBLEMS = {
   missing: "the lines from the show aren't here yet",
   outdated: "this version needs a newer set of the lines from the show",
   damaged: "the lines from the show are damaged",
+  unreadable: "the lines from the show can't be read",
 } as const;
 
 /** The lines aren't part of Passtivus. Everyone gets them once, with library-card. */
@@ -27,9 +28,9 @@ export class NoLinesError extends Error {
   readonly problem: string;
   readonly advice = "To get them: passtivus library-card";
 
-  constructor(problem: keyof typeof PROBLEMS = "missing") {
+  constructor(problem: keyof typeof PROBLEMS = "missing", details?: string) {
     super();
-    this.problem = PROBLEMS[problem];
+    this.problem = PROBLEMS[problem] + (details === undefined ? "" : ` (${details})`);
     this.message = [
       `${this.problem}.`,
       this.advice,
@@ -53,8 +54,7 @@ export function loadPool(options: Options, host: Host): Lines {
   if (famous && length !== undefined) {
     throw new SettingsError("--famous lines come as they are, so --length doesn't go with it");
   }
-  const usual = character === undefined ? String(DEFAULT_LINE_WORDS) : CHARACTER_LENGTH;
-  const lines = loadLines(famous ? ["famous"] : lengthsFrom(length ?? usual), host);
+  const lines = loadLines(famous ? ["famous"] : lengthsFor(options), host);
   const noun = famous ? "famous line" : "line";
   if (character === undefined) return { pool: new LinePool(noun, lines) };
 
@@ -72,6 +72,36 @@ export function loadPool(options: Options, host: Host): Lines {
     );
   }
   return { pool: new LinePool(`${name} ${noun}`, said), character: name };
+}
+
+/** The lengths to pick from, as the names of their files. */
+function lengthsFor({ character, length }: Options): string[] {
+  const usual = character === undefined ? String(DEFAULT_LINE_WORDS) : CHARACTER_LENGTH;
+  return lengthsFrom(length ?? usual);
+}
+
+/** More lines than there are in the show. */
+export const MORE_THAN_ALL = 2 ** 15;
+
+/**
+ * Made-up lines to try settings with while the real ones aren't here. Never make a passphrase
+ * from them. What fails with these fails with the real ones too: there are more of them, and
+ * they're as long as the real ones could be.
+ */
+export function standIns(options: Options): LinePool {
+  const { character, famous } = options;
+  const lengths = lengthsFor(options);
+  // Every length has lines, but not from everybody. Nor is there a famous one of every length.
+  const words = famous
+    ? MAX_LINE_WORDS
+    : Number(character === undefined ? lengths[0] : lengths.at(-1));
+  const credit = { speaker: "Nobody", episode: "S99E01", title: "The Wetsuit" };
+  const spell = (n: number) => n.toString(2).replaceAll("0", "o").replaceAll("1", "i");
+  const rest = " so".repeat(words - 1);
+  return new LinePool(
+    "made-up line",
+    Array.from({ length: MORE_THAN_ALL }, (_, i) => ({ text: spell(i) + rest, credit })),
+  );
 }
 
 /** Loads every line there is, for `check`, or says why it can't. */

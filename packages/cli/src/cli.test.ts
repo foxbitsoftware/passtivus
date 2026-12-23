@@ -22,7 +22,8 @@ import { LookupError } from "./breaches.ts";
 import { EXIT, run } from "./cli.ts";
 import { ClipboardError } from "./clipboard.ts";
 import type { Host } from "./host.ts";
-import { NoLinesError } from "./lines.ts";
+import { EDITION } from "./library/edition.ts";
+import { MORE_THAN_ALL, NoLinesError } from "./lines.ts";
 import { hasRoomToDraw, rowsOf } from "./look.ts";
 import { OPTIONS } from "./options.ts";
 import { CancelledError } from "./password.ts";
@@ -1219,16 +1220,66 @@ describe("import and export", () => {
     expect(disk.settings).toBe(before);
   });
 
-  it("can't check phrase settings without the lines, but saves them", async () => {
-    const read = () => {
-      throw new NoLinesError();
-    };
-    const { type, disk } = computer();
-    const { code } = await type(["import", "x"], '{ "phrase": { "digits": 3 } }', {
-      shelf: fakeShelf(read),
+  describe("without the lines", () => {
+    const shelf = fakeShelf(() => {
+      throw new NoLinesError("unreadable", "EACCES in /home/art/lines");
     });
-    expect(code).toBe(EXIT.ok);
-    expect(JSON.parse(disk.settings ?? "")).toEqual({ phrase: { digits: 3 } });
+
+    it.each([
+      { digits: 3 },
+      { character: "Kramer", length: "4-6", caps: 6 },
+      { famous: true, digits: 5, caps: 3 },
+      { lines: 8, bits: 150 },
+    ])("saves %j, and says that it couldn't try everything", async (phrase) => {
+      const { type, disk } = computer();
+      const { code, stdout } = await type(["import", "x"], JSON.stringify({ phrase }), { shelf });
+      expect(code).toBe(EXIT.ok);
+      expect(JSON.parse(disk.settings ?? "")).toEqual({ phrase });
+      expect(stdout).toContain(
+        "\n\n  The lines from the show can't be read (EACCES in /home/art/lines), so the\n" +
+          "  settings for phrases couldn't be fully tried.\n" +
+          "  To get them: passtivus library-card\n\n",
+      );
+    });
+
+    it.each([
+      [{ digits: -1 }, "Digits must be a whole number from 0 to 64"],
+      [{ lines: 0 }, "Lines must be a whole number from 1 to 8"],
+      [{ length: "99" }, "Length must be from 2 to 12 words"],
+      [{ place: "nowhere" }, 'Place must be "end" or "random"'],
+      [{ "symbol-set": "aa" }, "The symbol set can only hold"],
+      [{ bits: 5000 }, "5000 bits is out of reach"],
+      [{ length: "4-6", caps: 5 }, "Can't capitalize 5 of 4 words"],
+      [{ digits: 0, symbols: 0 }, "is a quote, not a password"],
+      [{ digits: 1, symbols: 0 }, "That's below the 20-bit minimum, whatever the lines are"],
+      [{ lowercase: true, sep: "", lines: 8 }, "nothing shows where one word ends"],
+    ])("refuses %j, which no lines would help, and saves nothing", async (phrase, message) => {
+      const { type, disk } = computer();
+      const { code, stderr } = await type(["import", "x"], JSON.stringify({ phrase }), { shelf });
+      expect(code).toBe(EXIT.error);
+      expect(stderr).toContain(`the settings for "phrase" don't work: `);
+      expect(stderr).toContain(message);
+      expect(disk.settings).toBeUndefined();
+      // The real ones are refused too, so nobody is turned away without a reason.
+      const { code: withLines } = await computer().type(
+        ["import", "x"],
+        JSON.stringify({ phrase }),
+      );
+      expect(withLines).toBe(EXIT.error);
+    });
+
+    it("tries settings with more made-up lines than there are real ones", () => {
+      const { credits: _, famous: __, ...pools } = EDITION.lines;
+      const all = Object.values(pools).reduce((sum, { size }) => sum + size, 0);
+      expect(MORE_THAN_ALL).toBeGreaterThan(all);
+    });
+
+    it("has nothing to add for a word list", async () => {
+      const { type } = computer('{ "phrase": { "digits": 3 } }');
+      const { code, stdout } = await type(["import", "x"], LIST, { shelf });
+      expect(code).toBe(EXIT.ok);
+      expect(stdout).not.toContain("couldn't be fully tried");
+    });
   });
 
   it("says so when saved settings are part of the problem", async () => {

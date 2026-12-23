@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import { hatch, RefusedError, SettingsError, type WordPool } from "@passtivus/core";
 import type { Host } from "./host.ts";
 import { NoLinesError } from "./lines.ts";
-import { done, page, type Section, withCommand } from "./look.ts";
+import { done, page, type Section, sentence, withCommand } from "./look.ts";
 import type { Mode, Options } from "./options.ts";
-import { phrasePlan } from "./phrase.ts";
+import { checkWithoutLines, phrasePlan } from "./phrase.ts";
 import {
   loadSettings,
   makeWordList,
@@ -24,13 +24,19 @@ export function importCommand(path: string, tinsel: boolean, host: Host): void {
   const text = host.readFile(path).replace(/^\uFEFF/, "");
   const isSettings = /^\s*[{[]/.test(text);
   const { settings, report } = isSettings ? importSettings(text, host) : importWords(text, host);
-  tryOut(settings, host);
+  const noLines = tryOut(settings, host);
   host.settingsFile.write(settingsText(settings));
   const [[first = "", ...others] = [], ...rest] = report;
   const sections = [
     joke(tinsel, host),
     [`${done(tinsel, host)}${first}`, ...others.map((line) => (tinsel ? `  ${line}` : line))],
     ...rest,
+    noLines && isSettings
+      ? [
+          `${sentence(noLines.problem)}, so the settings for phrases couldn't be fully tried.`,
+          withCommand(noLines.advice, host),
+        ]
+      : [],
     [host.style("dim", `Saved in ${host.settingsFile.path}`)],
   ];
   host.stdout(page(sections, host));
@@ -158,13 +164,16 @@ export function parseWordList(text: string): {
   return { words: [...words], skipped, repeats };
 }
 
-/** Plans with the new settings, so that they can't be saved if no command could use them. */
-function tryOut(settings: Settings, host: Host): void {
+/**
+ * Plans with the new settings, so that they can't be saved if no command could use them. If that
+ * takes lines that aren't here, it checks what it can, and returns what's wrong with the lines.
+ */
+function tryOut(settings: Settings, host: Host): NoLinesError | undefined {
+  let noLines: NoLinesError | undefined;
   const attempt = (mode: Mode, plan: (options: Options) => unknown) => {
     try {
       plan(withSaved({}, settings[mode]).options);
     } catch (error) {
-      if (error instanceof NoLinesError) return; // It can't tell without them.
       if (error instanceof SettingsError || error instanceof RefusedError) {
         throw new SettingsError(`the settings for "${mode}" don't work: ${error.message}`);
       }
@@ -172,9 +181,18 @@ function tryOut(settings: Settings, host: Host): void {
     }
   };
   if (settings.phrase) {
-    attempt("phrase", (options) => phrasePlan(options, { regifted: false, tinsel: false }, host));
+    attempt("phrase", (options) => {
+      try {
+        phrasePlan(options, { regifted: false, tinsel: false }, host);
+      } catch (error) {
+        if (!(error instanceof NoLinesError)) throw error;
+        noLines = error;
+        checkWithoutLines(options);
+      }
+    });
   }
   if (settings.words) attempt("words", (options) => wordsPlan(options, settings["word-list"]));
+  return noLines;
 }
 
 function count(n: number): string {
