@@ -10,7 +10,9 @@
 
 **Script:** `tools/corpus-builder/spike.mjs` builds the pools. A separate throwaway script ran zxcvbn-ts 4.3 for the untargeted estimates.
 
-> **These are the spike's numbers, kept as a record.** The finished builder (`npm run corpus:build`) filters more, so its pools are smaller: 4,504 five-word lines (12.1 bits) rather than 6,937, mostly because the spike's generic-line rule missed contractions such as "whats". Current numbers are in PLAN.md §5–7 and `tools/corpus-builder/pools.lock.json`.
+> **These are the spike's numbers, kept as a record.** The finished builder (`npm run corpus:build`) filters more, so its pools are smaller: 4,504 five-word lines (12.1 bits) rather than 6,937, mostly because the spike's generic-line rule missed contractions such as "whats". Current numbers are in PLAN.md §5–7 and `packages/cli/src/library/pools.lock.json`.
+>
+> **The quotes are gone.** This report used to have real lines from the show in it, and the script a list of 18 famous ones to look for. Lines from the transcripts don't belong in this repository (PLAN.md §11), so they're described instead, and the script no longer looks for those 18.
 
 **Reproduce:**
 ```bash
@@ -78,7 +80,7 @@ zxcvbn-ts results over 400 random default phrases:
 | *6 random corpus words* | *93* | *102* | *111* |
 
 **These numbers are wildly inflated.**
-- zxcvbn rates `these pretzels are making me thirsty` plus "47!" at **103 bits**, yet that exact line is a meme that sits in public quote lists.
+- zxcvbn rates one of the show's best-known lines plus "47!" at **103 bits**, yet that exact line is a meme that sits in public quote lists.
 - zxcvbn treats each word as an independent dictionary pick and doesn't model sentences, so any real sentence looks far stronger than it is.
 
 **Conclusion:** off-the-shelf estimators can't produce a trustworthy untargeted number for real lines. Showing one would mislead people. Building a real one would require a language model trained on general English, which belongs in the backlog. Until then, the honest display is the guaranteed (targeted) number, plus a plain-language note that generic attackers have a harder time than that, by an amount nobody can measure reliably.
@@ -96,7 +98,7 @@ A line is "generic" when every word is among the 1,000 most common English words
 | Top 1,000 words | 20% | 6,937 | 12.8 |
 | Top 3,000 words | 31% | 6,050 | 12.6 |
 
-The most repeated 5-word lines are exactly this kind: "what are you talking about" (67 times), "what are you doing here" (38), "whats the matter with you" (25).
+The most repeated 5-word lines are exactly this kind: questions that anybody asks. The top three are said 67, 38 and 25 times.
 
 **Recommendation:** drop generic lines (top-1,000 rule) by default.
 - It costs 0.3 bits.
@@ -111,15 +113,15 @@ The most repeated 5-word lines are exactly this kind: "what are you talking abou
 |---|---|---|
 | **S01E01 merges two episodes.** The pilot ("Good News, Bad News") and "The Stakeout" share one ID. | 557 lines vs. a median of 308; 28 mention Vanessa (The Stakeout's love interest) | Find the boundary row and split the episode, so credits are right |
 | **Setting/stage rows split across columns.** For example, Character = `[Setting`, Dialogue = `Night club]`. | 510 rows | Drop rows whose speaker starts with `[` or `(` (done in the spike) |
-| **Inline stage directions** such as `(pointing at Georges shirt)` | 8,839 rows (16%); 18 unclosed | Strip `(…)` and `[…]`; handle unclosed ones |
+| **Inline stage directions** such as what someone points at | 8,839 rows (16%); 18 unclosed | Strip `(…)` and `[…]`; handle unclosed ones |
 | **Speaker variants** such as `JERRY (TO GEORGE)`, `ELAINE + JERRY` | 1,602 raw → 1,096 after cleanup | Strip parentheticals, normalize `+` to `&`; group speakers stay ("Jerry & George") |
 | **Missing apostrophes in early seasons** ("dont", "theyre") | Widespread | None needed: normalization removes all apostrophes anyway |
-| **Fragments from ellipses.** "I can't believe it, I..." becomes `i cant believe it i`. | Common | Treat `...` as a pause rather than a sentence end, or drop lines ending in a dangling word ("i", "the", "and") |
+| **Fragments from ellipses.** Someone who trails off after "I..." leaves a line that ends in `i`. | Common | Treat `...` as a pause rather than a sentence end, or drop lines ending in a dangling word ("i", "the", "and") |
 | **Sentences with digits** | 895 | Dropped, so they never mix with random digits |
 | **Two-part episodes** under one ID, with "(1)" in the title | e.g. S05E18 has 730 lines | Fine as is |
 
 **Famous-line check.**
-- 11 of 18 well-known lines appear as exact sentences: "these pretzels are making me thirsty" (said 8 times), "serenity now" (13), "hello newman" (15) and others.
+- 11 of 18 well-known lines appear as exact sentences, the most frequent ones 8, 13 and 15 times.
 - 3 appear only inside longer sentences.
 - 4 aren't found verbatim, either because of wording differences or because splitting broke them up.
 
@@ -129,18 +131,7 @@ So detecting famous lines must use substring matching, not exact sentences.
 
 ## Sample default phrases (raw, before the generic and fragment filters)
 
-```
-thats what they tell me 54!         George, "The Slicer" (S09E07)
-i wear it under sweaters 84@        George, "The Baby Shower" (S02E10)
-so hows cindy the maid 42?          George, "The Maid" (S09E19)
-he had to be institutionalized 76!  Jerry, "The Jacket" (S02E03)
-theyre a crazy religious cult 49@   Kramer, "The Checks" (S08E07)
-im gonna call the cops 39@          Jerry, "The Opera" (S04E09)
-george costanza come in here 18#    Jerry, "The Invitations" (S07E24)
-i cant believe it i 28#             Susan, "The Opera" (S04E09)   ← ellipsis fragment
-```
-
-They read naturally, and the credits work.
+Eight random ones read naturally, and the credits work. One of them was a fragment left by an ellipsis.
 
 ---
 

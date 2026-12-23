@@ -439,8 +439,8 @@ Steps 1 to 7 make the lines: that's `library-card`, and the first part of `npm r
 
 ```
 $ passtivus
-theyre a crazy religious cult 49@
-  — Kramer, "The Checks" (S08E07)
+nobody irons a wetsuit twice 49@
+  — Nobody, "The Wetsuit" (S99E01)
 
 22 bits · Shrinkage (weak) · good for everyday logins
 That's against someone who knows it's from the show. Others face more work.

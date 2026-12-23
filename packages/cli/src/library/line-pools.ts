@@ -122,7 +122,7 @@ const ODD_SOUND =
   /^(oh{2,}|hu{2,}h+|huh{2,}|(hu){2,}h*|ye{2,}a+h+|yea{2,}h+|yeah{2,}|w+h*o+a+h+|w+h+o{2,}a+|a+w{2,}h*|a{2,}w+h*)$/;
 /** Pieces of a word that lost the rest: "s a nice lamp", "wh whats that". */
 const FRAGMENT = /^(m|s|ll|re|ve|wh)$/;
-/** Little words that people stumble over: "I, I returned that book." */
+/** Little words that people stumble over: "I, I painted the canoe." */
 const STUMBLES = new Set(
   `i a an the and or but to of in on he she it we you they im its is are was my your his that
    this so if with for`.split(/\s+/),
