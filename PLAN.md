@@ -161,7 +161,7 @@ Phrase-mode output says this in one line, so nobody has to read the docs to find
    - All lowercase *and* no separator is refused unless `--force` is given. The strength then allows for the ambiguity: it assumes that every result can be read in as many ways as the worst one.
    - Separators and symbol sets can't contain letters, so the words always stand out. Different picks therefore always give different strings, which is what makes the count exact.
 5. **Secrets never go on the command line.** `check` reads from a hidden prompt or a pipe, and `rehearse` from a hidden prompt, never from arguments, which end up in shell history and in `ps`. The helper that clears the clipboard gets the passphrase through stdin too.
-6. **No network, no telemetry, no logs** of generated output.
+6. **No telemetry, no logs, and no network** unless someone types `--out-there`, which looks a password up in known breaches. See "Going online" below. It can't be saved as a setting, so every time is asked for.
 7. **A bare line is a quote, not a password.** Phrase output always includes at least one random digit or symbol; a bare line needs `--force`.
 8. **Only generated changes count.** Digits, symbols and capitals add strength only when Passtivus picks them at random. Adding "1!" yourself adds about nothing, because cracking rules try that first.
 
@@ -214,6 +214,30 @@ Tiers are based on the targeted number. The number is always shown next to the t
 | ≥ 80 | **Master of your domain** |
 
 `--bits <n>` works in both modes. Phrase mode reaches the target by moving extras to random spots, then adding up to 2 digits and a symbol, then adding a line (8 at most). It only changes what the other options leave open.
+
+### Going online: `--out-there`
+
+`passtivus airing --out-there` looks up a password in [Pwned Passwords](https://haveibeenpwned.com/Passwords), Have I Been Pwned's list of leaked ones. `regift` and `words` take it too, and flag a result that has leaked.
+
+**What's sent.** The first 5 characters of the password's SHA-1 hash, to `api.pwnedpasswords.com`, over HTTPS. The answer has every leaked hash that starts with those (about 2,000), and the match happens here. The password and the rest of its hash are never sent. Filler in the answer (`Add-Padding`) keeps its size from telling an eavesdropper which part of the list it is.
+
+**What that costs.** Those 5 characters are 20 bits. Whoever sees them (the service, or anyone with its logs) and guesses that Passtivus made the password can drop all but one in a million candidates:
+
+| Made with | Worth | To someone who saw the request |
+|---|---|---|
+| The default phrase | 22 bits | about 2 bits |
+| `--lines 2 --place random` | 43 bits | about 23 bits |
+| `words` | 72 bits | about 52 bits |
+
+- That's why it's off unless asked for, and why a generated result says what's left.
+- It's also why the request doesn't say that it comes from Passtivus: that would tell them what to try. The API doesn't require it to, and only recommends it.
+- It helps most with passwords that people bring to `airing`. Something generated with random digits and a symbol is very unlikely to have leaked.
+
+**What it changes**
+- **It flags, and never rerolls** (Rule 3). The strength shown for a generated result stays the recipe's.
+- **A leaked password is worth 31 bits at most** in `airing`, however random it looks: the list has about 2.04 billion entries (2^30.9; measured in December 2026 from 8 of its 2^20 parts), and attackers go through all of it.
+- **"Not in it" is no praise.** The report says that it doesn't make a password strong.
+- **If the lookup fails, so does the command** (exit code 1), before it prints anything. An answer in any other format counts as a failure, such as the sign-in page of a hotel's Wi-Fi. Otherwise it could pass for "not found".
 
 ### `check` is an estimate, not a measurement
 
@@ -520,7 +544,21 @@ An option that belongs to another command is an error, not ignored: `passtivus -
 - Text wraps between words, at 80 columns or less. Under 80 columns, the graphics give way to the text. If the terminal is resized, the next thing drawn goes by its new size.
 - Nothing of this is in piped output. Reports such as `check` have the same parts there, without the margin.
 
-**Principle:** every easter egg is an *alias* for a plainly named, discoverable feature. Eggs never hide functionality.
+**Names:** where a feature has a name from the show, that's its main name: the help lists it first, and messages, examples and `export` use it. Its plain name always works too, and the help has it right next to the other, with a description that makes sense without knowing the show. So the jokes never hide what something does.
+
+| Main name | Plain name |
+|---|---|
+| `passtivus regift` | `phrase`, or nothing at all |
+| `passtivus airing` | `check` |
+| `--yada` | `--mask` |
+| `--feats-of-strength` | `--explain` |
+| `--close-talker` | `--sep ""` |
+| `--low-talker` | `--lowercase` |
+| `--no-double-dip` | `--no-repeats` |
+| `--out-there` | `--breach-check` |
+
+- An error about something that was typed calls it what was typed.
+- `--json` keeps its plain field names and values, since programs read those.
 
 ---
 
@@ -558,6 +596,7 @@ A ✓ marks the eggs that are built: all but one.
 | **That's gold!** | requesting ≥ 100 bits | Kenny Bania cameo. The trigger is the request, because strength belongs to the settings, not the string. | ✓ |
 | **Serenity now!** | 10+ rerolls in interactive mode | Frank's reminder to relax, plus the reminder that picking your favorite costs bits | ✓ |
 | **Get out!** | Ctrl+C in interactive mode or a hidden prompt | Elaine-style shove | ✓ |
+| **It's out there** | `--out-there` finds the password in a breach | *"It's out there, and it's loving every minute of it."* | |
 | *(later)* **Peterman** | `--peterman` | Describes your passphrase in catalog prose | |
 
 ---
@@ -625,7 +664,8 @@ The first release is words mode, so it doesn't wait on phrases.
 | **3 · Corpus** | Spike, `corpus:fetch`, `corpus:build`, line pools with filters, script wordlist (now the words default) and `--canon`, famous lines | Pools build reproducibly from a pinned source ✓ (`pools.lock.json`); code review's fixes applied ✓; merged (PR #5) ✓. |
 | **4 · Phrase mode** | `phrase`/`regift`, `--lines`, `--length`, extras, credit lines, "good for" guidance, `check`; phrase becomes the default | Default phrases read naturally ✓ and show the guaranteed number ✓; code review's fixes applied ✓; merged (PR #6) ✓. |
 | **5 · Depth & fun** | Character mode, `rehearse`, remaining eggs, interactive mode (space rerolls, `c` copies, `q` quits), clipboard auto-clear, `pools`, `import`/`export` | CLI 1.0: built ✓; code review's fixes applied ✓; merged (PR #7) ✓. |
-| **5.5 · CLI styling** | Room between the parts of the output, color with a meaning, and terminal graphics: a strength meter, bars, a wordmark, key hints, a live countdown (§9) | Every command is easy to scan on light and dark terminals; piped passphrases, settings and errors don't change by a byte; no new dependencies. Built ✓; code review's fixes applied ✓; awaiting merge (PR #8). |
+| **5.5 · CLI styling** | Room between the parts of the output, color with a meaning, and terminal graphics: a strength meter, bars, a wordmark, key hints, a live countdown (§9) | Every command is easy to scan on light and dark terminals; piped passphrases, settings and errors don't change by a byte; no new dependencies. Built ✓; code review's fixes applied ✓; merged (PR #8) ✓. |
+| **5.6 · Show names and breach check** | The show's names come first in the help, messages and saved settings, and the plain ones still work (§9); `--out-there` looks passwords up in known breaches (§5) | Everything that worked before still does; nothing goes online without `--out-there`; checked against the real API |
 | **6 · Go public + web** | Going-public checklist, npm publish, static client-side web app on `core`, CSP, offline PWA | Public CLI and site with the same guarantees |
 
 ### Backlog
@@ -634,16 +674,8 @@ The first release is words mode, so it doesn't wait on phrases.
   - Needs part-of-speech tagging and verb forms in the builder.
   - Lines that differ only in swappable words must count once.
 - **Untargeted estimate.** A language model of general English (with no Seinfeld knowledge) could estimate how hard a line is for a generic attacker. zxcvbn can't; see the spike.
-- **Breach check (research).** Check suggested passphrases against Have I Been Pwned's Pwned Passwords and flag risky ones. To settle:
-  - **Privacy.** The range API uses k-anonymity:
-    - Only the first 5 characters of the password's SHA-1 hash leave the machine, and the match happens locally.
-    - Optional response padding hides how many matches came back.
-    - The passphrase and its full hash are never sent.
-  - **Network.** This breaks Rule 6 (no network), so it must be opt-in (`--breach-check`) and clearly labeled. In the web app, the CSP allows that one host only when the check is on.
-  - **Flag or reroll?** Rerolling known-breached outputs would be a defined exception to Rule 3, like `--no-double-dip`. Its entropy cost is negligible, since so few outputs are affected. Pick one and document the math.
-  - **Where it helps most:** `check` (passwords people bring), `--famous`, and bare lines. Random digits and symbols make a generated phrase very unlikely to appear in a breach.
-  - **Offline option.** The full dataset is tens of GB, but a compact filter (for example, a Bloom filter of the most common entries) might allow a check with no network.
-  - **Prior art:** zxcvbn-ts has a pwned matcher (`@zxcvbn-ts/matcher-pwned`).
+- **Breach check without going online.** The full list is tens of GB, but a compact filter (for example, a Bloom filter of the most common entries) might allow `--out-there` with no network, and with nothing given away (§5).
+- **Breach check in the web app.** The API allows requests from any site. The CSP allows that one host only when the check is on.
 - **Bring your own corpus.** `--corpus <path>` (CLI) and a local file picker (web), if the going-public decision is to stop bundling lines.
 - **Line templates.** Real sentence shapes with every content word blanked; a middle ground for the public build.
 - **Episode mode**, **Peterman**, a **standalone binary** for Homebrew.
