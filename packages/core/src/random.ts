@@ -1,6 +1,6 @@
 /**
  * Unbiased random choices. This is the only place core turns random bits into
- * decisions, so everything else inherits its guarantees (PLAN.md §5, rules 1–2).
+ * decisions, so everything else inherits its guarantees.
  */
 
 /**

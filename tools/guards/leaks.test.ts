@@ -39,7 +39,7 @@ describe("checkFile: paths", () => {
   });
 
   it.each([
-    "PLAN.md",
+    "README.md",
     "corpus-notes.md",
     "packages/core/data/famous/lines.json",
     "packages/core/src/lines.ts",

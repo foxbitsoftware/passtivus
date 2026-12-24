@@ -21,7 +21,7 @@ const PASTE_GAP = 50;
 
 /**
  * Reads a password: typed where nobody can see it, or whatever is piped in. It never comes
- * from the command line, which ends up in the shell's history (PLAN.md §5, rule 5).
+ * from the command line, which ends up in the shell's history.
  */
 export async function readPassword(
   prompt: string,

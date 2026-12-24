@@ -1,6 +1,5 @@
 # Stages a release on npm when a version tag, such as v1.0.0, is pushed. It takes the owner twice
 # to make it public: once for the "npm" environment here, and then on npm, with a second factor.
-# PLAN.md §11 ("Releasing") has the steps.
 name: Release
 
 on:

@@ -1,6 +1,6 @@
 /**
  * Rules that keep transcripts, generated line pools, oversized files and the
- * owner's personal email addresses out of the repository (PLAN.md §11).
+ * owner's personal email addresses out of the repository.
  *
  * The git hooks apply them to staged files and the commit's identity; CI
  * applies them to every tracked file and every commit.

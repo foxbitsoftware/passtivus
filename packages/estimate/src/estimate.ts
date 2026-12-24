@@ -1,7 +1,7 @@
 /**
  * Estimates how strong an existing password is. Nobody can measure that without knowing
  * how it was made, so this errs on the low side: it looks at the password in several ways
- * and goes by the one that makes it weakest (PLAN.md §5).
+ * and goes by the one that makes it weakest.
  */
 
 import { CANON, CHARACTER_WORDS, SCRIPT, type WordPool, waysToRead } from "@passtivus/core";

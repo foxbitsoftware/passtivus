@@ -1,6 +1,6 @@
 /**
  * Passtivus core: passphrase generation and strength math, with no dependencies.
- * Runs unchanged in Node and in browsers. See PLAN.md §5 for the rules it keeps.
+ * Runs unchanged in Node and in browsers.
  */
 
 export { EGGS, type Egg, type EggEvent, hatch } from "./eggs/registry.ts";

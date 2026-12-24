@@ -1,6 +1,6 @@
 /**
  * What it costs to leave nothing between words, not even capitals: "pen" + "dant" then reads
- * the same as "pendant", so an attacker gets several picks with one guess (PLAN.md §5, rule 4).
+ * the same as "pendant", so an attacker gets several picks with one guess.
  */
 
 /**

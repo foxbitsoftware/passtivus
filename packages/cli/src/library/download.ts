@@ -1,6 +1,6 @@
 /**
  * Downloads the transcripts, for library-card. Besides breaches.ts, this is the only code that goes
- * online (PLAN.md §5, "Going online"). The request says nothing about whoever makes it.
+ * online. The request says nothing about whoever makes it.
  */
 import { get as getPlain, type IncomingMessage } from "node:http";
 import { get as getSecure } from "node:https";
