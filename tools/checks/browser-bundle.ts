@@ -26,7 +26,8 @@ export async function bundleForBrowser(entry: string): Promise<string> {
     const [chunk] = output;
     problems.push(...[...chunk.imports, ...chunk.dynamicImports].map((id) => `imports ${id}`));
     if (output.length > 1) problems.push(`needs ${output.length} files instead of one`);
-    if (/\bMath\.random\b/.test(chunk.code)) problems.push("uses Math.random (PLAN.md §5, rule 1)");
+    if (/\bMath\.random\b/.test(chunk.code))
+      problems.push("uses Math.random, which can be predicted");
     if (problems.length > 0) throw new Error(problems.join("\n"));
     return chunk.code;
   } finally {

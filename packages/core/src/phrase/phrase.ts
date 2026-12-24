@@ -160,7 +160,7 @@ function reach(
   throw new SettingsError(`${bits} bits is out of reach with these settings`);
 }
 
-/** Random spots first, then more digits and symbols, then another line (PLAN.md §5). */
+/** Random spots first, then more digits and symbols, then another line. */
 function* shapes(options: PhraseOptions): Generator<Shape> {
   const { lines: fewest, extras: plain } = plainShape(options);
   const extras = [plain];

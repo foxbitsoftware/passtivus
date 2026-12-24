@@ -15,7 +15,7 @@ const README = "README.md";
 const MANUAL = "docs/manual.md";
 /** Pages that people read, rather than the ones we work with. */
 const PAGES = [README, MANUAL, "CONTRIBUTING.md", "SECURITY.md"];
-const ALL = [...PAGES, "PLAN.md", "CLAUDE.md", "docs/corpus-spike.md"];
+const ALL = [...PAGES, "CLAUDE.md", "docs/corpus-spike.md"];
 
 describe("the names from the show", () => {
   // The first name of each command is the main one. "export" has no other, but `vandelay` does both.
@@ -131,6 +131,14 @@ describe("links", () => {
       if (anchor !== undefined) expect(anchorsIn(read(path)), link).toContain(anchor);
     }
   });
+
+  // It's only on the owner's computer, where a link to it would lead somewhere.
+  it.each([...PAGES, "packages/core/README.md", "packages/estimate/README.md"])(
+    "don't lead to the plan: %s",
+    (page) => {
+      expect(read(page)).not.toMatch(/\bplan\.md\b/i);
+    },
+  );
 
   it("work anywhere in the README's copy on npm", () => {
     const links = linksIn(absoluteLinks(read(README)));

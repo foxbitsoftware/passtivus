@@ -4,9 +4,9 @@ Bug reports, ideas and pull requests are welcome. For anything bigger than a fix
 
 ## Three rules
 
-- **Nothing from the show.** No lines, no transcripts and no quotes, in code, tests, docs, commit messages or issues. Use made-up ones, such as "nobody irons a wetsuit twice". Single words are fine. The only exceptions are the one real line in the README, which the manual shows too, and the catchphrases in the easter eggs (PLAN.md §10).
-- **Never weaken the randomness, and never overstate the strength.** [PLAN.md](PLAN.md) §5 has the rules. A new option needs a test that the strength shown is exact.
-- **The name from the show comes first,** in the help, the messages and the docs. A new command or option gets a plain name too (PLAN.md §9).
+- **Nothing from the show.** No lines, no transcripts and no quotes, in code, tests, docs, commit messages or issues. Use made-up ones, such as "nobody irons a wetsuit twice". Single words are fine. The only exceptions are the one real line in the README, which the manual shows too, and the catchphrases in the easter eggs.
+- **Never weaken the randomness, and never overstate the strength.** [CLAUDE.md](CLAUDE.md#security-invariants-dont-break-these) has the rules. A new option needs a test that the strength shown is exact.
+- **The name from the show comes first,** in the help, the messages and the docs. A new command or option gets a plain name too.
 
 ## Getting started
 
@@ -43,7 +43,7 @@ packages/cli       the passtivus command, and the part that builds the lines
 tools/             the word lists' builder, the checks, the leak guard and the git hooks
 ```
 
-[CLAUDE.md](CLAUDE.md) has more about how the code fits together. It's written for a coding assistant, but it's just as true for people. [PLAN.md](PLAN.md) has the reasons behind it.
+[CLAUDE.md](CLAUDE.md) has more about how the code fits together. It's written for a coding assistant, but it's just as true for people.
 
 ## Why the lines aren't here
 
@@ -52,7 +52,7 @@ Phrases are picked from lines that are built from fan-made transcripts. Neither 
 ## Your pull request
 
 - Keep it to one thing, and run `npm run check` first.
-- Change the docs along with the code: the README for the tour, [the manual](docs/manual.md) for the details, and `PLAN.md` for a decision.
+- Change the docs along with the code: the README for the tour, and [the manual](docs/manual.md) for the details.
 - A new dependency needs a good reason. `core` has none, and stays that way.
 - **The email address in your commits becomes public** with them. To keep yours private, use [the one that GitHub gives you](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-email-preferences/setting-your-commit-email-address).
 - What you contribute is under the [MIT license](LICENSE), like everything else here.

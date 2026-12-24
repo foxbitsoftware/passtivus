@@ -74,7 +74,7 @@ function creditText({ speaker, title, episode }: Credit): string {
   return `${speaker}, "${title}" (${episode})`;
 }
 
-/** What the number means, so nobody has to read the docs to find out (PLAN.md §5). */
+/** What the number means, so nobody has to read the docs to find out. */
 function guidance(
   { strength, bare }: PhraseRecipe,
   {

@@ -46,6 +46,9 @@ corpus/
 packages/*/data/lines/
 **/lines/[0-9]*.json
 
+# --- The plan (the owner's, kept locally) ---
+/PLAN.md
+
 # --- Caches ---
 .cache/
 .eslintcache

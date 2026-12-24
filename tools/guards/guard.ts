@@ -128,7 +128,7 @@ function main(mode: string | undefined): number {
   if (findings.length > 0) {
     process.stderr.write(`guard: ${findings.length} problem(s) found:\n`);
     for (const { path, reason } of findings) process.stderr.write(`  ${path}: ${reason}\n`);
-    process.stderr.write("See PLAN.md §11 (Going public, and staying clean).\n");
+    process.stderr.write("CONTRIBUTING.md says what doesn't belong here, and why.\n");
     return 1;
   }
   if (checked) process.stderr.write(`guard: ${checked} checked, nothing leaking.\n`);

@@ -1,7 +1,7 @@
 /**
  * Looks passwords up in Pwned Passwords, Have I Been Pwned's list of leaked ones. The only code
- * that goes online with anything about a password, and only for --out-there (PLAN.md §5, "Going
- * online"). The other code that goes online is library/download.ts.
+ * that goes online with anything about a password, and only for --out-there. The other code that
+ * goes online is library/download.ts.
  */
 import { createHash } from "node:crypto";
 import { hatch, wholeBits } from "@passtivus/core";

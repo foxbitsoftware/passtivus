@@ -1,6 +1,6 @@
 /**
  * Strength math: how many bits a recipe guarantees against an attacker who knows
- * Passtivus, the settings and every pool (PLAN.md §5). Strength belongs to the
+ * Passtivus, the settings and every pool. Strength belongs to the
  * settings, never to one particular output, so nothing here sees a passphrase.
  */
 

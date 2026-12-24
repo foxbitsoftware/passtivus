@@ -26,7 +26,7 @@ import { loadSettings, type Settings, withSaved } from "./settings.ts";
 import { suggest } from "./suggest.ts";
 import { wordsPlan } from "./words.ts";
 
-/** Exit codes (PLAN.md §6): 0 OK, 1 error, 2 refused as too weak. */
+/** Exit codes: 0 OK, 1 error, 2 refused as too weak. */
 export const EXIT = { ok: 0, error: 1, refused: 2 } as const;
 export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
 
@@ -202,7 +202,7 @@ export async function run(argv: readonly string[], outside: Host): Promise<ExitC
   }
 }
 
-/** Tinsel is for people: piped output never has any (PLAN.md §10). Without it, nothing has color. */
+/** Tinsel is for people: piped output never has any. Without it, nothing has color. */
 function dress(options: Options, outside: Host) {
   const saved = savedSettings(options, outside);
   const plain = options["no-tinsel"] || (!(saved instanceof Error) && saved["no-tinsel"]);

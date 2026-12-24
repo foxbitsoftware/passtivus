@@ -109,7 +109,7 @@ Most have a plain name as well, for customs forms: `airing` is also `check`, and
 - **Passwords and passphrases are never stored or logged,** and never read from the command line, where your shell would save them.
 - **You can turn off the jokes,** the color and the graphics: `--no-tinsel`.
 
-[PLAN.md](PLAN.md) has the full security model. Found a hole in it? [SECURITY.md](SECURITY.md) says how to tell us privately. For anything else you'd like to change, there's [CONTRIBUTING.md](CONTRIBUTING.md).
+Found a hole in any of this? [SECURITY.md](SECURITY.md) says how to tell us privately. For anything else you'd like to change, there's [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## The fine print
 

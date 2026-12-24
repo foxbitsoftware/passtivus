@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Passtivus is a Seinfeld-themed passphrase generator: a CLI now, with a static web app planned later. [PLAN.md](PLAN.md) is the source of truth for the following, so read the relevant section before building a feature:
+Passtivus is a Seinfeld-themed passphrase generator: a CLI now, with a static web app planned later. `PLAN.md` is the source of truth for the following, so read the relevant section before building a feature:
 - decisions (§2)
 - the security model (§5)
 - architecture (§6)
@@ -13,6 +13,11 @@ Passtivus is a Seinfeld-themed passphrase generator: a CLI now, with a static we
 - easter eggs (§10)
 - public-readiness rules (§11)
 - roadmap and backlog (§12)
+
+**`PLAN.md` isn't in the repository** (the owner's decision, December 24, 2026). Git ignores it, and the owner has it on their own computer.
+- Keep it up to date there, but never commit it, and mention it nowhere but in this file.
+- A clone or another worktree doesn't have it. If it's missing, ask the owner.
+- Commits from before that still have it. Checking one out overwrites the local file without a warning, and going back deletes it, so copy it somewhere else first.
 
 `packages/cli/src/library/pools.lock.json` holds the real pool sizes. [docs/corpus-spike.md](docs/corpus-spike.md) is the early measurement behind the plan, and its numbers are out of date.
 
@@ -120,7 +125,9 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - CI can't rebuild, because it has no transcripts. `library.test.ts` and `corpus-builder.test.ts` use made-up fixtures, and `committed.test.ts` checks the committed files against each other and the lock.
 - `spike.mjs` is the old measuring script, kept only so docs/corpus-spike.md can be reproduced.
 
-## Security invariants (PLAN.md §5; don't break these)
+## Security invariants (don't break these)
+
+PLAN.md §5 has the reasons.
 
 - **Randomness:** only `crypto.getRandomValues`, with rejection sampling. No `Math.random` and no modulo bias.
 - **Uniform picks:** every pick is uniform over its pool, and each distinct line counts once. Modes choose *which* pool, never the odds within it.
@@ -152,5 +159,5 @@ Core has zero runtime dependencies. Inject anything host-specific (the RNG, the 
 - **Dependency budget:** core has none, and the CLI has only core and estimate (it shells out to the system's clipboard tool). zxcvbn-ts is only in `estimate`, which the CLI loads only for `check`.
 - **Packages:** each package's `files` ships only `dist/` (npm adds the README and the license). They're not `"private": true` anymore since the launch PR (PLAN.md §11, "Going public"), so nothing stops `npm publish`: never run it without `--dry-run` unless the owner asks. Nothing from the show ships but single words, the README's example and the catchphrases in the easter eggs (PLAN.md §10): `check:package` runs the leak guard's rules over every packed file.
 - **Releases** come from `.github/workflows/release.yml`, when a `v*` tag is pushed (PLAN.md §11, "Releasing"). Never push such a tag, or publish anything, unless the owner asks for it. The job that npm trusts must not run code from the repository.
-- **Biome Markdown formatting is off on purpose,** so it doesn't reformat PLAN.md and the docs.
+- **Biome Markdown formatting is off on purpose,** so it doesn't reformat the docs.
 - **CI** (`.github/workflows/`) pins actions by commit SHA, and pins gitleaks by version and SHA-256. Keep both pinned when updating.

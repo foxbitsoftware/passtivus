@@ -65,7 +65,6 @@ describe("phrase mode", () => {
 });
 
 describe("phrase strength", () => {
-  // The worked examples in PLAN.md §5.
   it.each<[string, number, Options]>([
     ["the default", 22, {}],
     ["random spots", 29, { place: "random" }],

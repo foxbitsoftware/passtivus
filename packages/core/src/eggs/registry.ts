@@ -1,5 +1,5 @@
 /**
- * Every easter egg, in one place (PLAN.md §10). Eggs react to events and return
+ * Every easter egg, in one place. Eggs react to events and return
  * text to show next to the output. No event carries a passphrase, so an egg can't
  * change one, weaken one or leak one.
  */
