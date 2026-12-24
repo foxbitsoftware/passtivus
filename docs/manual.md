@@ -22,7 +22,7 @@ To get the lines without going online, find the two transcript files some other 
 ```bash
 npm ci
 npm run package
-npm install --global ./passtivus-core-1.0.1.tgz ./passtivus-estimate-1.0.1.tgz ./passtivus-1.0.1.tgz
+npm install --global ./passtivus-core-1.0.2.tgz ./passtivus-estimate-1.0.2.tgz ./passtivus-1.0.2.tgz
 passtivus library-card
 ```
 

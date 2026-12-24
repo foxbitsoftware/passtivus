@@ -21,7 +21,7 @@ Passtivus is a Seinfeld-themed passphrase generator: a CLI now, with a static we
 
 `packages/cli/src/library/pools.lock.json` holds the real pool sizes. [docs/corpus-spike.md](docs/corpus-spike.md) is the early measurement behind the plan, and its numbers are out of date.
 
-Roadmap status: Phases 0 (foundations), 1 (core: randomness, strength math, words mode, extras, eggs), 2 (the CLI's `words` command), 3 (corpus: line pools, script wordlist, famous lines), 4 (phrase mode, now the default, and `airing`), 5 (character mode, interactive mode, `rehearse`, `import`/`export`, a clipboard that clears itself: CLI 1.0), 5.5 (CLI styling) and 5.6 (names from the show first, and the breach check) are built. Phase 6 (going public, without the lines) is done: the repo is public, and `1.0.0` and `1.0.1` are on npm (December 23, 2026). PLAN.md §11 says how, and how to release. Next is Phase 7 (the web app).
+Roadmap status: Phases 0 (foundations), 1 (core: randomness, strength math, words mode, extras, eggs), 2 (the CLI's `words` command), 3 (corpus: line pools, script wordlist, famous lines), 4 (phrase mode, now the default, and `airing`), 5 (character mode, interactive mode, `rehearse`, `import`/`export`, a clipboard that clears itself: CLI 1.0), 5.5 (CLI styling) and 5.6 (names from the show first, and the breach check) are built. Phase 6 (going public, without the lines) is done: the repo is public, and the packages have been on npm since December 23, 2026 (`npm view passtivus version` shows the latest). PLAN.md §11 says how, and how to release. Next is Phase 7 (the web app).
 
 ## Commands
 
