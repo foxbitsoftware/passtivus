@@ -30,9 +30,9 @@
     "corpus:find": "node tools/corpus-builder/find.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
+    "@biomejs/biome": "2.6.12",
     "@types/node": "24.19.5",
-    "rolldown": "1.5.1",
+    "rolldown": "1.6.0",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
   }
